@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle2, Loader2, Star, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type ApiEnvelope<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -21,70 +21,82 @@ async function jsonRequest<T>(url: string, init?: RequestInit): Promise<T> {
   return payload.data;
 }
 
-export function ReferenceManager(props: {
+type OwnerProps = {
   ownerType: "character" | "room";
   ownerId: string;
   label: string;
-}) {
+};
+
+export function ReferenceManager(props: OwnerProps) {
+  return <OwnerReferences key={JSON.stringify([props.ownerType, props.ownerId])} {...props} />;
+}
+
+function OwnerReferences(props: OwnerProps) {
   const [assets, setAssets] = useState<ReferenceAsset[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const query = new URLSearchParams({ ownerType: props.ownerType, ownerId: props.ownerId });
-      const nextAssets = await jsonRequest<ReferenceAsset[]>(`/api/random-rooms/references?${query}`);
-      setAssets(nextAssets);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not load references.");
-    }
-  }, [props.ownerId, props.ownerType]);
+  const url = "/api/random-rooms/references?" + new URLSearchParams({
+    ownerType: props.ownerType, ownerId: props.ownerId,
+  });
+  const lifetime = useRef({ active: false, pending: false });
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const session = lifetime.current;
+    session.active = true;
+    void jsonRequest<ReferenceAsset[]>(url, { signal }).then((rows) => {
+      if (!signal.aborted) setAssets(rows);
+    }).catch((error: unknown) => {
+      if (!signal.aborted) setNotice(error instanceof Error ? error.message : "Could not load references.");
+    }).finally(() => {
+      if (!signal.aborted) setBusy(false);
+    });
+    return () => {
+      session.active = false;
+      controller.abort();
+    };
+  }, [url, lifetime]);
 
-  async function upload(file: File | null) {
-    if (!file) return;
+  async function mutate(endpoint: string, init: RequestInit) {
+    if (!lifetime.current.active || lifetime.current.pending || busy) return;
+    lifetime.current.pending = true;
     setBusy(true);
     setNotice(null);
     try {
-      const form = new FormData();
-      form.append("ownerType", props.ownerType);
-      form.append("ownerId", props.ownerId);
-      form.append("file", file);
-      await jsonRequest("/api/random-rooms/references", { method: "POST", body: form });
-      await load();
-      setNotice("Reference uploaded.");
+      await jsonRequest(endpoint, init);
+      if (!lifetime.current.active) return;
+      setAssets([]);
+      const rows = await jsonRequest<ReferenceAsset[]>(url);
+      if (lifetime.current.active) setAssets(rows);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Reference upload failed.");
+      if (lifetime.current.active) setNotice(error instanceof Error ? error.message : "Reference request failed.");
     } finally {
-      setBusy(false);
+      lifetime.current.pending = false;
+      if (lifetime.current.active) setBusy(false);
     }
   }
 
-  async function makePrimary(id: string) {
-    setBusy(true);
-    try {
-      await jsonRequest(`/api/random-rooms/references/${id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ isPrimary: true }),
-      });
-      await load();
-    } finally {
-      setBusy(false);
-    }
+  async function upload(file: File | null) {
+    if (!file) return;
+    const form = new FormData();
+    form.append("ownerType", props.ownerType);
+    form.append("ownerId", props.ownerId);
+    form.append("file", file);
+    await mutate("/api/random-rooms/references", { method: "POST", body: form });
   }
 
-  async function remove(id: string) {
-    setBusy(true);
-    try {
-      await jsonRequest(`/api/random-rooms/references/${id}`, { method: "DELETE" });
-      await load();
-    } finally {
-      setBusy(false);
-    }
+  function makePrimary(id: string) {
+    return mutate(`/api/random-rooms/references/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ isPrimary: true }),
+    });
+  }
+
+  function remove(id: string) {
+    return mutate(`/api/random-rooms/references/${id}`, { method: "DELETE" });
   }
 
   return (
