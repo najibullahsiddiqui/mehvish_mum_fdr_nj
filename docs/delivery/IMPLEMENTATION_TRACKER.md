@@ -2,7 +2,7 @@
 Project CP2-SCOPE-1.0 | 2026-12-12 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
-| CP2-00 | IN_PROGRESS | Product/architecture/engineering baseline committed; lint fix and CI safe-off flags committed; CI passed intermediate SHA 1496683; final head and remaining acceptance gates pending |
+| CP2-00 | IN_PROGRESS | [M5 reconciliation and validation](../reports/CP2-00_RECONCILIATION.md) · review, backup validation and acceptance pending |
 | CP2-01 | PLANNED | Auth and channel/account design after 00 acceptance |
 | CP2-02 | PLANNED | Scoped AI memory and policy |
 | CP2-03 | PLANNED | Durable workflow/budget |
@@ -19,10 +19,11 @@ Project CP2-SCOPE-1.0 | 2026-12-12 | Source of truth for phase status
 - [x] ReferenceManager asynchronous effect fix committed (06d53a3).
 - [x] CI explicit external safe-off flags committed (46f63fc).
 - [x] Full CI succeeded on intermediate SHA 1496683 (see phase report).
-- [ ] Final head CI and independent review.
-- [ ] Confirm local November checkpoint or document divergence; no local workstation access.
-- [ ] Validate representative upgrade DB, existing workflow browser regression, dependency/security assessment and safe-off regression tests.
-- [ ] Reconcile historical README/status docs and establish release/deployment boundary.
-- [ ] Phase acceptance and merge by owner.
+- [x] #12 merged at 104a0c4, main CI 48982011829 successful. November workstation unavailable, divergence unknown.
+- [x] M5 selective reconciliation 798cae3 and dependency remediation ab07e1d. Local 125/125, clean DB, synthetic upgrade, browser smoke, GPU default-off tests and dependency audit recorded in report.
+- [x] Historical docs point to current scope. Deployment boundary documented in report.
+- [ ] Final PR CI, independent review, remediation and owner disposition of #11 and replacement.
+- [ ] Representative backed-up upgrade and restore, broader workflow and security regression.
+- [ ] Owner phase acceptance.
 
-Do not start CP2-01 until 00 acceptance. Update this tracker with exact test/commit references and blocked items; use phase report for detailed evidence.
+Do not start CP2-01 until CP2-00 acceptance.

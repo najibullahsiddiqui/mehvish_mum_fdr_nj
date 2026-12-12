@@ -41,3 +41,17 @@ export function validateQwenKeyframeReferences(input: {
   if (!clean(input.characterReferencePath)) missing.push("primary character reference");
   return missing;
 }
+
+export function usesQwenKeyframe(provider: string, workflowPath?: string | null) {
+  return provider === "comfyui" &&
+    workflowPath?.split(/[\\/]/).pop() === "creatorpilot_qwen_keyframe_v1.api.json";
+}
+
+export function primaryKeyframeCharacter(
+  shotId: string,
+  lines: ReadonlyArray<{ shotId: string | null; characterId: string }>,
+  assignments: ReadonlyArray<{ characterId: string }>,
+) {
+  // Callers order dialogue by line number and assignments by priority.
+  return (lines.find((line) => line.shotId === shotId) ?? lines[0] ?? assignments[0])?.characterId;
+}
