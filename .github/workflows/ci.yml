@@ -31,6 +31,10 @@ jobs:
       ALLOW_CLOUD_AI: "false"
       RUNPOD_ENABLED: "false"
       LOCAL_TTS_ENABLED: "false"
+      COMFYUI_ENABLED: "false"
+      RENDER_ENABLED: "false"
+      YOUTUBE_PUBLISH_ENABLED: "false"
+      YOUTUBE_ANALYTICS_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

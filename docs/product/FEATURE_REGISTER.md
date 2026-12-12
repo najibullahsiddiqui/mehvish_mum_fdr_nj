@@ -1,0 +1,29 @@
+# CreatorPilot V2 — Feature & Verification Register
+Status at kickoff: PLANNED unless identified as existing/partial in audited main. Existing does not mean accepted. Each requirement has a test gate; update evidence and state after implementation.
+
+| Requirement | Phase | Initial status | Verification ID |
+|---|---|---|---|
+| CP2-R01 | 01 | Partial | T01 auth + channel isolation |
+| CP2-R02 | 01/07 | Partial YouTube | T02 account connect/revoke |
+| CP2-R03 | 02 | Partial | T03 scoped memory/version rollback |
+| CP2-R04 | 04 | Partial | T04 ingestion/dedupe/calendar |
+| CP2-R05 | 04/06 | Gap | T05 evidence and hostile source tests |
+| CP2-R06 | 05 | Existing planning | T06 short/long storyboard schemas |
+| CP2-R07 | 05 | Partial | T07 low-cost short/long media fixture |
+| CP2-R08 | 05 | Existing static | T08 Random Rooms regression/live optional |
+| CP2-R09 | 07 | Gap | T09 Instagram adapter/export |
+| CP2-R10 | 07 | Partial | T10 Shorts private upload |
+| CP2-R11 | 05/07 | Partial | T11 landscape render, chapters, thumbnail, upload |
+| CP2-R12 | 03 | Partial | T12 restart, contention, lease fencing |
+| CP2-R13 | 06 | Partial | T13 invalid media/evidence/license fixtures |
+| CP2-R14 | 07 | Partial | T14 concurrent/ambiguous publishing |
+| CP2-R15 | 08 | Partial | T15 analytics sync and windows |
+| CP2-R16 | 08 | Partial | T16 controlled experiment/rollback |
+| CP2-R17 | 03 | Partial | T17 simultaneous reservations and caps |
+| CP2-R18 | 09 | Planned | T18 deploy/restore/observability |
+| CP2-R19 | 00–09 | Existing static | T19 regression each phase |
+| CP2-R20 | 03/06/07 | Partial | T20 modes/pause/no side effects |
+| CP2-R21 | 01/03/09 | Partial | T21 real/sample UI and workflow state |
+| CP2-R22 | 00–09 | Partial | T22 CI/test/acceptance evidence |
+
+Use PLANNED → IN_PROGRESS → IMPLEMENTED_UNVERIFIED → VERIFIED → ACCEPTED; BLOCKED as needed. Link commit, test report, unresolved risk and reviewer; do not mark accepted without evidence.
