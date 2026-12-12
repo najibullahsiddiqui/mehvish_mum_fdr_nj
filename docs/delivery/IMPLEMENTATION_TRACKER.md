@@ -2,7 +2,7 @@
 Project CP2-SCOPE-1.0 | 2026-12-12 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
-| CP2-00 | IN_PROGRESS | [M5 reconciliation and validation](../reports/CP2-00_RECONCILIATION.md) · review, backup validation and acceptance pending |
+| CP2-00 | IN_PROGRESS | HOLD · [integrated checkpoint](../reports/CP2-00_CHECKPOINT.md) · red CI, merged M5 regressions |
 | CP2-01 | PLANNED | Auth and channel/account design after 00 acceptance |
 | CP2-02 | PLANNED | Scoped AI memory and policy |
 | CP2-03 | PLANNED | Durable workflow/budget |
@@ -13,17 +13,23 @@ Project CP2-SCOPE-1.0 | 2026-12-12 | Source of truth for phase status
 | CP2-08 | PLANNED | Analytics and learning |
 | CP2-09 | PLANNED | Production operations and pilot |
 
-## Phase 00 work items
-- [x] Remote main and audit baseline verified; preserve previous audit files.
-- [x] Revised platform scope, ten phases, requirement/test IDs, architecture, engineering standards and decisions committed.
-- [x] ReferenceManager asynchronous effect fix committed (06d53a3).
-- [x] CI explicit external safe-off flags committed (46f63fc).
-- [x] Full CI succeeded on intermediate SHA 1496683 (see phase report).
-- [x] #12 merged at 104a0c4, main CI 48982011829 successful. November workstation unavailable, divergence unknown.
-- [x] M5 selective reconciliation 798cae3 and dependency remediation ab07e1d. Local 125/125, clean DB, synthetic upgrade, browser smoke, GPU default-off tests and dependency audit recorded in report.
-- [x] Historical docs point to current scope. Deployment boundary documented in report.
-- [ ] Final PR CI, independent review, remediation and owner disposition of #11 and replacement.
-- [ ] Representative backed-up upgrade and restore, broader workflow and security regression.
-- [ ] Owner phase acceptance.
+## CP2-00 · 12 December 2026
 
-Do not start CP2-01 until CP2-00 acceptance.
+D11 supersedes D09. #12, #11, #13 and #14 merged. No open PRs at inspection. The earlier 3cdeffc audit remains a hold. Scope, design baseline, safety flags, dependency refresh and historical documentation are present. The November workstation is unavailable, so unpublished parity remains unknown. The earlier ReferenceManager fix was displaced. No phase accepted.
+
+[Risk register and branch evidence](../reports/CP2-00_CHECKPOINT.md) · [Execution and independent acceptance instructions](../reports/CP2-00_HANDOFF.md)
+
+| Open ID | Lead | Exit evidence |
+|---|---|---|
+| F01 | Engineering | Repair duplicate imports and effect regression. Green integrated lint, typecheck, tests, build and CI. |
+| F02 | Engineering | Qwen and custom template payload isolation, RunPod parity and missing-input service negatives. |
+| F03 | Engineering | Owner-switch and mutation race tests, including delayed failures and stale actions. |
+| F04 | Engineering | Uncertain job outcomes survive retries, lease expiry and restart without duplicate spend. Verify publication fail-closed behavior offline. |
+| F05 | Data/QA | Disposable clean migration plus authorized representative restore, upgrade, integrity and recovery rehearsal. Blocked pending suitable backup. |
+| F06 | QA | Repeatable browser regression of both applications, approval gates, mock release and persisted results. |
+| F07 | Engineering/security | Recheck dependency, secret, API/media and disabled-provider boundaries. Resolve high phase risks. Keep live environment closed. |
+| F08 | Engineering | Update feature evidence and recovery record with exact SHAs, CI, failures, skips and residual risks. |
+| F09 | Independent QA | Review integrated SHA, reproduce F01–F08, issue findings, verify fixes and provide final verdict. |
+| F10 | Product Owner | Record explicit phase acceptance after green gates. Until then CP2-01 stays closed. |
+
+Full channel auth, autonomous scheduler, budget ledger, platform adapters and pilot remain in their roadmap phases. Verify containment now. Do not implement later phases to close foundation.

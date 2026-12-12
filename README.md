@@ -1,3 +1,5 @@
+> [Direct-to-main policy CP2-D11](docs/delivery/DECISION_REGISTER.md) · [Current checkpoint and gates](docs/delivery/IMPLEMENTATION_TRACKER.md)
+
 > **CreatorPilot 2.0** · [Locked scope](docs/product/PRODUCT_SCOPE.md) · [Master roadmap](docs/delivery/MASTER_ROADMAP.md) · [Current tracker](docs/delivery/IMPLEMENTATION_TRACKER.md)
 > The legacy notes below describe CreatorPilot Personal. CP2-00 is under review. Keep the app private and all paid, GPU and publishing operations off.
 

@@ -1,3 +1,5 @@
+> Historical snapshot. See the [current tracker](../delivery/IMPLEMENTATION_TRACKER.md) for integrated status and CP2-D11 for delivery policy.
+
 # CP2-00 interim verification · 12 December 2026
 
 **IN_PROGRESS** · Review candidate only. CP2-D01, D06 and D09 apply unchanged.

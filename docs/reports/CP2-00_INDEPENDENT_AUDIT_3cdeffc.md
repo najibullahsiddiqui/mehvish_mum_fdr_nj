@@ -1,3 +1,5 @@
+> Historical snapshot. See the [current tracker](../delivery/IMPLEMENTATION_TRACKER.md) for integrated status and CP2-D11 for delivery policy.
+
 # CP2-00 independent audit | 12 December 2026
 
 **HOLD** for phase acceptance. Keep CP2-01 closed. Review snapshot only. Deployment, paid providers and public actions remain disabled.

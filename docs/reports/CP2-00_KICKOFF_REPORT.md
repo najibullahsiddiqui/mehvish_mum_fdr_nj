@@ -1,3 +1,5 @@
+> Historical snapshot. See the [current tracker](../delivery/IMPLEMENTATION_TRACKER.md) for integrated status and CP2-D11 for delivery policy.
+
 # CP2-00 — Kickoff / interim engineering report
 Date 2026-12-12. Verdict: IN PROGRESS; not accepted, not production-ready.
 Main c077a51a164f8bb2228a18907d0d3559209db2a3; audit head 1b675f9e933fab5bf86acccba6cbc22f9b30ea91; development branch phase-cp2-00-engineering-foundation.

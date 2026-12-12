@@ -15,7 +15,7 @@ CP2-SCOPE-1.0 | 2026-12-12. This ten-phase numbering supersedes earlier nine-pha
 | CP2-09 Production Operations & Pilot | deployment, backup/restore, monitoring, load/security, kill switch, two-platform pilot plus long-form track | all blockers closed, real measured pilot and owner acceptance | 00–08 |
 
 ## Execution protocol
-Requirement definition → technical design → feature branch implementation → unit/integration/E2E/regression → independent audit → remediation → acceptance/merge. Each phase requires updated register, exact commit and test artifacts. Do not advance on red CI or open critical/high gate risks. No production change, paid call or public publish without explicit approval. Earlier estimates indicative only; phase dates after baseline measurement. External approvals and actual pilot observation excluded from coding estimates.
+Requirement definition → technical design → implementation directly on main (CP2-D11) → testing (unit/integration/E2E/regression and push CI) → independent audit → remediation and retest → owner phase acceptance. Each phase requires updated register, exact commit and test artifacts. Do not advance on red CI or open critical/high gate risks. No production change, paid call or public publish without explicit approval. Earlier estimates indicative only; phase dates after baseline measurement. External approvals and actual pilot observation excluded from coding estimates.
 
 ## Pilot
 One Instagram + one YouTube channel, two original shorts/day, up to 120 placements per 30 days. Long-form independently validated before release; owner sets cadence/budget. No virality or revenue promise. See PRODUCT_SCOPE for pass targets.

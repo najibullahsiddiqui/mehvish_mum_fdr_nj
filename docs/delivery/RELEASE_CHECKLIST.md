@@ -10,3 +10,10 @@
 - [ ] Monitoring, worker heartbeat, structured redacted logs and operational runbook.
 - [ ] Owner accepts pilot metrics and long-form track; release tag and evidence recorded.
 Never mark a skipped check pass. Production release requires explicit acceptance.
+
+## CP2-D11 phase acceptance and recovery
+
+- [ ] Checkpoint and recovery procedure recorded. Every scoped main commit maps to requirements, tests and a verified push run.
+- [ ] Independent reviewer identifies exact integrated SHA and reviews any later delta. Failed or skipped gates stay open. Remediation and regression evidence attached.
+- [ ] Tracker, verification register, findings and formal owner phase verdict agree. No unresolved critical/high phase blockers.
+- [ ] Explicit separate authorization exists for each intended deployment, paid service, GPU run or public action. No automatic release from main.
