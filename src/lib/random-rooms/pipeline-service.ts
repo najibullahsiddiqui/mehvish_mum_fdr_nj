@@ -7,7 +7,7 @@ import { renderEpisode } from "@/lib/render/service";
 import { getRunPodConfig } from "@/lib/runpod/config";
 import { getLocalTtsConfig } from "@/lib/tts/config";
 import { summarizePipelineState } from "@/lib/random-rooms/pipeline";
-import { latestTerminalFailure } from "@/lib/random-rooms/generation-safety";
+import { ACTIVE_GENERATION_STATUSES, latestTerminalFailure } from "@/lib/random-rooms/generation-safety";
 import {
   submitShotImageJob,
   submitShotVideoJob,
@@ -15,7 +15,7 @@ import {
   synthesizeDialogueVoice,
 } from "@/lib/random-rooms/production-service";
 
-const ACTIVE_STATUSES = ["SUBMITTING", "QUEUED", "RUNNING", "IN_QUEUE", "IN_PROGRESS"];
+const ACTIVE_STATUSES: string[] = [...ACTIVE_GENERATION_STATUSES];
 const READY_ASSET_STATUSES = ["READY", "APPROVED"];
 
 async function loadEpisode(episodeId: string) {

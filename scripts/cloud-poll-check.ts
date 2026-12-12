@@ -31,7 +31,7 @@ try {
   });
   const job = await prisma.generationJob.create({
     data: { ...target, provider:"comfyui", providerJobId:randomUUID(), jobType:"IMAGE",
-      input:{}, attempt:2, status:"RUNNING", leaseUntil:new Date(0) },
+      input:{}, attempt:2, status:"UNKNOWN", leaseUntil:new Date(0) },
   });
   await assert.rejects(syncGenerationJob(job.id), /fixture storage failure/);
   const readPrior = () => prisma.mediaAsset.findUniqueOrThrow({ where:{ id:prior.id } });

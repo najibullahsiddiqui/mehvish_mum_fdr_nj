@@ -59,7 +59,10 @@ export async function syncDueExternalJobs(now = new Date()) {
       provider: { in: enabledProviders },
       providerJobId: { not: null },
       status: { in: [...ACTIVE_GENERATION_STATUSES] },
-      OR: [{ nextPollAt: null }, { nextPollAt: { lte: now } }],
+      AND: [
+        { OR: [{ nextPollAt: null }, { nextPollAt: { lte: now } }] },
+        { OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] },
+      ],
     },
     orderBy: { createdAt: "asc" },
     take: 20,

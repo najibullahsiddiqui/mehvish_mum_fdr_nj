@@ -785,7 +785,7 @@ async function ensureCompletedComfyAsset(
   }
 }
 
-async function claimPoll(id: string, updatedAt: Date) {
+async function claimPoll(id: string, updatedAt: Date, status: string) {
   const now = new Date();
   const leaseUntil = new Date(now.getTime() + 5 * 60_000);
   const claim = await prisma.generationJob.updateMany({
@@ -793,7 +793,7 @@ async function claimPoll(id: string, updatedAt: Date) {
       id, updatedAt, status: { in: [...ACTIVE_GENERATION_STATUSES] },
       OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
     },
-    data: { leaseUntil },
+    data: { leaseUntil, status: status === "UNKNOWN" ? "RUNNING" : status },
   });
   if (!claim.count) throw new HttpError("Generation job is already syncing or no longer active.", 409);
   return leaseUntil;
@@ -809,7 +809,7 @@ export async function syncGenerationJob(jobId: string) {
       throw new HttpError("ComfyUI sync supports IMAGE and VIDEO jobs only.", 422);
     }
 
-    const leaseUntil = await claimPoll(job.id, job.updatedAt);
+    const leaseUntil = await claimPoll(job.id, job.updatedAt, job.status);
     try {
       const provider = new ComfyUiProvider();
       const state = await provider.poll(job.providerJobId, job.jobType);
@@ -849,7 +849,7 @@ export async function syncGenerationJob(jobId: string) {
   const endpointId = job.jobType === "IMAGE" ? config.imageEndpointId : config.videoEndpointId;
   assertRunPodConfigured(config, endpointId);
 
-  const leaseUntil = await claimPoll(job.id, job.updatedAt);
+  const leaseUntil = await claimPoll(job.id, job.updatedAt, job.status);
   try {
     const client = new RunPodClient(config);
     const status = await client.status(endpointId!, job.providerJobId);

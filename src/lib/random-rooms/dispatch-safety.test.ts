@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { publishEpisodeToYouTube, savePublicationDraft } from "./release-service";
-import { reapStaleGenerationJobs } from "./job-runner";
+import { reapStaleGenerationJobs, syncDueExternalJobs } from "./job-runner";
 
 const db = vi.hoisted(() => ({
-  update: vi.fn(), reap: vi.fn(), upload: vi.fn(), publication: vi.fn(),
+  due: vi.fn().mockResolvedValue([]), update: vi.fn(), reap: vi.fn(), upload: vi.fn(), publication: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
-  generationJob: { updateMany: db.reap },
+  generationJob: { findMany: db.due, updateMany: db.reap },
   episode: { findUnique: async () => ({
     id: "episode", title: "Episode", language: "en", status: "APPROVED", series: { name: "show" },
     mediaAssets: [{ id: "final", status: "APPROVED", localPath: "fixture.mp4" }],
@@ -67,4 +67,17 @@ it("returns to draft if preparation fails before video dispatch", async () => {
   db.upload.mockRejectedValue(new Error("OAuth failure"));
   await expect(publishEpisodeToYouTube("episode")).rejects.toThrow(/OAuth/);
   expect(db.update.mock.lastCall?.[0].data.status).toBe("DRAFT");
+});
+
+it("excludes leased jobs before limiting the sweep and includes legacy unknown jobs", async () => {
+  vi.stubEnv("COMFYUI_ENABLED", "true");
+  const now = new Date();
+  await syncDueExternalJobs(now);
+  expect(db.due.mock.calls[0][0]).toMatchObject({
+    where: {
+      status: { in: expect.arrayContaining(["UNKNOWN"]) },
+      AND: expect.arrayContaining([{ OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] }]),
+    },
+    take: 20,
+  });
 });

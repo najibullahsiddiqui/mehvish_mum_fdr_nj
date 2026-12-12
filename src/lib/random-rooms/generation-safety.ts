@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { HttpError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
-export const ACTIVE_GENERATION_STATUSES = ["SUBMITTING", "QUEUED", "RUNNING", "IN_QUEUE", "IN_PROGRESS"] as const;
+export const ACTIVE_GENERATION_STATUSES = ["SUBMITTING", "QUEUED", "RUNNING", "IN_QUEUE", "IN_PROGRESS", "UNKNOWN"] as const;
 export const TERMINAL_FAILURE_STATUSES = ["FAILED", "TIMED_OUT", "CANCELLED"] as const;
 
 function stableStringify(value: unknown): string {

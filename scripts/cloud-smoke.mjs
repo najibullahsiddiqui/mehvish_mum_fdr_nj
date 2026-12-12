@@ -1,3 +1,5 @@
+import { Client } from "pg";
+import { randomUUID } from "node:crypto";
 import process from "node:process";
 import console from "node:console";
 // Only against the isolated, seeded mock server. Creates a disposable project.
@@ -27,6 +29,19 @@ try {
   const dashboard = await request("dashboard");
   assert.ok(dashboard.dbAvailable && dashboard.randomRooms.series.length);
   assert.equal(dashboard.providerStatus.llmProvider.providerId, "mock");
+  // Prove the running app reads this disposable database before mutating it.
+  const db = new Client({connectionString:process.env.DATABASE_URL});
+  const marker = randomUUID();
+  await db.connect();
+  try {
+    await db.query(`INSERT INTO "VideoProject"
+      (id,topic,pillar,"videoType","targetLength",language,"updatedAt")
+      VALUES ($1,'Smoke marker','test','test','test','test',now())`, [marker]);
+    assert.ok((await request("projects")).some(row => row.id === marker));
+  } finally {
+    await db.query('DELETE FROM "VideoProject" WHERE id=$1 AND topic=$2', [marker,"Smoke marker"]);
+    await db.end();
+  }
   const topic = "Foundation smoke "+Date.now();
   const project = await request("projects", {topic});
   await request("generate/research", {projectId:project.id});
