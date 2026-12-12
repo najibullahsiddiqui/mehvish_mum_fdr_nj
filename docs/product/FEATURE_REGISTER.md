@@ -31,3 +31,7 @@ Use PLANNED → IN_PROGRESS → IMPLEMENTED_UNVERIFIED → VERIFIED → ACCEPTED
 ## Integrated evidence update · 2026-12-12
 
 [Checkpoint](../reports/CP2-00_CHECKPOINT.md) at 0bf1813 and [open gates](../delivery/IMPLEMENTATION_TRACKER.md) supplement the initial statuses. R08/T08 and R19/T19 blocked by F01–F03 and F06. R20/T20 partial, F04/F07 pending. R22/T22 blocked by red CI and F05/F08–F10. Historical test totals confer no acceptance. Other roadmap requirements retain their initial status.
+
+## CP2-00 remediation evidence
+
+[Foundation validation](../reports/CP2-00_FOUNDATION_VALIDATION.md) supersedes the red checkpoint for R08/T08 and R19/T19 reference and planning checks, R14/T14 duplicate upload protection, R17/T17 uncertain submission containment, R20/T20 download controls and R22/T22 CI evidence. All remain partial pending the outstanding [gates](../delivery/EXECUTION_STATE.md). No change to locked scope.

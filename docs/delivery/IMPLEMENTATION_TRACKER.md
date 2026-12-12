@@ -2,7 +2,7 @@
 Project CP2-SCOPE-1.0 | 2026-12-12 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
-| CP2-00 | IN_PROGRESS | HOLD · [integrated checkpoint](../reports/CP2-00_CHECKPOINT.md) · red CI, merged M5 regressions |
+| CP2-00 | IN_PROGRESS | HOLD · [execution state](EXECUTION_STATE.md) · integrated repairs, recovery and acceptance open |
 | CP2-01 | PLANNED | Auth and channel/account design after 00 acceptance |
 | CP2-02 | PLANNED | Scoped AI memory and policy |
 | CP2-03 | PLANNED | Durable workflow/budget |
@@ -15,7 +15,7 @@ Project CP2-SCOPE-1.0 | 2026-12-12 | Source of truth for phase status
 
 ## CP2-00 · 12 December 2026
 
-D11 supersedes D09. #12, #11, #13 and #14 merged. No open PRs at inspection. The earlier 3cdeffc audit remains a hold. Scope, design baseline, safety flags, dependency refresh and historical documentation are present. The November workstation is unavailable, so unpublished parity remains unknown. The earlier ReferenceManager fix was displaced. No phase accepted.
+D11 supersedes D09. #12, #11, #13 and #14 merged. No open PRs at inspection. The earlier 3cdeffc audit remains a hold. Scope, design baseline, safety flags, dependency refresh and historical documentation are present. The November workstation is unavailable, so unpublished parity remains unknown. The merged ReferenceManager regression has been repaired. See the [validation report](../reports/CP2-00_FOUNDATION_VALIDATION.md) for F01–F08 evidence and residual risks. No phase accepted.
 
 [Risk register and branch evidence](../reports/CP2-00_CHECKPOINT.md) · [Execution and independent acceptance instructions](../reports/CP2-00_HANDOFF.md)
 
