@@ -10,7 +10,6 @@ import { getMediaGenerationProvider } from "@/lib/media-generation/config";
 import { episodeMediaDirectory, safeMediaSegment } from "@/lib/media/storage";
 import { prisma } from "@/lib/prisma";
 import { normalizeProviderError } from "@/lib/providers/errors";
-import { composeQwenKeyframePrompt, validateQwenKeyframeReferences } from "@/lib/random-rooms/keyframe-planning";
 import {
   assertNoActiveGeneration,
   duplicateGenerationError,
@@ -231,6 +230,19 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
       throw new HttpError(`Qwen keyframes require ${missing.join(" and ")} before GPU submission.`, 422);
     }
   }
+  const referenceUploads: Array<{ bytes: Uint8Array; filename: string; variablePrefix: string }> = [];
+  if (providerName === "comfyui") {
+    async function addReference(file: string | null, variablePrefix: string) {
+      if (!file) throw new HttpError("Missing local reference path.", 422);
+      const bytes = await readFile(file).catch(() => null);
+      if (!bytes?.length) throw new HttpError("Reference file is unavailable or empty.", 422);
+      referenceUploads.push({ bytes, filename: path.basename(file), variablePrefix });
+    }
+    for (const [index, asset] of references.characters.entries()) {
+      await addReference(asset.localPath, `CHARACTER_REFERENCE_${index + 1}`);
+    }
+    if (references.room) await addReference(references.room.localPath, "ROOM_REFERENCE");
+  }
   const prompt = qwen ? composeQwenKeyframePrompt({
     shotPrompt: shot.imagePrompt,
     visualDescription: shot.visualDescription,
@@ -293,22 +305,6 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
   try {
     if (providerName === "comfyui") {
       const comfyConfig = getComfyUiConfig();
-      const referenceUploads: Array<{ bytes: Uint8Array; filename: string; variablePrefix: string }> = [];
-      const primaryCharacter = references.characters[0];
-      if (primaryCharacter?.localPath) {
-        referenceUploads.push({
-          bytes: await readFile(primaryCharacter.localPath),
-          filename: path.basename(primaryCharacter.localPath),
-          variablePrefix: "CHARACTER_REFERENCE_1",
-        });
-      }
-      if (references.room?.localPath) {
-        referenceUploads.push({
-          bytes: await readFile(references.room.localPath),
-          filename: path.basename(references.room.localPath),
-          variablePrefix: "ROOM_REFERENCE",
-        });
-      }
       const submitted = await new ComfyUiProvider().submitImage({
         PROMPT: prompt,
         NEGATIVE_PROMPT: comfyConfig.defaultNegativePrompt,
@@ -317,7 +313,7 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
         CAMERA_FRAMING: shot.cameraFraming,
         CONTINUITY_NOTES: shot.continuityNotes || "",
         SEED: attempt,
-        CHARACTER_REFERENCE_COUNT: references.characters[0] ? 1 : 0,
+        CHARACTER_REFERENCE_COUNT: references.characters.length,
         HAS_ROOM_REFERENCE: !!references.room,
       }, referenceUploads);
       return prisma.generationJob.update({
