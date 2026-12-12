@@ -75,6 +75,11 @@ try {
   ComfyUiProvider.prototype.download = async () => ({bytes:Buffer.from("mock video"), mimeType:"video/mp4"});
   const clip = (await syncGenerationJob(video.id)).asset;
   assert.equal(clip?.assetType,"VIDEO_CLIP");
+  const [retry, rejection] = await Promise.allSettled([
+    submitShotVideoJob(shot.id, { regenerate:true }), reviewKeyframe(replacement.id,"reject"),
+  ]);
+  assert.notEqual(retry.status, rejection.status);
+  if (retry.status === "fulfilled") await syncGenerationJob(retry.value.id);
   const {episodeId, seriesId} = target;
   // A fixture stands in for render output. No encoding or playable-media claim.
   const final = await prisma.mediaAsset.create({

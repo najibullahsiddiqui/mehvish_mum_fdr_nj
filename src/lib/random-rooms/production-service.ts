@@ -421,25 +421,33 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
 
   let job;
   try {
-    job = await prisma.generationJob.create({
-      data: {
-        seriesId: episode.seriesId,
-        episodeId: episode.id,
-        sceneId: shot.sceneId,
-        shotId: shot.id,
-        roomId: shot.scene.roomId,
-        jobType: "VIDEO",
-        provider,
-        model,
-        status: "SUBMITTING",
-        idempotencyKey: generationIdempotencyKey({ jobType: "VIDEO", targetId: shot.id, payload: input, attempt }),
-        attempt,
-        maxAttempts: 2,
-        input,
-        startedAt: new Date(),
-        leaseUntil: new Date(Date.now() + 2 * 60_000),
-        nextPollAt: new Date(Date.now() + 5_000),
-      },
+    job = await prisma.$transaction(async tx => {
+      // Serialize approval changes with the claim, never with the provider call.
+      await tx.$queryRaw`SELECT id FROM "Shot" WHERE id = ${shot.id} FOR UPDATE`;
+      const approved = await tx.mediaAsset.findFirst({
+        where: { id: keyframe.id, shotId: shot.id, status: "APPROVED", updatedAt: keyframe.updatedAt },
+      });
+      if (!approved) throw new HttpError("Keyframe approval changed. Refresh before submitting.", 409);
+      return tx.generationJob.create({
+        data: {
+          seriesId: episode.seriesId,
+          episodeId: episode.id,
+          sceneId: shot.sceneId,
+          shotId: shot.id,
+          roomId: shot.scene.roomId,
+          jobType: "VIDEO",
+          provider,
+          model,
+          status: "SUBMITTING",
+          idempotencyKey: generationIdempotencyKey({ jobType: "VIDEO", targetId: shot.id, payload: input, attempt }),
+          attempt,
+          maxAttempts: 2,
+          input,
+          startedAt: new Date(),
+          leaseUntil: new Date(Date.now() + 2 * 60_000),
+          nextPollAt: new Date(Date.now() + 5_000),
+        },
+      });
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) throw duplicateGenerationError("VIDEO");

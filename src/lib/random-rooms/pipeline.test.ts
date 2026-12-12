@@ -32,3 +32,12 @@ describe("summarizePipelineState", () => {
     expect(result.overallStatus).toBe("COMPLETE");
   });
 });
+
+it("reports unresolved legacy submissions as active", () => {
+  const summary = summarizePipelineState({
+    shots: [], dialogueLines: [], hasFinalVideo: false,
+    jobs: [{ jobType: "IMAGE", status: "UNKNOWN" }],
+  });
+  expect(summary.image.active).toBe(1);
+  expect(summary.overallStatus).toBe("GENERATING");
+});

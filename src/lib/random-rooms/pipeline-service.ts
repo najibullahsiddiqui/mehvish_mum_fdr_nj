@@ -256,41 +256,28 @@ export async function reviewKeyframe(assetId: string, decision: "approve" | "rej
   if (!READY_ASSET_STATUSES.includes(asset.status)) {
     throw new HttpError("Keyframe is no longer available for review.", 409);
   }
-  const activeVideo = await prisma.generationJob.findFirst({
-    where: {
-      shotId: asset.shotId,
-      jobType: "VIDEO",
-      status: { in: ACTIVE_STATUSES },
-    },
-  });
-  if (activeVideo) {
-    throw new HttpError("A video generation is already active for this shot. Wait for it to finish before changing keyframe approval.", 409);
-  }
-
-  if (decision === "approve") {
-    await prisma.$transaction([
-      prisma.mediaAsset.updateMany({
-        where: {
-          shotId: asset.shotId,
-          assetType: "IMAGE_KEYFRAME",
-          status: "APPROVED",
-          id: { not: asset.id },
-        },
-        data: { status: "SUPERSEDED" },
-      }),
-      prisma.mediaAsset.update({
-        where: { id: asset.id, updatedAt: asset.updatedAt, status: asset.status },
-        data: { status: "APPROVED" },
-      }),
-    ]);
-  } else {
-    await prisma.mediaAsset.update({
-      where: { id: asset.id, updatedAt: asset.updatedAt, status: asset.status },
-      data: { status: "REJECTED" },
+  const shotId = asset.shotId;
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "Shot" WHERE id = ${shotId} FOR UPDATE`;
+    const activeVideo = await tx.generationJob.findFirst({
+      where: { shotId, jobType: "VIDEO", status: { in: ACTIVE_STATUSES } },
     });
-  }
-
-  return prisma.mediaAsset.findUnique({ where: { id: asset.id } });
+    if (activeVideo) {
+      throw new HttpError("A video generation is already active for this shot. Wait for it to finish before changing keyframe approval.", 409);
+    }
+    if (decision === "approve") {
+      await tx.mediaAsset.updateMany({
+        where: { shotId, assetType: "IMAGE_KEYFRAME", status: "APPROVED", id: { not: asset.id } },
+        data: { status: "SUPERSEDED" },
+      });
+    }
+    const changed = await tx.mediaAsset.updateMany({
+      where: { id: asset.id, updatedAt: asset.updatedAt, status: asset.status },
+      data: { status: decision === "approve" ? "APPROVED" : "REJECTED" },
+    });
+    if (!changed.count) throw new HttpError("Keyframe changed. Refresh before reviewing.", 409);
+    return tx.mediaAsset.findUnique({ where: { id: asset.id } });
+  });
 }
 
 export async function reviewFinalVideo(assetId: string, decision: "approve" | "reject") {

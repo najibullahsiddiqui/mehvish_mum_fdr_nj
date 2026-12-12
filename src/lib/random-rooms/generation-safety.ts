@@ -1,8 +1,9 @@
+import { ACTIVE_GENERATION_STATUSES } from "./generation-status";
 import { createHash } from "node:crypto";
 import { HttpError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
-export const ACTIVE_GENERATION_STATUSES = ["SUBMITTING", "QUEUED", "RUNNING", "IN_QUEUE", "IN_PROGRESS", "UNKNOWN"] as const;
+export { ACTIVE_GENERATION_STATUSES };
 export const TERMINAL_FAILURE_STATUSES = ["FAILED", "TIMED_OUT", "CANCELLED"] as const;
 
 function stableStringify(value: unknown): string {

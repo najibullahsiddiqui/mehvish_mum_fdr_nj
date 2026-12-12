@@ -1,3 +1,5 @@
+import { ACTIVE_GENERATION_STATUSES } from "./generation-status";
+
 export type PipelineJobLike = { jobType: string; status: string };
 
 export type PipelineSummaryInput = {
@@ -7,7 +9,7 @@ export type PipelineSummaryInput = {
   jobs: PipelineJobLike[];
 };
 
-const ACTIVE = new Set(["SUBMITTING", "QUEUED", "RUNNING", "IN_QUEUE", "IN_PROGRESS"]);
+const ACTIVE = new Set<string>(ACTIVE_GENERATION_STATUSES);
 const FAILED = new Set(["FAILED", "TIMED_OUT", "CANCELLED"]);
 
 function stage(total: number, ready: number, jobs: PipelineJobLike[], jobType: string) {
