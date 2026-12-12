@@ -79,3 +79,13 @@ it("keeps the original RunPod text payload", async () => {
   });
   expect(mocks.read).not.toHaveBeenCalled();
 });
+
+it("holds an ambiguous dispatch across regeneration attempts", async () => {
+  mocks.image.mockRejectedValue(new Error("timeout after acceptance"));
+  await expect(submitShotImageJob("s")).rejects.toThrow(/timeout/);
+  const held = mocks.update.mock.calls[0][0].data;
+  expect(held).toMatchObject({ status: "SUBMITTING", errorCode: "SUBMISSION_UNCERTAIN", completedAt: null });
+  mocks.active.mockImplementation(({where}) => where.status.in.includes(held.status) ? held : null);
+  await expect(submitShotImageJob("s", { regenerate:true })).rejects.toThrow(/already active/);
+  expect(mocks.image).toHaveBeenCalledTimes(1);
+});

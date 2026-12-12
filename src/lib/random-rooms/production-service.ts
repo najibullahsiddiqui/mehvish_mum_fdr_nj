@@ -9,7 +9,7 @@ import { downloadRemoteMedia } from "@/lib/media/download";
 import { getMediaGenerationProvider } from "@/lib/media-generation/config";
 import { episodeMediaDirectory, safeMediaSegment } from "@/lib/media/storage";
 import { prisma } from "@/lib/prisma";
-import { normalizeProviderError } from "@/lib/providers/errors";
+import { isProviderError, normalizeProviderError } from "@/lib/providers/errors";
 import {
   assertNoActiveGeneration,
   duplicateGenerationError,
@@ -22,6 +22,13 @@ import { assertRunPodConfigured, getRunPodConfig } from "@/lib/runpod/config";
 import type { RunPodStatusResponse, RunPodStatusSnapshot } from "@/lib/runpod/types";
 import { LocalTtsClient } from "@/lib/tts/client";
 import { getLocalTtsConfig } from "@/lib/tts/config";
+
+// Only typed, definitive rejections can release the active-job constraint.
+function submissionCouldHaveSucceeded(error: unknown) {
+  if (!isProviderError(error)) return true;
+  if (["PROVIDER_CONFIGURATION_ERROR", "PROVIDER_COST_GUARD"].includes(error.code)) return false;
+  return ![400, 401, 403, 422, 429].includes(Number(error.diagnostics?.status));
+}
 
 function internalStatus(status: string) {
   switch (status) {
@@ -36,7 +43,8 @@ function internalStatus(status: string) {
     case "CANCELLED":
       return status;
     default:
-      return "UNKNOWN";
+      // Preserve the active-job constraint until a recognized terminal state.
+      return "RUNNING";
   }
 }
 
@@ -302,9 +310,11 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
     throw error;
   }
 
+  let dispatchStarted = false;
   try {
     if (providerName === "comfyui") {
       const comfyConfig = getComfyUiConfig();
+      dispatchStarted = true;
       const submitted = await new ComfyUiProvider().submitImage({
         PROMPT: prompt,
         NEGATIVE_PROMPT: comfyConfig.defaultNegativePrompt,
@@ -329,6 +339,7 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
 
     const config = getRunPodConfig();
     assertRunPodConfigured(config, config.imageEndpointId);
+    dispatchStarted = true;
     const submitted = await new RunPodClient(config).submit({ endpointId: config.imageEndpointId!, input });
     return prisma.generationJob.update({
       where: { id: job.id },
@@ -341,13 +352,14 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
     });
   } catch (error) {
     const normalized = normalizeProviderError(error);
+    const held = dispatchStarted && submissionCouldHaveSucceeded(error);
     await prisma.generationJob.update({
       where: { id: job.id },
       data: {
-        status: "FAILED",
-        errorCode: normalized.code,
-        errorMessage: normalized.message,
-        completedAt: new Date(),
+        status: held ? "SUBMITTING" : "FAILED",
+        errorCode: held ? "SUBMISSION_UNCERTAIN" : normalized.code,
+        errorMessage: held ? "Reconcile with provider before retrying." : normalized.message,
+        completedAt: held ? null : new Date(),
         leaseUntil: null,
         nextPollAt: null,
       },
@@ -434,6 +446,7 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
     throw error;
   }
 
+  let dispatchStarted = false;
   try {
     if (providerName === "comfyui") {
       if (!keyframe.localPath) {
@@ -443,6 +456,7 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
         );
       }
       const bytes = await readFile(keyframe.localPath);
+      dispatchStarted = true;
       const submitted = await new ComfyUiProvider().submitVideo({
         imageBytes: bytes,
         imageFilename: path.basename(keyframe.localPath),
@@ -471,6 +485,7 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
 
     const config = getRunPodConfig();
     assertRunPodConfigured(config, config.videoEndpointId);
+    dispatchStarted = true;
     const submitted = await new RunPodClient(config).submit({ endpointId: config.videoEndpointId!, input });
     return prisma.generationJob.update({
       where: { id: job.id },
@@ -483,13 +498,14 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
     });
   } catch (error) {
     const normalized = normalizeProviderError(error);
+    const held = dispatchStarted && submissionCouldHaveSucceeded(error);
     await prisma.generationJob.update({
       where: { id: job.id },
       data: {
-        status: "FAILED",
-        errorCode: normalized.code,
-        errorMessage: normalized.message,
-        completedAt: new Date(),
+        status: held ? "SUBMITTING" : "FAILED",
+        errorCode: held ? "SUBMISSION_UNCERTAIN" : normalized.code,
+        errorMessage: held ? "Reconcile with provider before retrying." : normalized.message,
+        completedAt: held ? null : new Date(),
         leaseUntil: null,
         nextPollAt: null,
       },

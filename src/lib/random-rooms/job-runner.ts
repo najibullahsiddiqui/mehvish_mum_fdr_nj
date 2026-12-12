@@ -14,12 +14,13 @@ export async function reapStaleGenerationJobs(now = new Date()) {
       status: "SUBMITTING",
       providerJobId: null,
       updatedAt: { lt: staleBefore },
+      OR: [{ errorCode: null }, { errorCode: { not: "SUBMISSION_UNCERTAIN" } }],
     },
     data: {
-      status: "FAILED",
-      errorCode: "STALE_SUBMISSION",
-      errorMessage: "Generation submission did not receive a provider job ID and was reaped safely.",
-      completedAt: now,
+      status: "SUBMITTING",
+      errorCode: "SUBMISSION_UNCERTAIN",
+      errorMessage: "Reconcile with provider before retrying.",
+      completedAt: null,
       leaseUntil: null,
       nextPollAt: null,
     },
@@ -28,6 +29,7 @@ export async function reapStaleGenerationJobs(now = new Date()) {
   const expiredLeases = await prisma.generationJob.updateMany({
     where: {
       status: { in: [...ACTIVE_GENERATION_STATUSES] },
+      provider: "local-tts",
       leaseUntil: { lt: now },
       providerJobId: null,
     },

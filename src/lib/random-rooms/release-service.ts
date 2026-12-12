@@ -2,7 +2,7 @@ import { HttpError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { resolveLocalMediaAsset } from "@/lib/render/service";
 import { YouTubeClient } from "@/lib/youtube/client";
-import { publicYouTubeStatus } from "@/lib/youtube/config";
+import { assertYouTubeConfigured, publicYouTubeStatus } from "@/lib/youtube/config";
 
 function unique(values: string[]) {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
@@ -88,30 +88,18 @@ export async function savePublicationDraft(input: {
   const tags = unique(input.tags?.length ? input.tags : metadata.tags).slice(0, 60);
   const hashtags = unique(input.hashtags?.length ? input.hashtags : metadata.hashtags).slice(0, 15);
 
-  return prisma.randomRoomsPublication.upsert({
-    where: { episodeId: input.episodeId },
-    update: {
-      finalAssetId: state.finalAsset.id,
-      title,
-      description,
-      tags,
-      hashtags,
-      privacyStatus,
-      scheduledAt,
-      errorMessage: null,
-    },
-    create: {
-      seriesId: state.finalAsset.seriesId,
-      episodeId: input.episodeId,
-      finalAssetId: state.finalAsset.id,
-      title,
-      description,
-      tags,
-      hashtags,
-      privacyStatus,
-      scheduledAt,
-    },
+  const data = { finalAssetId: state.finalAsset.id, title, description, tags, hashtags, privacyStatus, scheduledAt };
+  if (!state.publication) {
+    return prisma.randomRoomsPublication.create({
+      data: { ...data, seriesId: state.finalAsset.seriesId, episodeId: input.episodeId },
+    });
+  }
+  const changed = await prisma.randomRoomsPublication.updateMany({
+    where: { id: state.publication.id, status: "DRAFT", youtubeVideoId: null, updatedAt: state.publication.updatedAt },
+    data,
   });
+  if (!changed.count) throw new HttpError("Publication changed or is locked. Refresh before editing.", 409);
+  return prisma.randomRoomsPublication.findUniqueOrThrow({ where: { id: state.publication.id } });
 }
 
 export async function publishEpisodeToYouTube(episodeId: string) {
@@ -120,16 +108,22 @@ export async function publishEpisodeToYouTube(episodeId: string) {
     throw new HttpError("Release gate failed: approve the final video first.", 422);
   }
 
+  assertYouTubeConfigured();
   const publication = state.publication || (await savePublicationDraft({ episodeId }));
   if (publication.youtubeVideoId) {
     throw new HttpError("This episode already has a YouTube video ID. Use analytics sync instead of uploading again.", 409);
   }
 
   const resolved = await resolveLocalMediaAsset(state.finalAsset.id);
-  await prisma.randomRoomsPublication.update({
-    where: { id: publication.id },
+  const claim = await prisma.randomRoomsPublication.updateMany({
+    where: {
+      id: publication.id, status: "DRAFT", youtubeVideoId: null,
+      updatedAt: publication.updatedAt, finalAssetId: state.finalAsset.id,
+      finalAsset: { status: "APPROVED" }, episode: { status: "APPROVED" },
+    },
     data: { status: "UPLOADING", errorMessage: null },
   });
+  if (!claim.count) throw new HttpError("Release changed or upload already attempted. Reconcile before retrying.", 409);
 
   try {
     const result = await new YouTubeClient().uploadVideo({
@@ -168,10 +162,9 @@ export async function publishEpisodeToYouTube(episodeId: string) {
 
     return getReleaseState(episodeId);
   } catch (error) {
-    const message = error instanceof Error ? error.message.slice(0, 1000) : "YouTube upload failed.";
-    await prisma.randomRoomsPublication.update({
-      where: { id: publication.id },
-      data: { status: "FAILED", errorMessage: message },
+    await prisma.randomRoomsPublication.updateMany({
+      where: { id: publication.id, status: "UPLOADING", youtubeVideoId: null },
+      data: { errorMessage: "Upload outcome unknown. Reconcile with YouTube before retrying." },
     });
     throw error;
   }
