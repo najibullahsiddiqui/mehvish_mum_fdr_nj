@@ -36,8 +36,21 @@ export function ReferenceManager(props: {
   }, [props.ownerId, props.ownerType]);
 
   useEffect(() => {
-    void load().catch((error) => setNotice(error instanceof Error ? error.message : "Could not load references."));
-  }, [load]);
+    const controller = new AbortController();
+    const query = new URLSearchParams({ ownerType: props.ownerType, ownerId: props.ownerId });
+
+    void jsonRequest<ReferenceAsset[]>(`/api/random-rooms/references?${query}`, {
+      signal: controller.signal,
+    }).then((references) => {
+      if (!controller.signal.aborted) setAssets(references);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) {
+        setNotice(error instanceof Error ? error.message : "Could not load references.");
+      }
+    });
+
+    return () => controller.abort();
+  }, [props.ownerId, props.ownerType]);
 
   async function upload(file: File | null) {
     if (!file) return;
