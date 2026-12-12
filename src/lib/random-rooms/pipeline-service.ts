@@ -253,6 +253,9 @@ export async function reviewKeyframe(assetId: string, decision: "approve" | "rej
     throw new HttpError("Keyframe asset not found.", 404);
   }
 
+  if (!READY_ASSET_STATUSES.includes(asset.status)) {
+    throw new HttpError("Keyframe is no longer available for review.", 409);
+  }
   const activeVideo = await prisma.generationJob.findFirst({
     where: {
       shotId: asset.shotId,
@@ -276,13 +279,13 @@ export async function reviewKeyframe(assetId: string, decision: "approve" | "rej
         data: { status: "SUPERSEDED" },
       }),
       prisma.mediaAsset.update({
-        where: { id: asset.id },
+        where: { id: asset.id, updatedAt: asset.updatedAt, status: asset.status },
         data: { status: "APPROVED" },
       }),
     ]);
   } else {
     await prisma.mediaAsset.update({
-      where: { id: asset.id },
+      where: { id: asset.id, updatedAt: asset.updatedAt, status: asset.status },
       data: { status: "REJECTED" },
     });
   }
@@ -293,10 +296,13 @@ export async function reviewKeyframe(assetId: string, decision: "approve" | "rej
 export async function reviewFinalVideo(assetId: string, decision: "approve" | "reject") {
   const asset = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
   if (!asset || asset.assetType !== "FINAL_VIDEO" || !asset.episodeId) throw new HttpError("Final video asset not found.", 404);
+  if (!READY_ASSET_STATUSES.includes(asset.status)) {
+    throw new HttpError("Final video is no longer available for review.", 409);
+  }
   const status = decision === "approve" ? "APPROVED" : "REJECTED";
   const episodeStatus = decision === "approve" ? "APPROVED" : "REVIEW";
   const [updated] = await prisma.$transaction([
-    prisma.mediaAsset.update({ where: { id: asset.id }, data: { status } }),
+    prisma.mediaAsset.update({ where: { id: asset.id, updatedAt: asset.updatedAt, status: asset.status }, data: { status } }),
     prisma.episode.update({ where: { id: asset.episodeId }, data: { status: episodeStatus } }),
   ]);
   return updated;
