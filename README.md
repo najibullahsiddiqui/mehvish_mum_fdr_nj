@@ -279,3 +279,9 @@ Common checks:
 - If Prisma reports `P1001`, PostgreSQL is not reachable at the configured host/port.
 - If Prisma reports `P1003`, create the database named in `DATABASE_URL`.
 - After fixing connection settings, run `npm run prisma:generate`, `npx prisma validate`, `npm run prisma:migrate`, and `npm run db:seed`.
+
+### Offline foundation checks
+
+Keep all external features disabled during CP2-00. RunPod output retrieval requires explicit trusted HTTPS storage hostnames in `RUNPOD_OUTPUT_HOSTS`, separated by commas. Empty configuration blocks downloads. Redirects, user information and nonstandard ports are refused. Configure network egress separately before any authorized pilot. A failed download keeps the job active for reconciliation. Never retry a held submission or upload without first checking the provider.
+
+For isolated cloud checks use Chromium and playwright-core on NODE_PATH with a seeded cp2_sql database on loopback port 55432. Run `node scripts/reference-races.mjs` for the standalone owner-switch harness. Run `node scripts/cloud-smoke.mjs` only against a mock-only app on loopback port 3131 with the same database and environment. It creates a disposable project.

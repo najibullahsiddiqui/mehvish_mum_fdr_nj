@@ -33,7 +33,12 @@ export async function downloadRemoteMedia(options: {
   fetchImpl?: typeof fetch;
 }) {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const response = await fetchImpl(options.url, { redirect: "follow" });
+  const url = new URL(options.url);
+  const hosts = (process.env.RUNPOD_OUTPUT_HOSTS || "").split(",").map(host => host.trim().toLowerCase());
+  if (url.protocol !== "https:" || url.port || url.username || url.password || !hosts.includes(url.hostname)) {
+    throw new ProviderResponseError("Provider output host is not approved.");
+  }
+  const response = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(120_000) });
   if (!response.ok) {
     throw new ProviderResponseError(`Could not download provider output (${response.status}).`);
   }
@@ -44,10 +49,21 @@ export async function downloadRemoteMedia(options: {
     throw new ProviderResponseError("Provider output is larger than the configured media download limit.");
   }
 
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > maxBytes) {
-    throw new ProviderResponseError("Provider output is larger than the configured media download limit.");
+  const reader = response.body?.getReader();
+  if (!reader) throw new ProviderResponseError("Provider output download was empty.");
+  let total = 0;
+  const chunks: Uint8Array[] = [];
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new ProviderResponseError("Provider output is larger than the configured media download limit.");
+    }
+    chunks.push(value);
   }
+  const bytes = Buffer.concat(chunks);
   if (!bytes.length) throw new ProviderResponseError("Provider output download was empty.");
 
   const directory = episodeMediaDirectory(options.seriesSlug, options.episodeCode, options.category);
