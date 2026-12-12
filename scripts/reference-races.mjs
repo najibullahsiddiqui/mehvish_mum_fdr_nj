@@ -1,3 +1,6 @@
+import { Buffer } from "node:buffer";
+import process from "node:process";
+import console from "node:console";
 // Run with playwright-core on NODE_PATH and Chromium installed.
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
@@ -8,9 +11,9 @@ const bundle = await build({
     import { createRoot } from "react-dom/client";
     import { ReferenceManager } from "./src/components/random-rooms/ReferenceManager";
     const root = createRoot(document.body);
-    window.show = id => root.render(id ? <ReferenceManager ownerType="room" ownerId={id} label={id}/> : null);
-    window.requests = [];
-    window.fetch = (url, options) => new Promise(resolve => {
+    globalThis.show = id => root.render(id ? <ReferenceManager ownerType="room" ownerId={id} label={id}/> : null);
+    globalThis.requests = [];
+    globalThis.fetch = (url, options) => new Promise(resolve => {
       requests.push({method: options?.method || "GET", reply(id) {
         resolve({ok:!!id, json:async()=>id ? {ok:true,data:[{id}]} : {ok:false,error:"late failure"}});
       }});
@@ -25,10 +28,10 @@ try {
     page.setDefaultTimeout(4000);
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     const show = async (id, count) => {
-      await page.evaluate(id => window.show(id), id);
-      await page.waitForFunction(n => window.requests.length === n, count);
+      await page.evaluate(id => globalThis.show(id), id);
+      await page.waitForFunction(n => globalThis.requests.length === n, count);
     };
-    const reply = (index, id) => page.evaluate(([i, id]) => window.requests[i].reply(id), [index, id]);
+    const reply = (index, id) => page.evaluate(([i, id]) => globalThis.requests[i].reply(id), [index, id]);
     await show("A", 1);
     await show("B", 2);
     await show("A", 3);
@@ -39,8 +42,8 @@ try {
     if (action === "Upload") {
       await page.locator("input").setInputFiles({name:"a.png",mimeType:"image/png",buffer:Buffer.from("fixture")});
     } else await page.getByTitle(action).click();
-    await page.waitForFunction(() => window.requests.length === 4);
-    assert.equal(await page.evaluate(() => window.requests[3].method),
+    await page.waitForFunction(() => globalThis.requests.length === 4);
+    assert.equal(await page.evaluate(() => globalThis.requests[3].method),
       { Remove:"DELETE", "Make primary":"PATCH", Upload:"POST" }[action]);
     await show("B", 5);
     assert.equal(await page.locator("img").count(), 0);
@@ -48,11 +51,22 @@ try {
     await reply(3, action === "Remove" ? null : "old");
     await page.locator('img[src="/api/media/new"]').waitFor({state:"attached"});
     assert.doesNotMatch(await page.locator("body").innerText(), /late failure/);
-    assert.equal(await page.evaluate(() => window.requests.length), 5);
-    await show("C", 6);
-    await page.evaluate(() => window.show(null));
+    assert.equal(await page.evaluate(() => globalThis.requests.length), 5);
+    await page.getByTitle("Remove").click();
+    await page.waitForFunction(() => globalThis.requests.length === 6);
+    await show("C", 7);
+    await page.evaluate(() => globalThis.show("B"));
+    await page.getByText("B references").waitFor();
+    assert.equal(await page.locator("img").count(), 0);
+    assert.equal(await page.evaluate(() => globalThis.requests.length), 7);
+    await reply(5, "deleted");
+    await page.waitForFunction(() => globalThis.requests.length === 8);
+    await reply(7, "fresh");
+    await page.locator('img[src="/api/media/fresh"]').waitFor({state:"attached"});
+    await show("C", 9);
+    await page.evaluate(() => globalThis.show(null));
     await page.locator("section").waitFor({state:"detached"});
-    await reply(5, "unmounted");
+    await reply(8, "unmounted");
     assert.equal(await page.locator("img").count(), 0);
     console.log(action, "passed");
     await page.close();

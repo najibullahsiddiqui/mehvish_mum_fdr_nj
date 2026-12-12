@@ -31,6 +31,9 @@ export function ReferenceManager(props: OwnerProps) {
   return <OwnerReferences key={JSON.stringify([props.ownerType, props.ownerId])} {...props} />;
 }
 
+// A remounted owner must read after its previous write has settled.
+const writes = new Map<string, Promise<unknown>>();
+
 function OwnerReferences(props: OwnerProps) {
   const [assets, setAssets] = useState<ReferenceAsset[]>([]);
   const [busy, setBusy] = useState(true);
@@ -46,7 +49,9 @@ function OwnerReferences(props: OwnerProps) {
     const { signal } = controller;
     const session = lifetime.current;
     session.active = true;
-    void jsonRequest<ReferenceAsset[]>(url, { signal }).then((rows) => {
+    void Promise.resolve(writes.get(url)).catch(() => undefined).then(async () => {
+      if (signal.aborted) return;
+      const rows = await jsonRequest<ReferenceAsset[]>(url, { signal });
       if (!signal.aborted) setAssets(rows);
     }).catch((error: unknown) => {
       if (!signal.aborted) setNotice(error instanceof Error ? error.message : "Could not load references.");
@@ -64,8 +69,10 @@ function OwnerReferences(props: OwnerProps) {
     lifetime.current.pending = true;
     setBusy(true);
     setNotice(null);
+    const write = jsonRequest(endpoint, init);
+    writes.set(url, write);
     try {
-      await jsonRequest(endpoint, init);
+      await write;
       if (!lifetime.current.active) return;
       setAssets([]);
       const rows = await jsonRequest<ReferenceAsset[]>(url);
@@ -73,6 +80,7 @@ function OwnerReferences(props: OwnerProps) {
     } catch (error) {
       if (lifetime.current.active) setNotice(error instanceof Error ? error.message : "Reference request failed.");
     } finally {
+      if (writes.get(url) === write) writes.delete(url);
       lifetime.current.pending = false;
       if (lifetime.current.active) setBusy(false);
     }
