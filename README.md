@@ -1,3 +1,6 @@
+> **CreatorPilot 2.0** · [Locked scope](docs/product/PRODUCT_SCOPE.md) · [Master roadmap](docs/delivery/MASTER_ROADMAP.md) · [Current tracker](docs/delivery/IMPLEMENTATION_TRACKER.md)
+> The legacy notes below describe CreatorPilot Personal. CP2-00 is under review. Keep the app private and all paid, GPU and publishing operations off.
+
 # CreatorPilot Personal
 
 Private personal web app for planning YouTube videos from idea to upload-ready package.
