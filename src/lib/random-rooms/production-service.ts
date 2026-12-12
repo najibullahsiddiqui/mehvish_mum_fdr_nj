@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { HttpError } from "@/lib/api";
+import { composeQwenKeyframePrompt, primaryKeyframeCharacter, usesQwenKeyframe, validateQwenKeyframeReferences } from "@/lib/random-rooms/keyframe-planning";
 import { getComfyUiConfig } from "@/lib/comfyui/config";
 import { ComfyUiProvider, getComfyUiStatusSnapshot } from "@/lib/comfyui/provider";
 import { downloadRemoteMedia } from "@/lib/media/download";
@@ -150,7 +151,7 @@ async function shotWithPlanning(shotId: string) {
             },
           },
           room: true,
-          dialogueLines: { select: { characterId: true } },
+          dialogueLines: { select: { characterId: true, shotId: true }, orderBy: { lineNumber: "asc" } },
         },
       },
     },
@@ -159,10 +160,13 @@ async function shotWithPlanning(shotId: string) {
   return shot;
 }
 
-async function primaryReferenceAssetsForShot(shot: Awaited<ReturnType<typeof shotWithPlanning>>) {
+async function primaryReferenceAssetsForShot(shot: Awaited<ReturnType<typeof shotWithPlanning>>, qwen: boolean) {
   const dialogueCharacterIds = [...new Set(shot.scene.dialogueLines.map((line) => line.characterId))];
   const fallbackCharacterIds = shot.scene.episode.characterAssignments.map((assignment) => assignment.characterId);
-  const characterIds = dialogueCharacterIds.length ? dialogueCharacterIds : fallbackCharacterIds;
+  const primary = primaryKeyframeCharacter(shot.id, shot.scene.dialogueLines, shot.scene.episode.characterAssignments);
+  const characterIds = qwen
+    ? (primary ? [primary] : [])
+    : (dialogueCharacterIds.length ? dialogueCharacterIds : fallbackCharacterIds);
 
   const [characters, room] = await Promise.all([
     prisma.mediaAsset.findMany({
@@ -209,10 +213,27 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
   const attempt = options.regenerate ? await nextGenerationAttempt({ jobType: "IMAGE", shotId: shot.id }) : 1;
   const providerName = getMediaGenerationProvider();
 
-  const references = await primaryReferenceAssetsForShot(shot);
+  const qwen = usesQwenKeyframe(providerName,
+    providerName === "comfyui" ? getComfyUiConfig().imageWorkflowPath : null);
+  const references = await primaryReferenceAssetsForShot(shot, qwen);
+  if (qwen) {
+    const missing = validateQwenKeyframeReferences({
+      roomReferencePath: references.room?.localPath,
+      characterReferencePath: references.characters[0]?.localPath,
+    });
+    if (missing.length) {
+      throw new HttpError(`Qwen keyframes require ${missing.join(" and ")} before GPU submission.`, 422);
+    }
+  }
+  const prompt = qwen ? composeQwenKeyframePrompt({
+    shotPrompt: shot.imagePrompt,
+    visualDescription: shot.visualDescription,
+    cameraFraming: shot.cameraFraming,
+    continuityNotes: shot.continuityNotes,
+  }) : shot.imagePrompt;
   const input = {
-    task: "text_to_image",
-    prompt: shot.imagePrompt,
+    task: qwen ? "reference_image_edit" : "text_to_image",
+    prompt,
     visual_description: shot.visualDescription,
     aspect_ratio: episode.targetAspectRatio,
     camera_framing: shot.cameraFraming,
@@ -283,7 +304,7 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
         });
       }
       const submitted = await new ComfyUiProvider().submitImage({
-        PROMPT: shot.imagePrompt,
+        PROMPT: prompt,
         NEGATIVE_PROMPT: comfyConfig.defaultNegativePrompt,
         VISUAL_DESCRIPTION: shot.visualDescription,
         ASPECT_RATIO: episode.targetAspectRatio,
