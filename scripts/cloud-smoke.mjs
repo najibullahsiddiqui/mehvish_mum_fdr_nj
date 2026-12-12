@@ -30,7 +30,37 @@ try {
   const topic = "Foundation smoke "+Date.now();
   const project = await request("projects", {topic});
   await request("generate/research", {projectId:project.id});
+  const series = dashboard.randomRooms.series.find(row => row.characters.length && row.rooms.length);
+  const characterId = series.characters[0].id;
+  const roomId = series.rooms[0].id;
+  const premise = "A missing clock returns before anyone notices.";
+  const rr = (path, data) => request("random-rooms/"+path, data);
+  const generated = await rr("generate/episode-plan", {
+    seriesId:series.id, premise, selectedCharacterIds:[characterId], roomId,
+  });
+  assert.equal(generated.providerId, "mock");
+  assert.ok(generated.plan.scenes.length);
+  const episode = await rr("episodes", { seriesId:series.id, title:topic, premise });
+  await rr("episodes/"+episode.id+"/characters", { characterId, roleInEpisode:"Lead" });
+  const scene = await rr("episodes/"+episode.id+"/scenes", {
+    roomId, title:"Clock", summary:premise, beat:"The clock appears.",
+  });
+  const shot = await rr("scenes/"+scene.id+"/shots", {
+    actionDescription:"Turns around", visualDescription:"A clock on the wall",
+    imagePrompt:"Clock face", videoPrompt:"The clock ticks",
+  });
+  const line = await rr("scenes/"+scene.id+"/dialogue", { characterId, shotId:shot.id, text:"Already?" });
   await page.reload();
+  const manifest = await rr("episodes/"+episode.id+"/manifest");
+  assert.ok(JSON.stringify(manifest).includes(line.id));
+  for (const [path, data, reason] of [
+    ["production/jobs", { shotId:shot.id, kind:"video" }, /approve a keyframe/i],
+    ["release/publish", { episodeId:episode.id }, /release gate failed/i],
+  ]) {
+    const response = await page.request.post(base+"/api/random-rooms/"+path, { data });
+    assert.equal(response.status(), 422);
+    assert.match((await response.json()).error, reason);
+  }
   const saved = (await request("projects")).find(row => row.id === project.id);
   assert.equal(saved.topic, topic);
   assert.ok(saved.researchBriefs.length);
