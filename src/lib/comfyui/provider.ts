@@ -27,6 +27,7 @@ export class ComfyUiProvider {
   async submitImage(
     variables: WorkflowVariables,
     references: Array<{ bytes: Uint8Array; filename: string; variablePrefix: string }> = [],
+    onDispatch?: () => void,
   ) {
     const referenceVariables: WorkflowVariables = {};
     for (const reference of references) {
@@ -44,6 +45,7 @@ export class ComfyUiProvider {
       ...variables,
       ...referenceVariables,
     });
+    onDispatch?.();
     return this.client.submitPrompt(workflow);
   }
 
@@ -51,6 +53,7 @@ export class ComfyUiProvider {
     variables: WorkflowVariables;
     imageBytes: Uint8Array;
     imageFilename: string;
+    onDispatch?: () => void;
   }) {
     const uploaded = await this.client.uploadImage({
       bytes: input.imageBytes,
@@ -64,6 +67,7 @@ export class ComfyUiProvider {
       INPUT_IMAGE_SUBFOLDER: uploaded.subfolder,
       INPUT_IMAGE_TYPE: uploaded.type,
     });
+    input.onDispatch?.();
     return this.client.submitPrompt(workflow);
   }
 

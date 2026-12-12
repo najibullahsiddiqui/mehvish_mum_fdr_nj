@@ -45,7 +45,7 @@ export class YouTubeClient {
     return json.access_token;
   }
 
-  async uploadVideo(input: YouTubeUploadInput) {
+  async uploadVideo(input: YouTubeUploadInput, onDispatch?: () => void) {
     const token = await this.accessToken("publish");
     const file = await stat(input.filePath);
     if (!file.isFile()) throw new ProviderConfigurationError("Final video file does not exist.");
@@ -85,6 +85,7 @@ export class YouTubeClient {
     if (!uploadUrl) throw new ProviderUnavailableError("YouTube did not return a resumable upload URL.");
 
     const bytes = await readFile(input.filePath);
+    onDispatch?.();
     const uploaded = await this.fetcher(uploadUrl, {
       method: "PUT",
       headers: { authorization: `Bearer ${token}`, "content-type": mimeType, "content-length": String(bytes.length) },

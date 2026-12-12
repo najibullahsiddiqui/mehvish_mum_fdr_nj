@@ -17,14 +17,14 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
 vi.mock("@/lib/render/service", () => ({ resolveLocalMediaAsset: async () => ({ path: "fixture.mp4" }) }));
 vi.mock("@/lib/youtube/client", () => ({ YouTubeClient: class { uploadVideo = db.upload; } }));
 
-it("keeps stale submissions active and limits lease failures to local TTS", async () => {
+it("keeps stale submissions active and limits lease failures to local TTS and rendering", async () => {
   db.reap.mockResolvedValue({ count: 1 });
   await reapStaleGenerationJobs();
   expect(db.reap.mock.calls[0][0]).toMatchObject({
     where: { status: "SUBMITTING", providerJobId: null },
     data: { status: "SUBMITTING", errorCode: "SUBMISSION_UNCERTAIN", leaseUntil: null },
   });
-  expect(db.reap.mock.calls[1][0].where.provider).toBe("local-tts");
+  expect(db.reap.mock.calls[1][0].where.provider.in).toEqual(["local-tts", "local-ffmpeg"]);
 });
 
 it("refuses disabled publication without claiming an upload", async () => {
@@ -44,7 +44,10 @@ it("permits one concurrent upload and locks retries and edits after a lost respo
     status = data.status ?? status;
     return { count: 1 };
   });
-  db.upload.mockRejectedValue(new Error("lost response"));
+  db.upload.mockImplementation(async (_, dispatch) => {
+    dispatch();
+    throw new Error("lost response");
+  });
   const results = await Promise.allSettled([publishEpisodeToYouTube("episode"), publishEpisodeToYouTube("episode")]);
   expect(results.map(r => r.status)).toEqual(["rejected","rejected"]);
   expect(db.update.mock.calls[0][0].where).toMatchObject({
@@ -54,4 +57,14 @@ it("permits one concurrent upload and locks retries and edits after a lost respo
   await expect(publishEpisodeToYouTube("episode")).rejects.toThrow(/Reconcile/);
   await expect(savePublicationDraft({episodeId:"episode"})).rejects.toThrow(/locked/);
   expect(db.upload).toHaveBeenCalledTimes(1);
+});
+
+it("returns to draft if preparation fails before video dispatch", async () => {
+  vi.stubEnv("YOUTUBE_PUBLISH_ENABLED", "true");
+  for (const key of ["CLIENT_ID","CLIENT_SECRET","REFRESH_TOKEN"]) vi.stubEnv("YOUTUBE_"+key,"fixture");
+  db.publication.mockResolvedValue({ id:"p", status:"DRAFT", hashtags:[] });
+  db.update.mockResolvedValue({ count:1 });
+  db.upload.mockRejectedValue(new Error("OAuth failure"));
+  await expect(publishEpisodeToYouTube("episode")).rejects.toThrow(/OAuth/);
+  expect(db.update.mock.lastCall?.[0].data.status).toBe("DRAFT");
 });

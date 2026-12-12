@@ -81,11 +81,20 @@ it("keeps the original RunPod text payload", async () => {
 });
 
 it("holds an ambiguous dispatch across regeneration attempts", async () => {
-  mocks.image.mockRejectedValue(new Error("timeout after acceptance"));
+  mocks.image.mockImplementation(async (_, __, dispatch) => {
+    dispatch();
+    throw new Error("timeout after acceptance");
+  });
   await expect(submitShotImageJob("s")).rejects.toThrow(/timeout/);
   const held = mocks.update.mock.calls[0][0].data;
   expect(held).toMatchObject({ status: "SUBMITTING", errorCode: "SUBMISSION_UNCERTAIN", completedAt: null });
   mocks.active.mockImplementation(({where}) => where.status.in.includes(held.status) ? held : null);
   await expect(submitShotImageJob("s", { regenerate:true })).rejects.toThrow(/already active/);
   expect(mocks.image).toHaveBeenCalledTimes(1);
+});
+
+it("releases a failed reference upload before prompt dispatch", async () => {
+  mocks.image.mockRejectedValue(new Error("reference upload timeout"));
+  await expect(submitShotImageJob("s")).rejects.toThrow(/timeout/);
+  expect(mocks.update.mock.calls[0][0].data.status).toBe("FAILED");
 });

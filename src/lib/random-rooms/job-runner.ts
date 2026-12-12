@@ -29,7 +29,7 @@ export async function reapStaleGenerationJobs(now = new Date()) {
   const expiredLeases = await prisma.generationJob.updateMany({
     where: {
       status: { in: [...ACTIVE_GENERATION_STATUSES] },
-      provider: "local-tts",
+      provider: { in: ["local-tts", "local-ffmpeg"] },
       leaseUntil: { lt: now },
       providerJobId: null,
     },

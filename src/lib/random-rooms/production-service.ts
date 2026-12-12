@@ -314,7 +314,6 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
   try {
     if (providerName === "comfyui") {
       const comfyConfig = getComfyUiConfig();
-      dispatchStarted = true;
       const submitted = await new ComfyUiProvider().submitImage({
         PROMPT: prompt,
         NEGATIVE_PROMPT: comfyConfig.defaultNegativePrompt,
@@ -325,7 +324,7 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
         SEED: attempt,
         CHARACTER_REFERENCE_COUNT: references.characters.length,
         HAS_ROOM_REFERENCE: !!references.room,
-      }, referenceUploads);
+      }, referenceUploads, () => { dispatchStarted = true; });
       return prisma.generationJob.update({
         where: { id: job.id },
         data: {
@@ -345,7 +344,7 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
       where: { id: job.id },
       data: {
         providerJobId: submitted.id,
-        status: internalStatus(submitted.status || "IN_QUEUE"),
+        status: submitted.status === "COMPLETED" ? "RUNNING" : internalStatus(submitted.status || "IN_QUEUE"),
         leaseUntil: null,
         nextPollAt: new Date(Date.now() + 5_000),
       },
@@ -456,8 +455,8 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
         );
       }
       const bytes = await readFile(keyframe.localPath);
-      dispatchStarted = true;
       const submitted = await new ComfyUiProvider().submitVideo({
+        onDispatch: () => { dispatchStarted = true; },
         imageBytes: bytes,
         imageFilename: path.basename(keyframe.localPath),
         variables: {
@@ -491,7 +490,7 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
       where: { id: job.id },
       data: {
         providerJobId: submitted.id,
-        status: internalStatus(submitted.status || "IN_QUEUE"),
+        status: submitted.status === "COMPLETED" ? "RUNNING" : internalStatus(submitted.status || "IN_QUEUE"),
         leaseUntil: null,
         nextPollAt: new Date(Date.now() + 5_000),
       },
@@ -623,23 +622,16 @@ async function ensureCompletedAsset(job: {
   const existing = await prisma.mediaAsset.findFirst({ where: { providerJobId: job.providerJobId, assetType } });
   if (existing) return existing;
 
-  let local: { localPath: string; mimeType: string | null; checksum: string; bytes: number } | null = null;
-  if (job.episodeId) {
-    const episode = await prisma.episode.findUnique({ where: { id: job.episodeId }, include: { series: true } });
-    if (episode) {
-      try {
-        local = await downloadRemoteMedia({
-          url: remoteUrl,
-          seriesSlug: episode.series.slug,
-          episodeCode: episode.code,
-          category: job.jobType === "IMAGE" ? "images" : "video",
-          fileStem: `${job.jobType.toLowerCase()}-${job.shotId || job.id}`,
-        });
-      } catch {
-        local = null;
-      }
-    }
-  }
+  if (!job.episodeId) throw new HttpError("Missing generation episode.", 422);
+  const episode = await prisma.episode.findUnique({ where: { id: job.episodeId }, include: { series: true } });
+  if (!episode) throw new HttpError("Episode not found while storing output.", 404);
+  const local = await downloadRemoteMedia({
+    url: remoteUrl,
+    seriesSlug: episode.series.slug,
+    episodeCode: episode.code,
+    category: job.jobType === "IMAGE" ? "images" : "video",
+    fileStem: `${job.id}-${job.jobType.toLowerCase()}`,
+  });
 
   try {
     const created = await prisma.mediaAsset.create({
@@ -795,6 +787,11 @@ export async function syncGenerationJob(jobId: string) {
     try {
       const provider = new ComfyUiProvider();
       const state = await provider.poll(job.providerJobId, job.jobType);
+      const asset =
+        state.status === "COMPLETED" && state.output
+          ? await ensureCompletedComfyAsset(job, provider, state.output)
+          : null;
+      if (state.status === "COMPLETED" && !asset) throw new HttpError("Missing ComfyUI output.", 502);
       const terminal = state.status === "COMPLETED" || state.status === "FAILED";
       const updated = await prisma.generationJob.update({
         where: { id: job.id },
@@ -807,10 +804,6 @@ export async function syncGenerationJob(jobId: string) {
           nextPollAt: terminal ? null : new Date(Date.now() + 5_000),
         },
       });
-      const asset =
-        state.status === "COMPLETED" && state.output
-          ? await ensureCompletedComfyAsset(updated, provider, state.output)
-          : null;
       return { job: updated, asset, providerStatus: state };
     } catch (error) {
       const normalized = normalizeProviderError(error);
@@ -834,6 +827,8 @@ export async function syncGenerationJob(jobId: string) {
     const client = new RunPodClient(config);
     const status = await client.status(endpointId!, job.providerJobId);
     const mapped = internalStatus(status.status);
+    const asset = mapped === "COMPLETED" ? await ensureCompletedAsset(job, status) : null;
+    if (mapped === "COMPLETED" && !asset) throw new HttpError("Missing RunPod output.", 502);
     const terminal = ["COMPLETED", "FAILED", "TIMED_OUT", "CANCELLED"].includes(mapped);
     const updated = await prisma.generationJob.update({
       where: { id: job.id },
@@ -846,7 +841,6 @@ export async function syncGenerationJob(jobId: string) {
         nextPollAt: terminal ? null : new Date(Date.now() + 5_000),
       },
     });
-    const asset = mapped === "COMPLETED" ? await ensureCompletedAsset(updated, status) : null;
     return { job: updated, asset, providerStatus: status };
   } catch (error) {
     const normalized = normalizeProviderError(error);

@@ -125,6 +125,7 @@ export async function publishEpisodeToYouTube(episodeId: string) {
   });
   if (!claim.count) throw new HttpError("Release changed or upload already attempted. Reconcile before retrying.", 409);
 
+  let dispatched = false;
   try {
     const result = await new YouTubeClient().uploadVideo({
       filePath: resolved.path,
@@ -136,7 +137,7 @@ export async function publishEpisodeToYouTube(episodeId: string) {
         ? "private"
         : (publication.privacyStatus as "private" | "unlisted" | "public"),
       publishAt: publication.scheduledAt?.toISOString() || null,
-    });
+    }, () => { dispatched = true; });
 
     const status = publication.scheduledAt
       ? "SCHEDULED"
@@ -164,7 +165,9 @@ export async function publishEpisodeToYouTube(episodeId: string) {
   } catch (error) {
     await prisma.randomRoomsPublication.updateMany({
       where: { id: publication.id, status: "UPLOADING", youtubeVideoId: null },
-      data: { errorMessage: "Upload outcome unknown. Reconcile with YouTube before retrying." },
+      data: dispatched
+        ? { errorMessage: "Upload outcome unknown. Reconcile with YouTube before retrying." }
+        : { status: "DRAFT", errorMessage: "Upload preparation failed." },
     });
     throw error;
   }
