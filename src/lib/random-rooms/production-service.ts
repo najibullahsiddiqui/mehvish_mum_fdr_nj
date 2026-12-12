@@ -11,6 +11,7 @@ import { episodeMediaDirectory, safeMediaSegment } from "@/lib/media/storage";
 import { prisma } from "@/lib/prisma";
 import { isProviderError, normalizeProviderError } from "@/lib/providers/errors";
 import {
+  ACTIVE_GENERATION_STATUSES,
   assertNoActiveGeneration,
   duplicateGenerationError,
   generationIdempotencyKey,
@@ -600,7 +601,7 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
   }
 }
 
-async function ensureCompletedAsset(job: {
+async function ensureCompletedAsset(leaseUntil: Date, job: {
   id: string;
   seriesId: string;
   episodeId: string | null;
@@ -630,49 +631,53 @@ async function ensureCompletedAsset(job: {
     seriesSlug: episode.series.slug,
     episodeCode: episode.code,
     category: job.jobType === "IMAGE" ? "images" : "video",
-    fileStem: `${job.id}-${job.jobType.toLowerCase()}`,
+    fileStem: `${job.id}-${leaseUntil.getTime()}-${job.jobType.toLowerCase()}`,
   });
 
   try {
-    const created = await prisma.mediaAsset.create({
-      data: {
-        seriesId: job.seriesId,
-        episodeId: job.episodeId,
-        sceneId: job.sceneId,
-        shotId: job.shotId,
-        dialogueLineId: job.dialogueLineId,
-        characterId: job.characterId,
-        roomId: job.roomId,
-        assetType,
-        status: "READY",
-        provider: job.provider,
-        providerJobId: job.providerJobId,
-        model: job.model,
-        remoteUrl,
-        localPath: local?.localPath || null,
-        mimeType: local?.mimeType || null,
-        checksum: local?.checksum || null,
-        metadata: {
-          runPodJobId: status.id,
-          delayTime: status.delayTime ?? null,
-          executionTime: status.executionTime ?? null,
-          downloadedBytes: local?.bytes ?? null,
-          attempt: job.attempt,
-        },
-      },
-    });
-    if (job.attempt > 1 && job.shotId) {
-      await prisma.mediaAsset.updateMany({
-        where: {
+    return await prisma.$transaction(async (tx) => {
+      // Lock the claimed row before replacing any prior approved output.
+      await tx.generationJob.update({ where: { id: job.id, leaseUntil }, data: { leaseUntil } });
+      const created = await tx.mediaAsset.create({
+        data: {
+          seriesId: job.seriesId,
+          episodeId: job.episodeId,
+          sceneId: job.sceneId,
           shotId: job.shotId,
+          dialogueLineId: job.dialogueLineId,
+          characterId: job.characterId,
+          roomId: job.roomId,
           assetType,
-          status: { in: ["READY", "APPROVED"] },
-          id: { not: created.id },
+          status: "READY",
+          provider: job.provider,
+          providerJobId: job.providerJobId,
+          model: job.model,
+          remoteUrl,
+          localPath: local?.localPath || null,
+          mimeType: local?.mimeType || null,
+          checksum: local?.checksum || null,
+          metadata: {
+            runPodJobId: status.id,
+            delayTime: status.delayTime ?? null,
+            executionTime: status.executionTime ?? null,
+            downloadedBytes: local?.bytes ?? null,
+            attempt: job.attempt,
+          },
         },
-        data: { status: "SUPERSEDED" },
       });
-    }
-    return created;
+      if (job.attempt > 1 && job.shotId) {
+        await tx.mediaAsset.updateMany({
+          where: {
+            shotId: job.shotId,
+            assetType,
+            status: { in: ["READY", "APPROVED"] },
+            id: { not: created.id },
+          },
+          data: { status: "SUPERSEDED" },
+        });
+      }
+      return created;
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       return prisma.mediaAsset.findFirst({ where: { providerJobId: job.providerJobId, assetType } });
@@ -682,6 +687,7 @@ async function ensureCompletedAsset(job: {
 }
 
 async function ensureCompletedComfyAsset(
+  leaseUntil: Date,
   job: {
     id: string;
     seriesId: string;
@@ -712,6 +718,7 @@ async function ensureCompletedComfyAsset(
   if (!episode) throw new HttpError("Episode not found while storing ComfyUI output.", 404);
 
   const downloaded = await provider.download(output);
+  if (!downloaded.bytes.length) throw new HttpError("Empty ComfyUI output.", 502);
   const fallbackExtension = job.jobType === "IMAGE" ? ".png" : ".mp4";
   const extension = path.extname(output.filename) || fallbackExtension;
   const directory = episodeMediaDirectory(
@@ -722,56 +729,74 @@ async function ensureCompletedComfyAsset(
   await mkdir(directory, { recursive: true });
   const localPath = path.join(
     directory,
-    `${safeMediaSegment(`${job.jobType.toLowerCase()}-${job.shotId || job.id}-${job.providerJobId}`)}${extension}`,
+    `${safeMediaSegment(`${job.id}-${leaseUntil.getTime()}-${job.jobType.toLowerCase()}`)}${extension}`,
   );
   await writeFile(localPath, downloaded.bytes);
   const checksum = createHash("sha256").update(downloaded.bytes).digest("hex");
 
   try {
-    const created = await prisma.mediaAsset.create({
-      data: {
-        seriesId: job.seriesId,
-        episodeId: job.episodeId,
-        sceneId: job.sceneId,
-        shotId: job.shotId,
-        dialogueLineId: job.dialogueLineId,
-        characterId: job.characterId,
-        roomId: job.roomId,
-        assetType,
-        status: "READY",
-        provider: "comfyui",
-        providerJobId: job.providerJobId,
-        model: job.model,
-        localPath,
-        mimeType: downloaded.mimeType,
-        checksum,
-        metadata: {
-          comfyPromptId: job.providerJobId,
-          output,
-          downloadedBytes: downloaded.bytes.length,
-          attempt: job.attempt,
-        },
-      },
-    });
-
-    if (job.attempt > 1 && job.shotId) {
-      await prisma.mediaAsset.updateMany({
-        where: {
+    return await prisma.$transaction(async (tx) => {
+      // Lock the claimed row before replacing any prior approved output.
+      await tx.generationJob.update({ where: { id: job.id, leaseUntil }, data: { leaseUntil } });
+      const created = await tx.mediaAsset.create({
+        data: {
+          seriesId: job.seriesId,
+          episodeId: job.episodeId,
+          sceneId: job.sceneId,
           shotId: job.shotId,
+          dialogueLineId: job.dialogueLineId,
+          characterId: job.characterId,
+          roomId: job.roomId,
           assetType,
-          status: { in: ["READY", "APPROVED"] },
-          id: { not: created.id },
+          status: "READY",
+          provider: "comfyui",
+          providerJobId: job.providerJobId,
+          model: job.model,
+          localPath,
+          mimeType: downloaded.mimeType,
+          checksum,
+          metadata: {
+            comfyPromptId: job.providerJobId,
+            output,
+            downloadedBytes: downloaded.bytes.length,
+            attempt: job.attempt,
+          },
         },
-        data: { status: "SUPERSEDED" },
       });
-    }
-    return created;
+
+      if (job.attempt > 1 && job.shotId) {
+        await tx.mediaAsset.updateMany({
+          where: {
+            shotId: job.shotId,
+            assetType,
+            status: { in: ["READY", "APPROVED"] },
+            id: { not: created.id },
+          },
+          data: { status: "SUPERSEDED" },
+        });
+      }
+      return created;
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       return prisma.mediaAsset.findFirst({ where: { providerJobId: job.providerJobId, assetType } });
     }
     throw error;
   }
+}
+
+async function claimPoll(id: string, updatedAt: Date) {
+  const now = new Date();
+  const leaseUntil = new Date(now.getTime() + 5 * 60_000);
+  const claim = await prisma.generationJob.updateMany({
+    where: {
+      id, updatedAt, status: { in: [...ACTIVE_GENERATION_STATUSES] },
+      OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
+    },
+    data: { leaseUntil },
+  });
+  if (!claim.count) throw new HttpError("Generation job is already syncing or no longer active.", 409);
+  return leaseUntil;
 }
 
 export async function syncGenerationJob(jobId: string) {
@@ -784,17 +809,18 @@ export async function syncGenerationJob(jobId: string) {
       throw new HttpError("ComfyUI sync supports IMAGE and VIDEO jobs only.", 422);
     }
 
+    const leaseUntil = await claimPoll(job.id, job.updatedAt);
     try {
       const provider = new ComfyUiProvider();
       const state = await provider.poll(job.providerJobId, job.jobType);
       const asset =
         state.status === "COMPLETED" && state.output
-          ? await ensureCompletedComfyAsset(job, provider, state.output)
+          ? await ensureCompletedComfyAsset(leaseUntil, job, provider, state.output)
           : null;
       if (state.status === "COMPLETED" && !asset) throw new HttpError("Missing ComfyUI output.", 502);
       const terminal = state.status === "COMPLETED" || state.status === "FAILED";
       const updated = await prisma.generationJob.update({
-        where: { id: job.id },
+        where: { id: job.id, leaseUntil },
         data: {
           status: state.status,
           output: state.raw as object,
@@ -807,8 +833,8 @@ export async function syncGenerationJob(jobId: string) {
       return { job: updated, asset, providerStatus: state };
     } catch (error) {
       const normalized = normalizeProviderError(error);
-      await prisma.generationJob.update({
-        where: { id: job.id },
+      await prisma.generationJob.updateMany({
+        where: { id: job.id, leaseUntil },
         data: { errorCode: normalized.code, errorMessage: normalized.message, leaseUntil: null },
       });
       throw normalized;
@@ -823,15 +849,16 @@ export async function syncGenerationJob(jobId: string) {
   const endpointId = job.jobType === "IMAGE" ? config.imageEndpointId : config.videoEndpointId;
   assertRunPodConfigured(config, endpointId);
 
+  const leaseUntil = await claimPoll(job.id, job.updatedAt);
   try {
     const client = new RunPodClient(config);
     const status = await client.status(endpointId!, job.providerJobId);
     const mapped = internalStatus(status.status);
-    const asset = mapped === "COMPLETED" ? await ensureCompletedAsset(job, status) : null;
+    const asset = mapped === "COMPLETED" ? await ensureCompletedAsset(leaseUntil, job, status) : null;
     if (mapped === "COMPLETED" && !asset) throw new HttpError("Missing RunPod output.", 502);
     const terminal = ["COMPLETED", "FAILED", "TIMED_OUT", "CANCELLED"].includes(mapped);
     const updated = await prisma.generationJob.update({
-      where: { id: job.id },
+      where: { id: job.id, leaseUntil },
       data: {
         status: mapped,
         output: status.output === undefined ? undefined : (status.output as object),
@@ -844,8 +871,8 @@ export async function syncGenerationJob(jobId: string) {
     return { job: updated, asset, providerStatus: status };
   } catch (error) {
     const normalized = normalizeProviderError(error);
-    await prisma.generationJob.update({
-      where: { id: job.id },
+    await prisma.generationJob.updateMany({
+      where: { id: job.id, leaseUntil },
       data: { errorCode: normalized.code, errorMessage: normalized.message, leaseUntil: null },
     });
     throw normalized;
