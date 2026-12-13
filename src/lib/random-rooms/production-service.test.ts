@@ -138,3 +138,14 @@ it("keeps the previous approved voice file intact when a dialogue is regenerated
   expect(outputPaths[1]).toContain("voice-job-2");
   expect(mocks.assetCreate.mock.calls.map(call => call[0].data.localPath)).toEqual(outputPaths);
 });
+
+
+it("runs the crash-boundary hook after provider acceptance and before recording the provider ID", async () => {
+  const accepted = vi.fn();
+  await submitShotImageJob("s", { afterProviderAccepted: accepted });
+  expect(accepted).toHaveBeenCalledWith("remote");
+  expect(mocks.update.mock.calls[0][0].data).toMatchObject({
+    providerJobId: "remote",
+    status: "QUEUED",
+  });
+});

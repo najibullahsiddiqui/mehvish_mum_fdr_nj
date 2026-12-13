@@ -70,3 +70,4 @@ jobs:
       - run: node scripts/cloud-smoke.mjs
       - run: node scripts/cloud-db-check.mjs
       - run: npx tsx scripts/cloud-poll-check.ts
+      - run: npx tsx scripts/cloud-submit-crash-check.ts

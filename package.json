@@ -15,7 +15,8 @@
     "prisma:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "jobs:run": "tsx scripts/generation-runner.ts",
-    "media:prune-orphans": "tsx scripts/prune-orphan-media.ts"
+    "media:prune-orphans": "tsx scripts/prune-orphan-media.ts",
+    "jobs:reconcile-uncertain": "tsx scripts/reconcile-uncertain-generation.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -211,7 +211,7 @@ async function primaryReferenceAssetsForShot(shot: Awaited<ReturnType<typeof sho
   return { characters: orderedCharacters, room };
 }
 
-export async function submitShotImageJob(shotId: string, options: { regenerate?: boolean } = {}) {
+export async function submitShotImageJob(shotId: string, options: { regenerate?: boolean; afterProviderAccepted?: (providerJobId: string) => void } = {}) {
   const shot = await shotWithPlanning(shotId);
   if (!shot.imagePrompt.trim()) throw new HttpError("Add an image prompt before generating a keyframe.", 422);
 
@@ -334,6 +334,8 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
         CHARACTER_REFERENCE_COUNT: references.characters.length,
         HAS_ROOM_REFERENCE: !!references.room,
       }, referenceUploads, () => { dispatchStarted = true; });
+      options.afterProviderAccepted?.(submitted.prompt_id);
+      options.afterProviderAccepted?.(submitted.prompt_id);
       return prisma.generationJob.update({
         where: { id: job.id },
         data: {
@@ -349,6 +351,8 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
     assertRunPodConfigured(config, config.imageEndpointId);
     dispatchStarted = true;
     const submitted = await new RunPodClient(config).submit({ endpointId: config.imageEndpointId!, input });
+    options.afterProviderAccepted?.(submitted.id);
+    options.afterProviderAccepted?.(submitted.id);
     return prisma.generationJob.update({
       where: { id: job.id },
       data: {
@@ -376,7 +380,7 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
   }
 }
 
-export async function submitShotVideoJob(shotId: string, options: { regenerate?: boolean } = {}) {
+export async function submitShotVideoJob(shotId: string, options: { regenerate?: boolean; afterProviderAccepted?: (providerJobId: string) => void } = {}) {
   const shot = await shotWithPlanning(shotId);
   if (!shot.videoPrompt.trim()) throw new HttpError("Add a video prompt before generating this shot.", 422);
 
