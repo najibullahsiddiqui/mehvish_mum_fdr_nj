@@ -57,12 +57,11 @@ try {
   assert.equal(polls, 2);
   assert.equal((await readPrior()).status, "SUPERSEDED");
   assert.equal(await prisma.mediaAsset.count({ where:{providerJobId:job.providerJobId} }), 1);
+  const frame = await prisma.mediaAsset.findFirstOrThrow({where:{providerJobId:job.providerJobId}});
   assert.equal(frame.localPath, interruptedOutputPath);
   assert.equal(await readFile(frame.localPath, "utf8"), "fixture");
   assert.deepEqual(await readdir(dirname(frame.localPath)), [basename(frame.localPath)]);
   await assert.rejects(syncGenerationJob(job.id), /no longer active/);
-
-  const frame = await prisma.mediaAsset.findFirstOrThrow({where:{providerJobId:job.providerJobId}});
   await assert.rejects(reviewKeyframe(prior.id, "approve"), /no longer available/);
   await reviewKeyframe(frame.id, "reject");
   await assert.rejects(reviewKeyframe(frame.id, "approve"), /no longer available/);
