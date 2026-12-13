@@ -66,9 +66,17 @@ try {
   const episode = episodes.find(row => row.title === topic);
   assert.ok(episode, "episode created through the UI must persist in PostgreSQL");
   await rr("episodes/"+episode.id+"/characters", { characterId, roleInEpisode:"Lead" });
-  const scene = await rr("episodes/"+episode.id+"/scenes", {
-    roomId, title:"Clock", summary:premise, beat:"The clock appears.",
-  });
+  const sceneTitle = "Clock";
+  const sceneForm = page.locator("form").filter({ hasText: "Scene Planner" });
+  await sceneForm.getByLabel("Room").selectOption(roomId);
+  await sceneForm.getByLabel("Title").fill(sceneTitle);
+  await sceneForm.getByLabel("Summary").fill(premise);
+  await sceneForm.getByLabel("Beat").fill("The clock appears.");
+  await sceneForm.getByRole("button", { name: "Add Scene" }).click();
+  await page.getByText("Scene created.", { exact: true }).waitFor();
+  const episodeWithScene = await rr("episodes/"+episode.id);
+  const scene = episodeWithScene.scenes.find(row => row.title === sceneTitle);
+  assert.ok(scene, "scene created through the UI must persist in PostgreSQL");
   const shot = await rr("scenes/"+scene.id+"/shots", {
     actionDescription:"Turns around", visualDescription:"A clock on the wall",
     imagePrompt:"Clock face", videoPrompt:"The clock ticks",
