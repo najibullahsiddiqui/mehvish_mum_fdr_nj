@@ -11,10 +11,8 @@ import { projectGenerationSchema } from "@/lib/validation";
 export async function POST(request: Request) {
   try {
     const input = await parseBody(request, projectGenerationSchema);
-    const [projectRecord, channelRecord] = await Promise.all([
-      getProjectOrThrow(input.projectId),
-      prisma.channelProfile.findFirst({ orderBy: { createdAt: "asc" } }),
-    ]);
+    const projectRecord = await getProjectOrThrow(input.projectId, input.channelId);
+    const channelRecord = await prisma.channelProfile.findUnique({ where: { id: projectRecord.channelId } });
     const project = serializeProject(projectRecord);
     const channel = channelRecord ? serializeChannel(channelRecord) : null;
 

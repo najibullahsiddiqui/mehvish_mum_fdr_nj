@@ -6,9 +6,9 @@ import { ideaCreateSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
   try {
-    const channelId = requestedChannelId(request);
+    const channelId = await resolveChannelId(requestedChannelId(request));
     const ideas = await prisma.idea.findMany({
-      where: channelId ? { channelId } : undefined,
+      where: { channelId },
       orderBy: [{ priority: "asc" }, { updatedAt: "desc" }],
     });
 

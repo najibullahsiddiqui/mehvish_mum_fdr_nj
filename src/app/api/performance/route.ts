@@ -13,7 +13,7 @@ export async function POST(request: Request) {
       throw new HttpError("Publish date is invalid.", 422);
     }
 
-    await getProjectOrThrow(input.projectId);
+    await getProjectOrThrow(input.projectId, input.channelId);
 
     const entry = await prisma.performanceEntry.create({
       data: {

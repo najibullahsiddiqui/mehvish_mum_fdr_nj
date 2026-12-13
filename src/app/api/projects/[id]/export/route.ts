@@ -1,5 +1,6 @@
+import { requestedChannelId } from "@/lib/channels/registry";
 import { getProjectOrThrow } from "@/lib/project-query";
-import { routeError } from "@/lib/api";
+import { HttpError, routeError } from "@/lib/api";
 import { projectExportFilename, renderProjectMarkdown } from "@/lib/project-export";
 import { serializeProject } from "@/lib/serializers";
 
@@ -10,7 +11,9 @@ type RouteContext = {
 export async function GET(_request: Request, context: RouteContext) {
   try {
     const { id } = await context.params;
-    const project = serializeProject(await getProjectOrThrow(id));
+    const channelId = requestedChannelId(_request);
+    if (!channelId) throw new HttpError("Not found.", 404);
+    const project = serializeProject(await getProjectOrThrow(id, channelId));
     const filename = projectExportFilename(project.topic);
 
     return new Response(renderProjectMarkdown(project), {

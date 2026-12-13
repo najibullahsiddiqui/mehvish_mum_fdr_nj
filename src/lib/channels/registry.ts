@@ -16,25 +16,18 @@ export function requestedChannelId(request: Request) {
 }
 
 export function assertSameChannel(recordChannelId: string, requestedChannelId: string | null) {
-  if (requestedChannelId && recordChannelId !== requestedChannelId) {
+  if (!requestedChannelId || recordChannelId !== requestedChannelId) {
     throw new HttpError("Not found.", 404);
   }
 }
 
 export async function resolveChannelId(requested?: string | null) {
-  if (requested) {
-    const channel = await prisma.channelProfile.findUnique({
-      where: { id: requested },
-      select: { id: true },
-    });
-    if (!channel) throw new HttpError("Channel not found.", 404);
-    return channel.id;
-  }
-
-  const channel = await prisma.channelProfile.findFirst({
-    orderBy: { createdAt: "asc" },
+  const channelId = requested?.trim();
+  if (!channelId) throw new HttpError("Channel is required.", 422);
+  const channel = await prisma.channelProfile.findUnique({
+    where: { id: channelId },
     select: { id: true },
   });
-  if (!channel) throw new HttpError("Create a channel before adding work to it.", 422);
+  if (!channel) throw new HttpError("Channel not found.", 404);
   return channel.id;
 }

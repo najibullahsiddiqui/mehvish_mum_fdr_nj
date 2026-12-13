@@ -1,4 +1,5 @@
 import { HttpError } from "@/lib/api";
+import { assertSameChannel } from "@/lib/channels/registry";
 import { prisma } from "@/lib/prisma";
 
 export const projectInclude = {
@@ -9,15 +10,16 @@ export const projectInclude = {
   performanceEntries: { orderBy: { publishDate: "desc" } },
 } as const;
 
-export async function getProjectOrThrow(projectId: string) {
+export async function getProjectOrThrow(projectId: string, channelId: string) {
   const project = await prisma.videoProject.findUnique({
     where: { id: projectId },
     include: projectInclude,
   });
 
   if (!project) {
-    throw new HttpError("Project not found.", 404);
+    throw new HttpError("Not found.", 404);
   }
+  assertSameChannel(project.channelId, channelId);
 
   return project;
 }

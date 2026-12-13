@@ -396,6 +396,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
       await apiRequest("/api/generate/research", {
         method: "POST",
         body: JSON.stringify({
+          channelId: selectedProject.channelId,
           projectId: selectedProject.id,
           notes: researchNotes,
           referenceLinks: listFromTextarea(referenceLinks),
@@ -412,6 +413,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
       await apiRequest("/api/generate/script", {
         method: "POST",
         body: JSON.stringify({
+          channelId: selectedProject.channelId,
           projectId: selectedProject.id,
           scriptType,
           versionName: scriptVersionName,
@@ -429,6 +431,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
       await apiRequest("/api/generate/thumbnail", {
         method: "POST",
         body: JSON.stringify({
+          channelId: selectedProject.channelId,
           projectId: selectedProject.id,
           notes: thumbnailNotes,
         }),
@@ -444,6 +447,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
       await apiRequest("/api/generate/upload-pack", {
         method: "POST",
         body: JSON.stringify({
+          channelId: selectedProject.channelId,
           projectId: selectedProject.id,
           notes: uploadNotes,
         }),
@@ -459,6 +463,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
       await apiRequest("/api/performance", {
         method: "POST",
         body: JSON.stringify({
+          channelId: selectedProject.channelId,
           projectId: selectedProject.id,
           publishDate: performanceForm.publishDate,
           views24h: performanceForm.views24h || null,
@@ -482,6 +487,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
       await apiRequest("/api/generate/performance", {
         method: "POST",
         body: JSON.stringify({
+          channelId: selectedProject.channelId,
           projectId: selectedProject.id,
           performanceEntryId: latestPerformance?.id,
           publishDate: performanceForm.publishDate,
@@ -529,7 +535,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
             {selectedProject && (
               <a
                 className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-stone-200 bg-white px-3 text-sm font-semibold text-stone-800 transition hover:bg-stone-50"
-                href={`/api/projects/${selectedProject.id}/export`}
+                href={`/api/projects/${selectedProject.id}/export?channelId=${encodeURIComponent(selectedProject.channelId)}`}
               >
                 <Download className="h-4 w-4" />
                 Export Markdown

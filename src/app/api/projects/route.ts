@@ -8,9 +8,9 @@ import { projectCreateSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
   try {
-    const channelId = requestedChannelId(request);
+    const channelId = await resolveChannelId(requestedChannelId(request));
     const projects = await prisma.videoProject.findMany({
-      where: channelId ? { channelId } : undefined,
+      where: { channelId },
       include: projectInclude,
       orderBy: { updatedAt: "desc" },
     });
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       });
 
       if (!idea) {
-        throw new HttpError("Idea not found.", 404);
+        throw new HttpError("Not found.", 404);
       }
       assertSameChannel(idea.channelId, data.channelId ?? null);
 

@@ -7,8 +7,8 @@ it("builds a stable channel slug from the display name", () => {
   expect(slugFromName("!!!")).toBe("channel");
 });
 
-it("hides a row when the caller names a different channel", () => {
+it("hides a row unless the caller names that row's channel", () => {
   expect(() => assertSameChannel("channel-a", "channel-b")).toThrow(HttpError);
-  expect(() => assertSameChannel("channel-a", null)).not.toThrow();
+  expect(() => assertSameChannel("channel-a", null)).toThrow(HttpError);
   expect(() => assertSameChannel("channel-a", "channel-a")).not.toThrow();
 });

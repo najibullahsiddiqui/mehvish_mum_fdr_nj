@@ -474,12 +474,14 @@ export const projectUpdateSchema = z.object({
 });
 
 export const researchGenerateSchema = z.object({
+  channelId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
   notes: z.string().trim().optional(),
   referenceLinks: z.array(z.string().trim().url()).default([]),
 });
 
 export const scriptGenerateSchema = z.object({
+  channelId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
   scriptType: z.enum(SCRIPT_TYPES).default("long_form"),
   versionName: z.string().trim().min(1).default("AI draft"),
@@ -487,11 +489,13 @@ export const scriptGenerateSchema = z.object({
 });
 
 export const projectGenerationSchema = z.object({
+  channelId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
   notes: z.string().trim().optional(),
 });
 
 export const performanceSaveSchema = z.object({
+  channelId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
   publishDate: z.string().trim().min(1),
   views24h: z.coerce.number().int().min(0).nullable().optional(),

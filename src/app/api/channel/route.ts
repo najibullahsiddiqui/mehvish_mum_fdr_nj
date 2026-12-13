@@ -1,13 +1,14 @@
 import { jsonOk, parseBody, routeError } from "@/lib/api";
-import { slugFromName } from "@/lib/channels/registry";
+import { requestedChannelId, resolveChannelId, slugFromName } from "@/lib/channels/registry";
 import { prisma } from "@/lib/prisma";
 import { serializeChannel } from "@/lib/serializers";
 import { channelSchema } from "@/lib/validation";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const channel = await prisma.channelProfile.findFirst({
-      orderBy: { createdAt: "asc" },
+    const channelId = await resolveChannelId(requestedChannelId(request));
+    const channel = await prisma.channelProfile.findUnique({
+      where: { id: channelId },
     });
 
     return jsonOk(channel ? serializeChannel(channel) : null);
@@ -19,9 +20,10 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const data = await parseBody(request, channelSchema);
-    const existing = await prisma.channelProfile.findFirst({
+    const channelId = await resolveChannelId(requestedChannelId(request));
+    const existing = await prisma.channelProfile.findUnique({
+      where: { id: channelId },
       select: { id: true },
-      orderBy: { createdAt: "asc" },
     });
 
     const channel = existing

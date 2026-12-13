@@ -3,7 +3,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
-| CP2-01 | IN_PROGRESS | Cockpit can switch channels. Instagram and YouTube connect as labels only, with no token stored. Login stays deferred under CP2-D13. |
+| CP2-01 | DONE | Owner directed closure on 2026-12-13. Ideas, projects, generation, export, and account labels stay on the named channel; a direct id without that channel returns 404. Login and auth-negative tests stay deferred under CP2-D13. Encrypted platform credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | PLANNED | Scoped AI memory and policy |
 | CP2-03 | PLANNED | Durable workflow/budget |
 | CP2-04 | PLANNED | Discovery/research |
@@ -100,3 +100,7 @@ That SHA is the green main commit. [CI 49107841226](https://github.com/najibulla
 ### 13 December · owner PASS, local-only scope, voice process kill
 
 The owner wrote "11ced8c -- PASS, reviewed by me". Login and publishing are deferred under CP2-D13. External services stay on the URLs in `.env.example` and remain disabled until the owner sets a localhost URL. Voice now joins the CI process-kill fixture: a local speech server returns static audio, the child is SIGKILLed after the file is written, the lease sweep holds the job as `SUBMISSION_UNCERTAIN`, and a retry does not call the speech server again. The local database `cp2_f05_representative` was dumped and restored to `cp2_local_restore`, counts matched, and only the copy was dropped. No `outputs` media folder exists yet.
+
+### 13 December · CP2-01 closed
+
+The owner directed CP2-01 to be finished and marked done. The cockpit switches channels. Ideas, projects, research, scripts, thumbnails, upload packs, performance, and markdown export require the owning channel, and a direct id for another channel returns 404. Instagram and YouTube connect and revoke as labels, and a token or password on that request is rejected. Login and auth-negative tests remain deferred by CP2-D13. Verified external credentials remain CP2-R02 work for CP2-07. Random Rooms remains the shared CP2-05 studio. This close does not replace the CP2-00 acceptance of `11ced8c`.

@@ -44,14 +44,17 @@ try {
     await db.query(`INSERT INTO "VideoProject"
       (id,"channelId",topic,pillar,"videoType","targetLength",language,"updatedAt")
       VALUES ($1,'sample-channel-ai-hinglish','Smoke marker','test','test','test','test',now())`, [marker]);
-    assert.ok((await request("projects")).some(row => row.id === marker));
+    assert.equal((await page.request.get(base+"/api/projects")).status(), 422);
+    assert.ok((await request("projects?channelId=sample-channel-ai-hinglish")).some(row => row.id === marker));
+    const hidden = await page.request.patch(base+"/api/projects/"+marker+"?channelId=other-channel", { data: { notes: "nope" } });
+    assert.equal(hidden.status(), 404);
   } finally {
     await db.query('DELETE FROM "VideoProject" WHERE id=$1 AND topic=$2', [marker,"Smoke marker"]);
     await db.end();
   }
   const topic = "Foundation smoke "+Date.now();
-  const project = await request("projects", {topic});
-  await request("generate/research", {projectId:project.id});
+  const project = await request("projects", {topic, channelId:"sample-channel-ai-hinglish"});
+  await request("generate/research", {projectId:project.id, channelId:"sample-channel-ai-hinglish"});
   const series = dashboard.randomRooms.series.find(row => row.characters.length && row.rooms.length);
   const characterId = series.characters[0].id;
   const roomId = series.rooms[0].id;
@@ -143,10 +146,10 @@ try {
     assert.equal(response.status(), 422);
     assert.match((await response.json()).error, reason);
   }
-  const saved = (await request("projects")).find(row => row.id === project.id);
+  const saved = (await request("projects?channelId=sample-channel-ai-hinglish")).find(row => row.id === project.id);
   assert.equal(saved.topic, topic);
   assert.ok(saved.researchBriefs.length);
-  const file = await page.request.get(base+"/api/projects/"+project.id+"/export");
+  const file = await page.request.get(base+"/api/projects/"+project.id+"/export?channelId=sample-channel-ai-hinglish");
   assert.ok(file.ok() && (await file.text()).includes(topic));
   assert.equal((await page.request.get(base+"/api/random-rooms/episodes?status=invalid")).status(),422);
   const crossOrigin = await page.request.post(base+"/api/ideas", {

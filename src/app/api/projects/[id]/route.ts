@@ -14,7 +14,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const data = await parseBody(request, projectUpdateSchema);
     const existing = await prisma.videoProject.findUnique({ where: { id }, select: { channelId: true } });
-    if (!existing) throw new HttpError("Project not found.", 404);
+    if (!existing) throw new HttpError("Not found.", 404);
     assertSameChannel(existing.channelId, requestedChannelId(request));
 
     const project = await prisma.videoProject.update({
