@@ -15,7 +15,14 @@ try {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.goto(base);
+  const homeResponse = await page.goto(base);
+  assert.ok(homeResponse, "home page must return a response");
+  const headers = homeResponse.headers();
+  assert.equal(headers["x-frame-options"], "DENY");
+  assert.equal(headers["x-content-type-options"], "nosniff");
+  assert.equal(headers["referrer-policy"], "strict-origin-when-cross-origin");
+  assert.match(headers["content-security-policy"], /frame-ancestors 'none'/);
+  assert.match(headers["content-security-policy"], /object-src 'none'/);
   await page.getByText("Open studio →", {exact:true}).click();
   await page.getByText("Characters", {exact:true}).first().waitFor();
   const request = (path, body) => page.evaluate(async ([path, body]) => {
