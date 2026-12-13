@@ -3,6 +3,7 @@ import type { ProjectStatus } from "@/lib/types";
 
 export type IdeaForProject = {
   id: string;
+  channelId: string;
   idea: string;
   pillar: string;
   videoType: string;
@@ -26,12 +27,15 @@ export function assertIdeaCanConvert(existingProject: { id: string } | null) {
   }
 }
 
-export function buildProjectCreateData(input: ProjectCreateValues, idea: IdeaForProject | null) {
+export function buildProjectCreateData(input: ProjectCreateValues, idea: IdeaForProject | null, channelId: string) {
+  if (!channelId.trim()) throw new HttpError("Channel is required.", 422);
+  if (idea && idea.channelId !== channelId) throw new HttpError("Idea belongs to another channel.", 404);
   if (!idea && !input.topic) {
     throw new HttpError("Provide either an ideaId or a project topic.", 422);
   }
 
   return {
+    channelId,
     ideaId: idea?.id,
     topic: input.topic || idea?.idea || "",
     pillar: input.pillar || idea?.pillar || "General",

@@ -1,4 +1,5 @@
 import { jsonOk, parseBody, routeError } from "@/lib/api";
+import { slugFromName } from "@/lib/channels/registry";
 import { prisma } from "@/lib/prisma";
 import { serializeChannel } from "@/lib/serializers";
 import { channelSchema } from "@/lib/validation";
@@ -29,7 +30,7 @@ export async function PATCH(request: Request) {
           data,
         })
       : await prisma.channelProfile.create({
-          data,
+          data: { ...data, slug: slugFromName(data.name) },
         });
 
     return jsonOk(serializeChannel(channel), "Channel brain saved.");

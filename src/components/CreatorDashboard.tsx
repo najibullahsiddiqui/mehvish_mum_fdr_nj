@@ -33,7 +33,7 @@ type Notice = {
 
 type TabKey = "research" | "script" | "thumbnail" | "upload" | "performance";
 
-type ChannelForm = Omit<ChannelProfile, "id" | "createdAt" | "updatedAt" | "contentPillars" | "doNotSay" | "competitorChannels"> & {
+type ChannelForm = Omit<ChannelProfile, "id" | "slug" | "createdAt" | "updatedAt" | "contentPillars" | "doNotSay" | "competitorChannels"> & {
   contentPillars: string;
   doNotSay: string;
   competitorChannels: string;

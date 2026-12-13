@@ -426,6 +426,7 @@ export const channelSchema = z.object({
 });
 
 export const ideaCreateSchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
   idea: z.string().trim().min(1),
   pillar: z.string().trim().min(1),
   audiencePain: z.string().trim().min(1),
@@ -435,9 +436,10 @@ export const ideaCreateSchema = z.object({
   notes: nullableText,
 });
 
-export const ideaUpdateSchema = ideaCreateSchema.partial();
+export const ideaUpdateSchema = ideaCreateSchema.omit({ channelId: true }).partial();
 
 export const projectCreateSchema = z.object({
+  channelId: z.string().trim().min(1).optional(),
   ideaId: z.string().trim().min(1).optional(),
   topic: z.string().trim().optional(),
   pillar: z.string().trim().optional(),

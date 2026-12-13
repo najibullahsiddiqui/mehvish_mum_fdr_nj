@@ -476,6 +476,7 @@ export function serializeRandomRoomsSeries(series: DbRandomRoomsSeries): RandomR
 export function serializeProject(project: DbVideoProject): VideoProject {
   return {
     id: project.id,
+    channelId: project.channelId,
     ideaId: project.ideaId,
     topic: project.topic,
     pillar: project.pillar,

@@ -13,6 +13,7 @@ describe("serializers", () => {
     const updatedAt = new Date("2026-07-08T10:00:00.000Z");
     const project = serializeProject({
       id: "project_1",
+      channelId: "channel_1",
       ideaId: "idea_1",
       topic: "CreatorPilot workflow",
       pillar: "creator systems",

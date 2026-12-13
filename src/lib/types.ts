@@ -61,6 +61,7 @@ export type CharacterVoiceProfile = {
 
 export type ChannelProfile = {
   id: string;
+  slug: string;
   name: string;
   niche: string;
   audience: string;
@@ -78,6 +79,7 @@ export type ChannelProfile = {
 
 export type Idea = {
   id: string;
+  channelId: string;
   idea: string;
   pillar: string;
   audiencePain: string;
@@ -397,6 +399,7 @@ export type RandomRoomsData = {
 
 export type VideoProject = {
   id: string;
+  channelId: string;
   ideaId: string | null;
   topic: string;
   pillar: string;

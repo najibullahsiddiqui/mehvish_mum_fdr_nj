@@ -4,6 +4,7 @@ import type { VideoProject } from "@/lib/types";
 
 const baseProject: VideoProject = {
   id: "project_1",
+  channelId: "channel_1",
   ideaId: "idea_1",
   topic: "CreatorPilot Workflow",
   pillar: "creator systems",

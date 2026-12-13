@@ -144,6 +144,7 @@ async function main() {
   await prisma.channelProfile.upsert({
     where: { id: channelId },
     update: {
+      slug: "creatorpilot-personal",
       name: "CreatorPilot Personal Channel",
       niche: "AI tools, software ideas, and digital business building in Hinglish.",
       audience: "Indian creators, freelancers, developers, and small business owners.",
@@ -158,6 +159,7 @@ async function main() {
     },
     create: {
       id: channelId,
+      slug: "creatorpilot-personal",
       name: "CreatorPilot Personal Channel",
       niche: "AI tools, software ideas, and digital business building in Hinglish.",
       audience: "Indian creators, freelancers, developers, and small business owners.",
@@ -175,14 +177,15 @@ async function main() {
   for (const { id, ...idea } of ideas) {
     await prisma.idea.upsert({
       where: { id },
-      update: idea,
-      create: { id, ...idea },
+      update: { ...idea, channelId },
+      create: { id, channelId, ...idea },
     });
   }
 
   await prisma.videoProject.upsert({
     where: { ideaId: "idea-youtube-research-system" },
     update: {
+      channelId,
       topic: "YouTube video research ke liye personal AI operating system",
       pillar: "creator systems",
       videoType: "faceless voiceover",
@@ -192,6 +195,7 @@ async function main() {
       notes: "Use this project to test the full Research -> Script -> Upload Pack workflow.",
     },
     create: {
+      channelId,
       ideaId: "idea-youtube-research-system",
       topic: "YouTube video research ke liye personal AI operating system",
       pillar: "creator systems",

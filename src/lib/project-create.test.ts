@@ -5,6 +5,7 @@ import { projectCreateSchema } from "@/lib/validation";
 
 const idea: IdeaForProject = {
   id: "idea_1",
+  channelId: "channel-a",
   idea: "Build a personal YouTube research system",
   pillar: "creator systems",
   videoType: "screen-recording tutorial",
@@ -21,7 +22,8 @@ describe("project creation helpers", () => {
       notes: "",
     });
 
-    expect(buildProjectCreateData(input, idea)).toEqual({
+    expect(buildProjectCreateData(input, idea, "channel-a")).toEqual({
+      channelId: "channel-a",
       ideaId: "idea_1",
       topic: "Build a personal YouTube research system",
       pillar: "creator systems",
@@ -40,7 +42,8 @@ describe("project creation helpers", () => {
       videoType: "long-form explainer",
     });
 
-    expect(buildProjectCreateData(input, null)).toMatchObject({
+    expect(buildProjectCreateData(input, null, "channel-a")).toMatchObject({
+      channelId: "channel-a",
       ideaId: undefined,
       topic: "Manual project topic",
       pillar: "AI tools",
@@ -55,10 +58,10 @@ describe("project creation helpers", () => {
   it("rejects a project create request without idea or topic", () => {
     const input = projectCreateSchema.parse({});
 
-    expect(() => buildProjectCreateData(input, null)).toThrow(HttpError);
+    expect(() => buildProjectCreateData(input, null, "channel-a")).toThrow(HttpError);
 
     try {
-      buildProjectCreateData(input, null);
+      buildProjectCreateData(input, null, "channel-a");
     } catch (error) {
       expect(error).toBeInstanceOf(HttpError);
       expect((error as HttpError).status).toBe(422);

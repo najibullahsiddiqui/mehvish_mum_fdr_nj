@@ -9,14 +9,16 @@ export async function getDashboardData(): Promise<DashboardData> {
   const providerStatus = await getProviderStatusSnapshot({ checkLocalHealth: true });
 
   try {
-    const [channel, ideas, projects, logs, randomRoomsSeries] = await Promise.all([
-      prisma.channelProfile.findFirst({
-        orderBy: { createdAt: "asc" },
-      }),
+    const channels = await prisma.channelProfile.findMany({ orderBy: { createdAt: "asc" } });
+    const channel = channels[0] ?? null;
+    const channelWhere = channel ? { channelId: channel.id } : undefined;
+    const [ideas, projects, logs, randomRoomsSeries] = await Promise.all([
       prisma.idea.findMany({
+        where: channelWhere,
         orderBy: [{ priority: "asc" }, { updatedAt: "desc" }],
       }),
       prisma.videoProject.findMany({
+        where: channelWhere,
         include: {
           researchBriefs: { orderBy: { createdAt: "desc" } },
           scripts: { orderBy: { createdAt: "desc" } },
@@ -27,6 +29,7 @@ export async function getDashboardData(): Promise<DashboardData> {
         orderBy: { updatedAt: "desc" },
       }),
       prisma.generationLog.findMany({
+        where: channel ? { project: { channelId: channel.id } } : undefined,
         include: {
           project: {
             select: { topic: true },

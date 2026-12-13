@@ -1,11 +1,14 @@
 import { jsonOk, parseBody, routeError } from "@/lib/api";
+import { requestedChannelId, resolveChannelId } from "@/lib/channels/registry";
 import { prisma } from "@/lib/prisma";
 import { serializeIdea } from "@/lib/serializers";
 import { ideaCreateSchema } from "@/lib/validation";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const channelId = requestedChannelId(request);
     const ideas = await prisma.idea.findMany({
+      where: channelId ? { channelId } : undefined,
       orderBy: [{ priority: "asc" }, { updatedAt: "desc" }],
     });
 
@@ -18,7 +21,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const data = await parseBody(request, ideaCreateSchema);
-    const idea = await prisma.idea.create({ data });
+    const channelId = await resolveChannelId(data.channelId);
+    const idea = await prisma.idea.create({ data: { ...data, channelId } });
 
     return jsonOk(serializeIdea(idea), "Idea added.");
   } catch (error) {

@@ -39,7 +39,8 @@ enum ScriptType {
 }
 
 model ChannelProfile {
-  id                 String   @id @default(cuid())
+  id                 String          @id @default(cuid())
+  slug               String          @unique
   name               String
   niche              String
   audience           String
@@ -51,8 +52,27 @@ model ChannelProfile {
   doNotSay           String[]
   competitorChannels String[]
   monetizationGoal   String
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  accounts           SocialAccount[]
+  ideas              Idea[]
+  projects           VideoProject[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+}
+
+model SocialAccount {
+  id                String         @id @default(cuid())
+  channelId         String
+  channel           ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  platform          String
+  label             String
+  externalAccountId String?
+  status            String         @default("disconnected")
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@unique([channelId, platform, label])
+  @@unique([platform, externalAccountId])
+  @@index([channelId])
 }
 
 model RandomRoomsSeries {
@@ -450,7 +470,9 @@ model RandomRoomsAnalyticsSnapshot {
 }
 
 model Idea {
-  id           String        @id @default(cuid())
+  id           String         @id @default(cuid())
+  channelId    String
+  channel      ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
   idea         String
   pillar       String
   audiencePain String
@@ -462,12 +484,15 @@ model Idea {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
+  @@index([channelId])
   @@index([status])
   @@index([pillar])
 }
 
 model VideoProject {
   id                 String             @id @default(cuid())
+  channelId          String
+  channel            ChannelProfile     @relation(fields: [channelId], references: [id], onDelete: Cascade)
   ideaId             String?            @unique
   idea               Idea?              @relation(fields: [ideaId], references: [id], onDelete: SetNull)
   topic              String
@@ -486,6 +511,7 @@ model VideoProject {
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
+  @@index([channelId])
   @@index([status])
   @@index([pillar])
 }
