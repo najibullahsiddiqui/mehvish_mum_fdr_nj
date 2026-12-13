@@ -42,8 +42,8 @@ try {
   await db.connect();
   try {
     await db.query(`INSERT INTO "VideoProject"
-      (id,topic,pillar,"videoType","targetLength",language,"updatedAt")
-      VALUES ($1,'Smoke marker','test','test','test','test',now())`, [marker]);
+      (id,"channelId",topic,pillar,"videoType","targetLength",language,"updatedAt")
+      VALUES ($1,'sample-channel-ai-hinglish','Smoke marker','test','test','test','test',now())`, [marker]);
     assert.ok((await request("projects")).some(row => row.id === marker));
   } finally {
     await db.query('DELETE FROM "VideoProject" WHERE id=$1 AND topic=$2', [marker,"Smoke marker"]);
