@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
 import { reapStaleGenerationJobs } from "../src/lib/random-rooms/job-runner";
-import { submitShotImageJob } from "../src/lib/random-rooms/production-service";
+import { submitShotImageJob, submitShotVideoJob } from "../src/lib/random-rooms/production-service";
 import { reconcileUncertainGenerationJob } from "../src/lib/random-rooms/generation-reconciliation";
 
 assert.equal(process.env.DATABASE_URL, "postgresql://postgres:postgres@127.0.0.1:55432/cp2_sql");
@@ -16,6 +16,7 @@ process.env.COMFYUI_ENABLED = "false";
 
 const scene = await prisma.scene.findFirstOrThrow({
   where: { episode: { title: { startsWith: "Foundation smoke " } } },
+  include: { episode: true },
 });
 const shot = await prisma.shot.create({
   data: {
@@ -116,10 +117,69 @@ try {
   assert.equal(recovered.status, "QUEUED");
   assert.equal(recovered.providerJobId, acceptedPromptId);
   assert.equal(recovered.errorCode, null);
-  console.log("CP2 F04 process-kill boundary PASS: provider accepted once, child was SIGKILLed before DB ID persistence, stale reaper quarantined, retry blocked, operator reconciliation attached the known remote ID.");
+
+  await prisma.generationJob.deleteMany({ where: { shotId: shot.id } });
+  const keyframePath = join(tempRoot, "keyframe.png");
+  await writeFile(keyframePath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  await prisma.mediaAsset.create({
+    data: {
+      seriesId: scene.episode.seriesId,
+      episodeId: scene.episode.id,
+      sceneId: scene.id,
+      shotId: shot.id,
+      assetType: "IMAGE_KEYFRAME",
+      status: "APPROVED",
+      localPath: keyframePath,
+      mimeType: "image/png",
+    },
+  });
+  const promptsBeforeVideo = acceptedCount;
+  const videoChild = spawn(process.execPath, ["--import", "tsx", "scripts/cloud-submit-crash-child.ts"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      CP2_CRASH_TEST_SHOT_ID: shot.id,
+      CP2_CRASH_TEST_KIND: "video",
+      MEDIA_GENERATION_PROVIDER: "comfyui",
+      COMFYUI_ENABLED: "true",
+      COMFYUI_BASE_URL: baseUrl,
+      COMFYUI_IMAGE_WORKFLOW_PATH: workflowPath,
+      COMFYUI_VIDEO_WORKFLOW_PATH: workflowPath,
+      COMFYUI_REQUEST_TIMEOUT_MS: "5000",
+      ALLOW_CLOUD_AI: "false",
+      ALLOW_PAID_AI: "false",
+      RUNPOD_ENABLED: "false",
+      YOUTUBE_PUBLISH_ENABLED: "false",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let videoStdout = "";
+  let videoStderr = "";
+  videoChild.stdout?.on("data", chunk => { videoStdout += String(chunk); });
+  videoChild.stderr?.on("data", chunk => { videoStderr += String(chunk); });
+  const videoExit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(resolve => {
+    videoChild.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+  assert.equal(videoExit.signal, "SIGKILL", `Video child did not die at provider-accepted boundary. exit=${JSON.stringify(videoExit)} stdout=${videoStdout} stderr=${videoStderr}`);
+  assert.equal(acceptedCount, promptsBeforeVideo + 1, "The video fixture must accept exactly one additional submission.");
+
+  let videoJob = await prisma.generationJob.findFirstOrThrow({
+    where: { shotId: shot.id, jobType: "VIDEO" },
+    orderBy: { createdAt: "desc" },
+  });
+  assert.equal(videoJob.status, "SUBMITTING");
+  assert.equal(videoJob.providerJobId, null);
+  const videoReap = await reapStaleGenerationJobs(new Date(videoJob.updatedAt.getTime() + 3 * 60_000));
+  assert.equal(videoReap.staleSubmitting, 1);
+  videoJob = await prisma.generationJob.findUniqueOrThrow({ where: { id: videoJob.id } });
+  assert.equal(videoJob.errorCode, "SUBMISSION_UNCERTAIN");
+  await assert.rejects(submitShotVideoJob(shot.id, { regenerate: true }), /already active/i);
+  assert.equal(acceptedCount, promptsBeforeVideo + 1, "A video crash-recovery retry must not duplicate the accepted provider submission.");
+  console.log("CP2 F04 process-kill boundary PASS: image and video children were SIGKILLed after one local acceptance, retries stayed blocked, and image reconciliation attached the known remote ID.");
 } finally {
   if (listening) await new Promise<void>(resolve => server.close(() => resolve()));
   await prisma.generationJob.deleteMany({ where: { shotId: shot.id } });
+  await prisma.mediaAsset.deleteMany({ where: { shotId: shot.id } });
   await prisma.shot.delete({ where: { id: shot.id } });
   await rm(tempRoot, { recursive: true, force: true });
   await prisma.$disconnect();

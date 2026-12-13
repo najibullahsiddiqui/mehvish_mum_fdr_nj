@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { submitShotImageJob, synthesizeDialogueVoice } from "./production-service";
+import { submitShotImageJob, submitShotVideoJob, synthesizeDialogueVoice } from "./production-service";
 
 const mocks = vi.hoisted(() => ({
   shot: vi.fn(), room: vi.fn(), cast: vi.fn(), active: vi.fn(), dialogue: vi.fn(), assetCreate: vi.fn(),
-  create: vi.fn(), update: vi.fn(), image: vi.fn(), run: vi.fn(), read: vi.fn(), lock: vi.fn(), mkdir: vi.fn(), atomicWrite: vi.fn(), tts: vi.fn(),
+  create: vi.fn(), update: vi.fn(), image: vi.fn(), video: vi.fn(), run: vi.fn(), read: vi.fn(), lock: vi.fn(), mkdir: vi.fn(), atomicWrite: vi.fn(), tts: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   shot: { findUnique: mocks.shot },
@@ -11,7 +11,11 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
   dialogueLine: { findUnique: mocks.dialogue },
   generationJob: { findFirst: mocks.active, create: mocks.create, update: mocks.update },
   $transaction: async (input: unknown) => {
-    if (typeof input === "function") return input({ $queryRaw: mocks.lock, generationJob: { findFirst: mocks.active, create: mocks.create } });
+    if (typeof input === "function") return input({
+      $queryRaw: mocks.lock,
+      generationJob: { findFirst: mocks.active, create: mocks.create },
+      mediaAsset: { findFirst: mocks.room },
+    });
     return Promise.all(input as Promise<unknown>[]);
   },
 } }));
@@ -19,7 +23,7 @@ vi.mock("node:fs/promises", async (original) => ({
   ...await original<typeof import("node:fs/promises")>(), readFile: mocks.read, mkdir: mocks.mkdir,
 }));
 vi.mock("@/lib/comfyui/provider", () => ({
-  ComfyUiProvider: class { submitImage = mocks.image; },
+  ComfyUiProvider: class { submitImage = mocks.image; submitVideo = mocks.video; },
 }));
 vi.mock("@/lib/media/atomic-write", () => ({ writeMediaFileAtomically: mocks.atomicWrite }));
 vi.mock("@/lib/tts/client", () => ({ LocalTtsClient: class { synthesize = mocks.tts; } }));
@@ -147,6 +151,35 @@ it("runs the crash-boundary hook after provider acceptance and before recording 
   expect(accepted).toHaveBeenCalledWith("remote");
   expect(mocks.update.mock.calls[0][0].data).toMatchObject({
     providerJobId: "remote",
+    status: "QUEUED",
+  });
+});
+
+it("runs the video crash hook once after acceptance and before recording the provider ID", async () => {
+  mocks.shot.mockResolvedValue({
+    ...shot,
+    videoPrompt: "move",
+    durationSec: 4,
+    actionDescription: "walk",
+    visualDescription: "room",
+    cameraMovement: "static",
+    cameraFraming: "medium",
+    continuityNotes: "",
+    scene: {
+      ...scene,
+      room: null,
+      episode: { id: "episode", seriesId: "series", targetAspectRatio: "9:16", characterAssignments: [] },
+    },
+  });
+  mocks.room.mockResolvedValue({ id: "key", localPath: "key.png", status: "APPROVED", updatedAt: new Date(0) });
+  mocks.video.mockResolvedValue({ prompt_id: "remote-video" });
+  const accepted = vi.fn();
+  await submitShotVideoJob("s", { regenerate: true, afterProviderAccepted: accepted });
+  expect(mocks.video).toHaveBeenCalledTimes(1);
+  expect(accepted).toHaveBeenCalledTimes(1);
+  expect(accepted).toHaveBeenCalledWith("remote-video");
+  expect(mocks.update.mock.calls.at(-1)?.[0].data).toMatchObject({
+    providerJobId: "remote-video",
     status: "QUEUED",
   });
 });

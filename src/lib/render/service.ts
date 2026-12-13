@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { HttpError } from "@/lib/api";
@@ -8,6 +8,7 @@ import { episodeMediaDirectory, safeMediaSegment } from "@/lib/media/storage";
 import { resolveExistingMediaFile } from "@/lib/media/local-file";
 import { prisma } from "@/lib/prisma";
 import {
+  ACTIVE_GENERATION_STATUSES,
   assertNoActiveGeneration,
   duplicateGenerationError,
   generationIdempotencyKey,
@@ -19,6 +20,16 @@ import { buildRenderTimeline, captionsToSrt, ffconcatContent } from "@/lib/rende
 
 const execFileAsync = promisify(execFile);
 const RENDERABLE_ASSET_STATUSES = ["READY", "APPROVED"];
+
+export function renderArtifactPaths(directory: string, episodeCode: string, jobId: string) {
+  const stem = `${safeMediaSegment(episodeCode)}-${safeMediaSegment(jobId)}`;
+  return {
+    concatPath: path.join(directory, `${stem}.ffconcat`),
+    subtitlesPath: path.join(directory, `${stem}.srt`),
+    partialPath: path.join(directory, `.${stem}.partial.mp4`),
+    outputPath: path.join(directory, `${stem}.mp4`),
+  };
+}
 
 function subtitleFilterPath(filePath: string) {
   return filePath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
@@ -104,9 +115,47 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
 
   const renderDir = episodeMediaDirectory(episode.series.slug, episode.code, "renders");
   await mkdir(renderDir, { recursive: true });
-  const concatPath = path.join(renderDir, "shots.ffconcat");
-  const subtitlesPath = path.join(renderDir, "captions.srt");
-  const outputPath = path.join(renderDir, `${safeMediaSegment(episode.code)}-final-${Date.now()}.mp4`);
+
+  const renderInput = {
+    clips: timeline.videoPaths.length,
+    voices: timeline.voices.length,
+    captions: timeline.captions.length,
+    width: config.width,
+    height: config.height,
+    fps: config.fps,
+  };
+  const attempt = options.regenerate ? await nextGenerationAttempt({ jobType: "RENDER", episodeId: episode.id }) : 1;
+  let job;
+  try {
+    job = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Episode" WHERE id = ${episode.id} FOR UPDATE`;
+      const active = await tx.generationJob.findFirst({
+        where: { episodeId: episode.id, jobType: "RENDER", status: { in: [...ACTIVE_GENERATION_STATUSES] } },
+      });
+      if (active) throw new HttpError("A render generation is already active for this target.", 409);
+      return tx.generationJob.create({
+        data: {
+          seriesId: episode.seriesId,
+          episodeId: episode.id,
+          jobType: "RENDER",
+          provider: "local-ffmpeg",
+          model: "ffmpeg",
+          status: "RUNNING",
+          idempotencyKey: generationIdempotencyKey({ jobType: "RENDER", targetId: episode.id, payload: renderInput, attempt }),
+          attempt,
+          maxAttempts: 2,
+          input: renderInput,
+          startedAt: new Date(),
+          leaseUntil: new Date(Date.now() + 25 * 60_000),
+        },
+      });
+    });
+  } catch (error) {
+    if (isUniqueConstraintError(error)) throw duplicateGenerationError("RENDER");
+    throw error;
+  }
+
+  const { concatPath, subtitlesPath, partialPath, outputPath } = renderArtifactPaths(renderDir, episode.code, job.id);
   await writeFile(concatPath, ffconcatContent(timeline.videoPaths), "utf8");
   if (timeline.captions.length) await writeFile(subtitlesPath, captionsToSrt(timeline.captions), "utf8");
 
@@ -127,42 +176,11 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
   }
   args.push("-c:v", "libx264", "-preset", config.preset, "-crf", String(config.videoCrf), "-pix_fmt", "yuv420p");
   if (timeline.voices.length) args.push("-c:a", "aac", "-b:a", "192k");
-  args.push("-movflags", "+faststart", outputPath);
-
-  const renderInput = {
-    clips: timeline.videoPaths.length,
-    voices: timeline.voices.length,
-    captions: timeline.captions.length,
-    width: config.width,
-    height: config.height,
-    fps: config.fps,
-  };
-  const attempt = options.regenerate ? await nextGenerationAttempt({ jobType: "RENDER", episodeId: episode.id }) : 1;
-  let job;
-  try {
-    job = await prisma.generationJob.create({
-      data: {
-        seriesId: episode.seriesId,
-        episodeId: episode.id,
-        jobType: "RENDER",
-        provider: "local-ffmpeg",
-        model: "ffmpeg",
-        status: "RUNNING",
-        idempotencyKey: generationIdempotencyKey({ jobType: "RENDER", targetId: episode.id, payload: renderInput, attempt }),
-        attempt,
-        maxAttempts: 2,
-        input: renderInput,
-        startedAt: new Date(),
-        leaseUntil: new Date(Date.now() + 25 * 60_000),
-      },
-    });
-  } catch (error) {
-    if (isUniqueConstraintError(error)) throw duplicateGenerationError("RENDER");
-    throw error;
-  }
+  args.push("-movflags", "+faststart", partialPath);
 
   try {
     await execFileAsync(config.ffmpegPath, args, { timeout: 20 * 60_000, maxBuffer: 10 * 1024 * 1024, windowsHide: true });
+    await rename(partialPath, outputPath);
     const bytes = await readFile(outputPath);
     const checksum = createHash("sha256").update(bytes).digest("hex");
     const asset = await prisma.mediaAsset.create({
@@ -185,6 +203,7 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
     await prisma.generationJob.update({ where: { id: job.id }, data: { status: "COMPLETED", completedAt: new Date(), leaseUntil: null, nextPollAt: null, output: { assetId: asset.id, localPath: outputPath } } });
     return { jobId: job.id, asset, outputPath };
   } catch (error) {
+    await rm(partialPath, { force: true });
     const message = error instanceof Error ? error.message.slice(0, 1000) : "FFmpeg render failed.";
     await prisma.generationJob.update({ where: { id: job.id }, data: { status: "FAILED", errorCode: "RENDER_FAILED", errorMessage: message, completedAt: new Date(), leaseUntil: null, nextPollAt: null } });
     throw new HttpError(`Final render failed: ${message}`, 500);

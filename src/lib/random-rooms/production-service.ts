@@ -491,14 +491,15 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
           CAMERA_FRAMING: shot.cameraFraming,
           CAMERA_MOVEMENT: shot.cameraMovement,
           CONTINUITY_NOTES: shot.continuityNotes || "",
-          SEED: attempt,
-        },
-      });
-      return prisma.generationJob.update({
-        where: { id: job.id },
-        data: {
-          providerJobId: submitted.prompt_id,
-          status: "QUEUED",
+        SEED: attempt,
+      },
+    });
+    options.afterProviderAccepted?.(submitted.prompt_id);
+    return prisma.generationJob.update({
+      where: { id: job.id },
+      data: {
+        providerJobId: submitted.prompt_id,
+        status: "QUEUED",
           leaseUntil: null,
           nextPollAt: new Date(Date.now() + 5_000),
         },
@@ -509,6 +510,7 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
     assertRunPodConfigured(config, config.videoEndpointId);
     dispatchStarted = true;
     const submitted = await new RunPodClient(config).submit({ endpointId: config.videoEndpointId!, input });
+    options.afterProviderAccepted?.(submitted.id);
     return prisma.generationJob.update({
       where: { id: job.id },
       data: {
