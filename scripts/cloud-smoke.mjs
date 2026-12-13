@@ -68,11 +68,11 @@ try {
   await page.reload();
   await page.getByRole("button", { name: "Random Rooms", exact: true }).first().click();
   await page.getByLabel("Working episode").selectOption(episode.id);
-  const planStage = page.getByRole("button", { name: /1\\. Plan/ });
-  const voiceStage = page.getByRole("button", { name: /2\\. Voice/ });
+  const planStage = page.getByRole("button", { name: /1\. Plan/ });
+  const voiceStage = page.getByRole("button", { name: /2\. Voice/ });
   assert.equal(await planStage.isEnabled(), true);
   assert.equal(await voiceStage.isEnabled(), false, "Draft episodes must not unlock Voice before planning is complete");
-  for (const stageName of [/3\\. Keyframes/, /4\\. Video/, /5\\. Render/, /6\\. Review/, /7\\. Publish/, /8\\. Analyze/]) {
+  for (const stageName of [/3\. Keyframes/, /4\. Video/, /5\. Render/, /6\. Review/, /7\. Publish/, /8\. Analyze/]) {
     assert.equal(await page.getByRole("button", { name: stageName }).isEnabled(), false);
   }
   const manifest = await rr("episodes/"+episode.id+"/manifest");
