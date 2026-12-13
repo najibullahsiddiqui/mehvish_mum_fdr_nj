@@ -14,7 +14,7 @@ import { reviewFinalVideo, reviewKeyframe } from "../src/lib/random-rooms/pipeli
 import { publishEpisodeToYouTube, savePublicationDraft, syncYouTubeAnalytics } from "../src/lib/random-rooms/release-service";
 import { submitShotVideoJob, synthesizeDialogueVoice, syncGenerationJob } from "../src/lib/random-rooms/production-service";
 
-assert.equal(process.env.DATABASE_URL, "postgresql://postgres@127.0.0.1:55432/cp2_sql");
+assert.equal(process.env.DATABASE_URL, "postgresql://postgres:postgres@127.0.0.1:55432/cp2_sql");
 assert.equal(process.env.COMFYUI_ENABLED, "false");
 process.env.MEDIA_ROOT = await mkdtemp(join(tmpdir(), "cp2-test-"));
 globalThis.fetch = async () => { throw new Error("Network forbidden in offline fixture"); };

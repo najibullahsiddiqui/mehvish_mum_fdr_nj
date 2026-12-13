@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
-const db = new Client({ connectionString: "postgresql://postgres@127.0.0.1:55432/cp2_sql" });
+const db = new Client({ connectionString: "postgresql://postgres:postgres@127.0.0.1:55432/cp2_sql" });
 await db.connect();
 async function rejectDuplicate(sql, params, constraint) {
   await db.query(sql, [randomUUID(), ...params]);

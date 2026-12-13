@@ -16,7 +16,6 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: cp2_sql
         ports:
           - 55432:5432
@@ -26,7 +25,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres@127.0.0.1:55432/cp2_sql
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55432/cp2_sql
       LLM_PROVIDER: mock
       ALLOW_PAID_AI: "false"
       ALLOW_CLOUD_AI: "false"
