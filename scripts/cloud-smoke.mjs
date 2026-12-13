@@ -108,6 +108,19 @@ try {
   for (const stageName of [/3\. Keyframes/, /4\. Video/, /5\. Render/, /6\. Review/, /7\. Publish/, /8\. Analyze/]) {
     assert.equal(await page.getByRole("button", { name: stageName }).isEnabled(), false);
   }
+  const checkPersistedStage = async (status, enabledLabel, disabledLabel) => {
+    await rr("episodes/"+episode.id, { status });
+    await page.reload();
+    await page.getByRole("button", { name: "Random Rooms", exact: true }).first().click();
+    await page.getByLabel("Working episode").selectOption(episode.id);
+    assert.equal(await page.getByRole("button", { name: enabledLabel }).isEnabled(), true, `${status} should unlock ${enabledLabel}`);
+    assert.equal(await page.getByRole("button", { name: disabledLabel }).isEnabled(), false, `${status} should keep ${disabledLabel} locked`);
+  };
+  await checkPersistedStage("PLANNED", "2. Voice", "3. Keyframes");
+  await checkPersistedStage("REVIEW", "6. Review", "7. Publish");
+  await checkPersistedStage("APPROVED", "7. Publish", "8. Analyze");
+  await rr("episodes/"+episode.id, { status:"DRAFT" });
+  await page.reload();
   const manifest = await rr("episodes/"+episode.id+"/manifest");
   assert.ok(JSON.stringify(manifest).includes(line.id));
   for (const [path, data, reason] of [
