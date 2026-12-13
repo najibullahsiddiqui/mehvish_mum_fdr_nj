@@ -60,3 +60,8 @@ F06 additional Chromium evidence: UI-created episode/scene/shot/dialogue persist
 ## 13 December · F07 baseline header evidence
 
 CSP and baseline browser security headers are now emitted by Next.js and verified by Chromium cloud smoke (CSP, frame denial, nosniff and referrer policy). Exact main SHA 57a1e3072e817f763a3344692d44b5e254f23ffc; [CI 49081094608](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49081094608) PASS. Partial security evidence only: no owner authentication, scoped API authorization, secret lifecycle, egress/IP guard, full audit or public exposure acceptance.
+
+
+## 13 December · crash boundary and origin evidence
+
+R17/T17 has additional partial evidence: an image submit child is SIGKILLed after a local fixture accepts the job and before the provider ID is stored; retry stays blocked until manual reconciliation. R20/T20 has a browser-checked API origin and `Sec-Fetch-Site` block. Exact passing main SHA 9c68fc2412e3440bb3da33c2990cfbd46aa2e9de; [CI 49091492887](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49091492887) PASS, 178 tests / 5 skipped. Neither requirement is VERIFIED or ACCEPTED. Live providers, video crash coverage, authentication and public exposure remain open.
