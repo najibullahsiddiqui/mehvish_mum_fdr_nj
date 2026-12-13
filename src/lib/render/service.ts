@@ -4,7 +4,8 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { HttpError } from "@/lib/api";
-import { episodeMediaDirectory, getMediaRoot, safeMediaSegment } from "@/lib/media/storage";
+import { episodeMediaDirectory, safeMediaSegment } from "@/lib/media/storage";
+import { resolveExistingMediaFile } from "@/lib/media/local-file";
 import { prisma } from "@/lib/prisma";
 import {
   assertNoActiveGeneration,
@@ -193,10 +194,6 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
 export async function resolveLocalMediaAsset(assetId: string) {
   const asset = await prisma.mediaAsset.findUnique({ where: { id: assetId } });
   if (!asset?.localPath || !RENDERABLE_ASSET_STATUSES.includes(asset.status)) throw new HttpError("Media asset is not available locally.", 404);
-  const root = getMediaRoot();
-  const resolved = path.resolve(asset.localPath);
-  const relative = path.relative(root, resolved);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new HttpError("Media asset path is outside MEDIA_ROOT.", 403);
-  await ensureFile(resolved, "Media asset");
+  const resolved = await resolveExistingMediaFile(asset.localPath);
   return { asset, path: resolved };
 }
