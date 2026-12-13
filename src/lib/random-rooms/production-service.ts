@@ -286,7 +286,13 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
 
   let job;
   try {
-    job = await prisma.generationJob.create({
+    job = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Shot" WHERE id = ${shot.id} FOR UPDATE`;
+      const active = await tx.generationJob.findFirst({
+        where: { shotId: shot.id, jobType: { in: ["IMAGE", "VIDEO"] }, status: { in: [...ACTIVE_GENERATION_STATUSES] } },
+      });
+      if (active) throw new HttpError("An image or video generation is already active for this shot.", 409);
+      return tx.generationJob.create({
       data: {
         seriesId: episode.seriesId,
         episodeId: episode.id,
@@ -422,8 +428,12 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
   let job;
   try {
     job = await prisma.$transaction(async tx => {
-      // Serialize approval changes with the claim, never with the provider call.
+      // Serialize image and video claims and approval changes, never provider calls.
       await tx.$queryRaw`SELECT id FROM "Shot" WHERE id = ${shot.id} FOR UPDATE`;
+      const active = await tx.generationJob.findFirst({
+        where: { shotId: shot.id, jobType: { in: ["IMAGE", "VIDEO"] }, status: { in: [...ACTIVE_GENERATION_STATUSES] } },
+      });
+      if (active) throw new HttpError("An image or video generation is already active for this shot.", 409);
       const approved = await tx.mediaAsset.findFirst({
         where: { id: keyframe.id, shotId: shot.id, status: "APPROVED", updatedAt: keyframe.updatedAt },
       });
@@ -644,6 +654,15 @@ async function ensureCompletedAsset(leaseUntil: Date, job: {
 
   try {
     return await prisma.$transaction(async (tx) => {
+      // Existing databases may already contain overlapping image and video jobs.
+      // Hold completed image output until the video using the old keyframe settles.
+      if (job.jobType === "IMAGE" && job.shotId) {
+        await tx.$queryRaw`SELECT id FROM "Shot" WHERE id = ${job.shotId} FOR UPDATE`;
+        const activeVideo = await tx.generationJob.findFirst({
+          where: { shotId: job.shotId, jobType: "VIDEO", status: { in: [...ACTIVE_GENERATION_STATUSES] } },
+        });
+        if (activeVideo) throw new HttpError("Image replacement is held while video generation is active.", 409);
+      }
       // Lock the claimed row before replacing any prior approved output.
       await tx.generationJob.update({ where: { id: job.id, leaseUntil }, data: { leaseUntil } });
       const created = await tx.mediaAsset.create({
@@ -744,6 +763,15 @@ async function ensureCompletedComfyAsset(
 
   try {
     return await prisma.$transaction(async (tx) => {
+      // Existing databases may already contain overlapping image and video jobs.
+      // Hold completed image output until the video using the old keyframe settles.
+      if (job.jobType === "IMAGE" && job.shotId) {
+        await tx.$queryRaw`SELECT id FROM "Shot" WHERE id = ${job.shotId} FOR UPDATE`;
+        const activeVideo = await tx.generationJob.findFirst({
+          where: { shotId: job.shotId, jobType: "VIDEO", status: { in: [...ACTIVE_GENERATION_STATUSES] } },
+        });
+        if (activeVideo) throw new HttpError("Image replacement is held while video generation is active.", 409);
+      }
       // Lock the claimed row before replacing any prior approved output.
       await tx.generationJob.update({ where: { id: job.id, leaseUntil }, data: { leaseUntil } });
       const created = await tx.mediaAsset.create({
