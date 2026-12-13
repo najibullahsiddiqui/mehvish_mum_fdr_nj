@@ -115,13 +115,20 @@ export async function publishEpisodeToYouTube(episodeId: string) {
   }
 
   const resolved = await resolveLocalMediaAsset(state.finalAsset.id);
-  const claim = await prisma.randomRoomsPublication.updateMany({
-    where: {
-      id: publication.id, status: "DRAFT", youtubeVideoId: null,
-      updatedAt: publication.updatedAt, finalAssetId: state.finalAsset.id,
-      finalAsset: { status: "APPROVED" }, episode: { status: "APPROVED" },
-    },
-    data: { status: "UPLOADING", errorMessage: null },
+  const finalAsset = state.finalAsset;
+  const claim = await prisma.$transaction(async tx => {
+    // Do not hold the database lock across OAuth or the external upload.
+    // Final review uses the same lock, so only one of the two can win.
+    await tx.$queryRaw`SELECT id FROM "Episode" WHERE id = ${episodeId} FOR UPDATE`;
+    return tx.randomRoomsPublication.updateMany({
+      where: {
+        id: publication.id, status: "DRAFT", youtubeVideoId: null,
+        updatedAt: publication.updatedAt, finalAssetId: finalAsset.id,
+        finalAsset: { episodeId, assetType: "FINAL_VIDEO", status: "APPROVED", updatedAt: finalAsset.updatedAt },
+        episode: { status: "APPROVED" },
+      },
+      data: { status: "UPLOADING", errorMessage: null },
+    });
   });
   if (!claim.count) throw new HttpError("Release changed or upload already attempted. Reconcile before retrying.", 409);
 

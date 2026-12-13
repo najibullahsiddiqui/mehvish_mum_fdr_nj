@@ -288,11 +288,29 @@ export async function reviewFinalVideo(assetId: string, decision: "approve" | "r
   }
   const status = decision === "approve" ? "APPROVED" : "REJECTED";
   const episodeStatus = decision === "approve" ? "APPROVED" : "REVIEW";
-  const [updated] = await prisma.$transaction([
-    prisma.mediaAsset.update({ where: { id: asset.id, updatedAt: asset.updatedAt, status: asset.status }, data: { status } }),
-    prisma.episode.update({ where: { id: asset.episodeId }, data: { status: episodeStatus } }),
-  ]);
-  return updated;
+  const episodeId = asset.episodeId;
+  return prisma.$transaction(async tx => {
+    // Share the episode lock with the upload claim. A claimed or completed
+    // external release cannot be invalidated while its outcome is uncertain.
+    await tx.$queryRaw`SELECT id FROM "Episode" WHERE id = ${episodeId} FOR UPDATE`;
+    const publication = await tx.randomRoomsPublication.findUnique({ where: { episodeId } });
+    if (publication && (publication.status !== "DRAFT" || publication.youtubeVideoId)) {
+      throw new HttpError("Publication is locked. Reconcile the existing release before changing final video approval.", 409);
+    }
+    const changed = await tx.mediaAsset.updateMany({
+      where: { id: asset.id, episodeId, updatedAt: asset.updatedAt, status: asset.status },
+      data: { status },
+    });
+    if (!changed.count) throw new HttpError("Final video changed. Refresh before reviewing.", 409);
+    if (decision === "approve") {
+      await tx.mediaAsset.updateMany({
+        where: { episodeId, assetType: "FINAL_VIDEO", status: "APPROVED", id: { not: asset.id } },
+        data: { status: "SUPERSEDED" },
+      });
+    }
+    await tx.episode.update({ where: { id: episodeId }, data: { status: episodeStatus } });
+    return tx.mediaAsset.findUniqueOrThrow({ where: { id: asset.id } });
+  });
 }
 
 export async function regenerateProductionTarget(input: { stage: "voice" | "image" | "video" | "render"; targetId: string }) {

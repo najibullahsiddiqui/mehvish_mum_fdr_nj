@@ -4,6 +4,7 @@ import { reapStaleGenerationJobs, syncDueExternalJobs } from "./job-runner";
 
 const db = vi.hoisted(() => ({
   due: vi.fn().mockResolvedValue([]), update: vi.fn(), reap: vi.fn(), upload: vi.fn(), publication: vi.fn(),
+  lock: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   generationJob: { findMany: db.due, updateMany: db.reap },
@@ -12,6 +13,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
     mediaAssets: [{ id: "final", status: "APPROVED", localPath: "fixture.mp4" }],
   }) },
   randomRoomsPublication: { findUnique: db.publication, updateMany: db.update },
+  $transaction: async (callback: (tx: { $queryRaw: typeof db.lock; randomRoomsPublication: { updateMany: typeof db.update } }) => unknown) =>
+    callback({ $queryRaw: db.lock, randomRoomsPublication: { updateMany: db.update } }),
   randomRoomsAnalyticsSnapshot: { findFirst: async () => null },
 } }));
 vi.mock("@/lib/render/service", () => ({ resolveLocalMediaAsset: async () => ({ path: "fixture.mp4" }) }));
@@ -52,6 +55,7 @@ it("permits one concurrent upload and locks retries and edits after a lost respo
   expect(results.map(r => r.status)).toEqual(["rejected","rejected"]);
   expect(db.update.mock.calls[0][0].where).toMatchObject({
     status: "DRAFT", finalAssetId: "final", youtubeVideoId: null, updatedAt: new Date(0),
+    finalAsset: { episodeId: "episode", assetType: "FINAL_VIDEO", status: "APPROVED" },
   });
   expect(status).toBe("UPLOADING");
   await expect(publishEpisodeToYouTube("episode")).rejects.toThrow(/Reconcile/);
