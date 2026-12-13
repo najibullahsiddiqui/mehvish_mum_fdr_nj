@@ -11,6 +11,7 @@ import { RenderStudio } from "@/components/random-rooms/RenderStudio";
 import { RoomStudio } from "@/components/random-rooms/RoomStudio";
 import type { DashboardData, RandomRoomsEpisode } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { stageIndexForEpisode, stageUnlocked } from "@/lib/random-rooms/stage-gates";
 
 type StageKey = "plan" | "voice" | "keyframes" | "video" | "render" | "review" | "publish" | "analyze";
 type SetupKey = "characters" | "rooms";
@@ -33,24 +34,6 @@ const stages: Stage[] = [
   { key: "publish", label: "Publish", detail: "YouTube release", icon: Send },
   { key: "analyze", label: "Analyze", detail: "Performance feedback", icon: BarChart3 },
 ];
-
-function stageIndexForEpisode(episode: RandomRoomsEpisode | null) {
-  if (!episode) return 0;
-  if (episode.status === "ANALYZED" || episode.status === "PUBLISHED") return 7;
-  if (episode.status === "UPLOADED" || episode.status === "SCHEDULED" || episode.status === "APPROVED") return 6;
-  if (episode.status === "REVIEW") return 5;
-  if (episode.status === "PLANNED") return 1;
-  return 0;
-}
-
-function stageUnlocked(stageIndex: number, currentIndex: number, episode: RandomRoomsEpisode | null) {
-  if (!episode) return stageIndex === 0;
-  if (stageIndex <= 5) return stageIndex <= Math.max(currentIndex, 1);
-  const releaseReady = ["APPROVED", "UPLOADED", "SCHEDULED", "PUBLISHED", "ANALYZED"].includes(episode.status);
-  if (stageIndex === 6) return releaseReady;
-  if (stageIndex === 7) return ["UPLOADED", "SCHEDULED", "PUBLISHED", "ANALYZED"].includes(episode.status);
-  return false;
-}
 
 export function RandomRoomsStudio(props: { randomRooms: DashboardData["randomRooms"]; onRefresh: () => Promise<void> }) {
   const series = props.randomRooms.series[0] || null;

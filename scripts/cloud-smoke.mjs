@@ -66,6 +66,15 @@ try {
   });
   const line = await rr("scenes/"+scene.id+"/dialogue", { characterId, shotId:shot.id, text:"Already?" });
   await page.reload();
+  await page.getByRole("button", { name: "Random Rooms", exact: true }).first().click();
+  await page.getByLabel("Working episode").selectOption(episode.id);
+  const planStage = page.getByRole("button", { name: /1\\. Plan/ });
+  const voiceStage = page.getByRole("button", { name: /2\\. Voice/ });
+  assert.equal(await planStage.isEnabled(), true);
+  assert.equal(await voiceStage.isEnabled(), false, "Draft episodes must not unlock Voice before planning is complete");
+  for (const stageName of [/3\\. Keyframes/, /4\\. Video/, /5\\. Render/, /6\\. Review/, /7\\. Publish/, /8\\. Analyze/]) {
+    assert.equal(await page.getByRole("button", { name: stageName }).isEnabled(), false);
+  }
   const manifest = await rr("episodes/"+episode.id+"/manifest");
   assert.ok(JSON.stringify(manifest).includes(line.id));
   for (const [path, data, reason] of [
@@ -83,7 +92,7 @@ try {
   assert.ok(file.ok() && (await file.text()).includes(topic));
   assert.equal((await page.request.get(base+"/api/random-rooms/episodes?status=invalid")).status(),422);
   assert.deepEqual(errors, []);
-  console.log("Dashboard, studio, mock research, reload, export and invalid status passed");
+  console.log("Dashboard, studio, mock research, persisted reload, Random Rooms draft-stage gates, export and invalid status passed");
 } finally {
   await browser.close();
 }
