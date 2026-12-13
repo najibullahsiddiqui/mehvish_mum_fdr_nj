@@ -293,24 +293,25 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
       });
       if (active) throw new HttpError("An image or video generation is already active for this shot.", 409);
       return tx.generationJob.create({
-      data: {
-        seriesId: episode.seriesId,
-        episodeId: episode.id,
-        sceneId: shot.sceneId,
-        shotId: shot.id,
-        roomId: shot.scene.roomId,
-        jobType: "IMAGE",
-        provider,
-        model,
-        status: "SUBMITTING",
-        idempotencyKey: generationIdempotencyKey({ jobType: "IMAGE", targetId: shot.id, payload: input, attempt }),
-        attempt,
-        maxAttempts: 2,
-        input,
-        startedAt: new Date(),
-        leaseUntil: new Date(Date.now() + 2 * 60_000),
-        nextPollAt: new Date(Date.now() + 5_000),
-      },
+        data: {
+          seriesId: episode.seriesId,
+          episodeId: episode.id,
+          sceneId: shot.sceneId,
+          shotId: shot.id,
+          roomId: shot.scene.roomId,
+          jobType: "IMAGE",
+          provider,
+          model,
+          status: "SUBMITTING",
+          idempotencyKey: generationIdempotencyKey({ jobType: "IMAGE", targetId: shot.id, payload: input, attempt }),
+          attempt,
+          maxAttempts: 2,
+          input,
+          startedAt: new Date(),
+          leaseUntil: new Date(Date.now() + 2 * 60_000),
+          nextPollAt: new Date(Date.now() + 5_000),
+        },
+      });
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) throw duplicateGenerationError("IMAGE");
