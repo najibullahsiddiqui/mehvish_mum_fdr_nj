@@ -29,3 +29,8 @@ The Chromium cloud smoke now creates Episode, Scene, Shot and Dialogue through a
 ## Persisted stage transition UI checks · 13 December 2026
 
 Chromium cloud smoke now verifies episode creation through UI, scene/shot/dialogue UI forms, persisted PostgreSQL reload and stage gates across persisted status transitions: PLANNED enables Voice, REVIEW enables Review, APPROVED enables Publish while Analyze remains locked. It resets the fixture to DRAFT before offline provider-poll/release tests. Exact-SHA [CI 49080796409](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49080796409) PASS, 170 passed/5 skipped tests, 45 passed/2 skipped files. Full UI media generation/render/live release remains excluded; no external provider calls.
+
+
+## Response security header checks · 13 December 2026
+
+The Chromium cloud smoke validates actual homepage response CSP, X-Frame-Options DENY, nosniff and strict-origin referrer policy. The full UI/DB smoke, planning stage transitions and offline provider integration pass under CSP. Exact-SHA [CI 49081094608](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49081094608) PASS; 170 tests/5 skipped, 45 test files/2 skipped. This verifies headers in the test runtime only; auth, API access scope and public deployment remain gated.

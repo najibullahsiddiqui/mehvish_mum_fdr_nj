@@ -55,3 +55,8 @@ F06 additional CI evidence: actual Chromium UI creates Episode, Scene, Shot and 
 ## 13 December · persisted workflow gate browser evidence
 
 F06 additional Chromium evidence: UI-created episode/scene/shot/dialogue persisted in PostgreSQL, reload and stage state assertions after persisted PLANNED, REVIEW and APPROVED transitions (Voice, Review, Publish unlock at their state; Analyze remains locked until uploaded/published). Exact main SHA caac7265d147e582c4f9577676add3618a4b81a0; [CI 49080796409](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49080796409) PASS. 170 tests pass, 5 skipped. Partial only; full media UI, real provider, actual process kill, independent audit and owner acceptance remain outstanding.
+
+
+## 13 December · F07 baseline header evidence
+
+CSP and baseline browser security headers are now emitted by Next.js and verified by Chromium cloud smoke (CSP, frame denial, nosniff and referrer policy). Exact main SHA 57a1e3072e817f763a3344692d44b5e254f23ffc; [CI 49081094608](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49081094608) PASS. Partial security evidence only: no owner authentication, scoped API authorization, secret lifecycle, egress/IP guard, full audit or public exposure acceptance.

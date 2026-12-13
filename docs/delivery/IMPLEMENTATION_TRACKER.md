@@ -67,3 +67,8 @@ Latest main SHA [61833204ab60f922048fce4f158425dfcc650743](https://github.com/na
 ### 13 December · persisted stage transition browser assertions
 
 Latest main [caac7265d147e582c4f9577676add3618a4b81a0](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/commit/caac7265d147e582c4f9577676add3618a4b81a0), exact-SHA [CI 49080796409](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49080796409) PASS. Chromium smoke now reloads UI after persisted episode status transitions and asserts PLANNED→Voice unlocked, REVIEW→Review unlocked, APPROVED→Publish unlocked/Analyze locked, then resets test episode to DRAFT. 170 tests pass/5 skipped; 45 files pass/2 skipped. F06 is stronger CI-backed planning UI coverage but remains partial for full media production/release UI. F04 real process-kill and unknown external outcome, F05 sanitized restore, F07 remaining security, F09 independent audit and F10 owner acceptance remain open. CP2-00 HOLD.
+
+
+### 13 December · F07 baseline response headers
+
+Added CSP, X-Frame-Options DENY, nosniff, strict-origin referrer policy, DNS prefetch off and restrictive Permissions-Policy in Next.js response headers. Chromium smoke asserts actual headers and the full workflow runs successfully under CSP. Main SHA 57a1e3072e817f763a3344692d44b5e254f23ffc; [CI 49081094608](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49081094608) PASS. Defense-in-depth only; authentication/authorization, encrypted secret store, rotation, network egress and remaining F07 controls are open. Not public-ready.
