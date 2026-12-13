@@ -1,23 +1,28 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { submitShotImageJob } from "./production-service";
+import { submitShotImageJob, synthesizeDialogueVoice } from "./production-service";
 
 const mocks = vi.hoisted(() => ({
-  shot: vi.fn(), room: vi.fn(), cast: vi.fn(), active: vi.fn(),
-  create: vi.fn(), update: vi.fn(), image: vi.fn(), run: vi.fn(), read: vi.fn(), lock: vi.fn(),
+  shot: vi.fn(), room: vi.fn(), cast: vi.fn(), active: vi.fn(), dialogue: vi.fn(), assetCreate: vi.fn(),
+  create: vi.fn(), update: vi.fn(), image: vi.fn(), run: vi.fn(), read: vi.fn(), lock: vi.fn(), mkdir: vi.fn(), atomicWrite: vi.fn(), tts: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   shot: { findUnique: mocks.shot },
-  mediaAsset: { findFirst: mocks.room, findMany: mocks.cast },
+  mediaAsset: { findFirst: mocks.room, findMany: mocks.cast, create: mocks.assetCreate },
+  dialogueLine: { findUnique: mocks.dialogue },
   generationJob: { findFirst: mocks.active, create: mocks.create, update: mocks.update },
-  $transaction: async (callback: (tx: { $queryRaw: typeof mocks.lock; generationJob: { findFirst: typeof mocks.active; create: typeof mocks.create } }) => unknown) =>
-    callback({ $queryRaw: mocks.lock, generationJob: { findFirst: mocks.active, create: mocks.create } }),
+  $transaction: async (input: unknown) => {
+    if (typeof input === "function") return input({ $queryRaw: mocks.lock, generationJob: { findFirst: mocks.active, create: mocks.create } });
+    return Promise.all(input as Promise<unknown>[]);
+  },
 } }));
 vi.mock("node:fs/promises", async (original) => ({
-  ...await original<typeof import("node:fs/promises")>(), readFile: mocks.read,
+  ...await original<typeof import("node:fs/promises")>(), readFile: mocks.read, mkdir: mocks.mkdir,
 }));
 vi.mock("@/lib/comfyui/provider", () => ({
   ComfyUiProvider: class { submitImage = mocks.image; },
 }));
+vi.mock("@/lib/media/atomic-write", () => ({ writeMediaFileAtomically: mocks.atomicWrite }));
+vi.mock("@/lib/tts/client", () => ({ LocalTtsClient: class { synthesize = mocks.tts; } }));
 vi.mock("@/lib/runpod/client", () => ({
   RunPodClient: class { submit = mocks.run; },
 }));
@@ -27,11 +32,22 @@ const scene = {
   dialogueLines: [{ shotId: "other", characterId: "b" }, { shotId: "s", characterId: "a" }],
 };
 const shot = { id: "s", imagePrompt: "hello", scene };
+const dialogue = {
+  id: "line", text: "Hello", lineNumber: 1, emotion: null, deliveryStyle: null,
+  characterId: "c", shotId: "s", sceneId: "scene",
+  character: { code: "C", voiceProfile: null },
+  scene: { episode: { id: "episode", seriesId: "series", code: "EP1", series: { slug: "series" } } },
+};
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("MEDIA_GENERATION_PROVIDER", "comfyui");
   vi.stubEnv("COMFYUI_IMAGE_WORKFLOW_PATH", "creatorpilot_qwen_keyframe_v1.api.json");
   mocks.shot.mockResolvedValue(shot);
+  mocks.dialogue.mockResolvedValue(dialogue);
+  mocks.assetCreate.mockResolvedValue({ id: "asset" });
+  mocks.mkdir.mockResolvedValue(undefined);
+  mocks.atomicWrite.mockResolvedValue(undefined);
+  mocks.tts.mockResolvedValue({ bytes: Buffer.from("audio"), mimeType: "audio/wav", model: "fixture", voice: "fixture" });
   mocks.cast.mockResolvedValue(["a","b"].map(characterId => ({ characterId, id: characterId+"1", localPath: characterId })));
   mocks.room.mockImplementation(({ where }) => where.roomId ? { id: "r1", localPath: "r" } : null);
   mocks.read.mockResolvedValue(Buffer.from("image"));
@@ -109,4 +125,16 @@ it("blocks image dispatch when a video claim already exists", async () => {
   expect(mocks.create).not.toHaveBeenCalled();
   expect(mocks.image).not.toHaveBeenCalled();
   expect(mocks.lock).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the previous approved voice file intact when a dialogue is regenerated", async () => {
+  mocks.create.mockResolvedValueOnce({ id: "voice-job-1" }).mockResolvedValueOnce({ id: "voice-job-2" });
+  await synthesizeDialogueVoice("line");
+  await synthesizeDialogueVoice("line", { regenerate: true });
+  const outputPaths = mocks.atomicWrite.mock.calls.map(call => call[0] as string);
+  expect(outputPaths).toHaveLength(2);
+  expect(outputPaths[0]).not.toBe(outputPaths[1]);
+  expect(outputPaths[0]).toContain("voice-job-1");
+  expect(outputPaths[1]).toContain("voice-job-2");
+  expect(mocks.assetCreate.mock.calls.map(call => call[0].data.localPath)).toEqual(outputPaths);
 });

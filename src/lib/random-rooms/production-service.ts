@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { HttpError } from "@/lib/api";
 import { composeQwenKeyframePrompt, primaryKeyframeCharacter, usesQwenKeyframe, validateQwenKeyframeReferences } from "@/lib/random-rooms/keyframe-planning";
 import { getComfyUiConfig } from "@/lib/comfyui/config";
 import { ComfyUiProvider, getComfyUiStatusSnapshot } from "@/lib/comfyui/provider";
 import { downloadRemoteMedia } from "@/lib/media/download";
+import { writeMediaFileAtomically } from "@/lib/media/atomic-write";
 import { getMediaGenerationProvider } from "@/lib/media-generation/config";
 import { episodeMediaDirectory, safeMediaSegment } from "@/lib/media/storage";
 import { prisma } from "@/lib/prisma";
@@ -583,9 +584,9 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
     const directory = episodeMediaDirectory(line.scene.episode.series.slug, line.scene.episode.code, "voice");
     await mkdir(directory, { recursive: true });
     const extension = result.mimeType.includes("mpeg") ? ".mp3" : ".wav";
-    const filename = `${safeMediaSegment(`line-${line.lineNumber}-${line.character.code}`)}${extension}`;
+    const filename = `${safeMediaSegment(`line-${line.lineNumber}-${line.character.code}-${job.id}`)}${extension}`;
     const localPath = path.join(directory, filename);
-    await writeFile(localPath, result.bytes);
+    await writeMediaFileAtomically(localPath, result.bytes);
     const checksum = createHash("sha256").update(result.bytes).digest("hex");
 
     const [asset] = await prisma.$transaction([
@@ -650,7 +651,7 @@ async function ensureCompletedAsset(leaseUntil: Date, job: {
     seriesSlug: episode.series.slug,
     episodeCode: episode.code,
     category: job.jobType === "IMAGE" ? "images" : "video",
-    fileStem: `${job.id}-${leaseUntil.getTime()}-${job.jobType.toLowerCase()}`,
+    fileStem: `${job.id}-${job.jobType.toLowerCase()}`,
   });
 
   try {
@@ -757,9 +758,9 @@ async function ensureCompletedComfyAsset(
   await mkdir(directory, { recursive: true });
   const localPath = path.join(
     directory,
-    `${safeMediaSegment(`${job.id}-${leaseUntil.getTime()}-${job.jobType.toLowerCase()}`)}${extension}`,
+    `${safeMediaSegment(`${job.id}-${job.jobType.toLowerCase()}`)}${extension}`,
   );
-  await writeFile(localPath, downloaded.bytes);
+  await writeMediaFileAtomically(localPath, downloaded.bytes);
   const checksum = createHash("sha256").update(downloaded.bytes).digest("hex");
 
   try {

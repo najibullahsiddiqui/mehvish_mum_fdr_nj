@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { ProviderResponseError } from "@/lib/providers/errors";
 import { episodeMediaDirectory, safeMediaSegment } from "@/lib/media/storage";
+import { writeMediaFileAtomically } from "@/lib/media/atomic-write";
 
 const DEFAULT_MAX_BYTES = 250 * 1024 * 1024;
 
@@ -71,7 +72,7 @@ export async function downloadRemoteMedia(options: {
   const extension = extensionFor(response.headers.get("content-type"), options.url);
   const filename = `${safeMediaSegment(options.fileStem)}${extension}`;
   const localPath = path.join(directory, filename);
-  await writeFile(localPath, bytes);
+  await writeMediaFileAtomically(localPath, bytes);
 
   return {
     localPath,
