@@ -30,7 +30,7 @@ ComfyUiProvider.prototype.download = async () => { throw new Error("fixture stor
 try {
   const shot = await prisma.shot.findFirstOrThrow({
     where: { mediaAssets: { none: {} }, scene: { episode: { title: { startsWith:"Foundation smoke " } } } },
-    include: { scene: { include: { episode:true } } },
+    include: { scene: { include: { episode: { include: { series:true } } } } },
     orderBy: { createdAt:"desc" },
   });
   const target = { seriesId:shot.scene.episode.seriesId, episodeId:shot.scene.episodeId, shotId:shot.id };
@@ -59,6 +59,7 @@ try {
   assert.equal(await prisma.mediaAsset.count({ where:{providerJobId:job.providerJobId} }), 1);
   const frame = await prisma.mediaAsset.findFirstOrThrow({where:{providerJobId:job.providerJobId}});
   assert.equal(frame.localPath, interruptedOutputPath);
+  assert.ok(frame.localPath);
   assert.equal(await readFile(frame.localPath, "utf8"), "fixture");
   assert.deepEqual(await readdir(dirname(frame.localPath)), [basename(frame.localPath)]);
   await assert.rejects(syncGenerationJob(job.id), /no longer active/);
