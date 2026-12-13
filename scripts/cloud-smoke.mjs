@@ -77,11 +77,27 @@ try {
   const episodeWithScene = await rr("episodes/"+episode.id);
   const scene = episodeWithScene.scenes.find(row => row.title === sceneTitle);
   assert.ok(scene, "scene created through the UI must persist in PostgreSQL");
-  const shot = await rr("scenes/"+scene.id+"/shots", {
-    actionDescription:"Turns around", visualDescription:"A clock on the wall",
-    imagePrompt:"Clock face", videoPrompt:"The clock ticks",
-  });
-  const line = await rr("scenes/"+scene.id+"/dialogue", { characterId, shotId:shot.id, text:"Already?" });
+  const shotForm = page.locator("form").filter({ hasText: "Shot Planner" });
+  await shotForm.getByLabel("Action").fill("Turns around");
+  await shotForm.getByLabel("Visual description").fill("A clock on the wall");
+  await shotForm.getByLabel("Image prompt").fill("Clock face");
+  await shotForm.getByLabel("Video prompt").fill("The clock ticks");
+  await shotForm.getByRole("button", { name: "Add Shot" }).click();
+  await page.getByText("Shot created.", { exact: true }).waitFor();
+  const episodeWithShot = await rr("episodes/"+episode.id);
+  const sceneWithShot = episodeWithShot.scenes.find(row => row.id === scene.id);
+  const shot = sceneWithShot.shots.find(row => row.actionDescription === "Turns around");
+  assert.ok(shot, "shot created through the UI must persist in PostgreSQL");
+  const dialogueForm = page.locator("form").filter({ hasText: "Dialogue Editor" });
+  await dialogueForm.getByLabel("Character").selectOption(characterId);
+  await dialogueForm.getByLabel("Shot").selectOption(shot.id);
+  await dialogueForm.getByLabel("Text").fill("Already?");
+  await dialogueForm.getByRole("button", { name: "Add Dialogue" }).click();
+  await page.getByText("Dialogue added.", { exact: true }).waitFor();
+  const episodeWithDialogue = await rr("episodes/"+episode.id);
+  const sceneWithDialogue = episodeWithDialogue.scenes.find(row => row.id === scene.id);
+  const line = sceneWithDialogue.dialogueLines.find(row => row.text === "Already?");
+  assert.ok(line, "dialogue created through the UI must persist in PostgreSQL");
   await page.reload();
   await page.getByRole("button", { name: "Random Rooms", exact: true }).first().click();
   await page.getByLabel("Working episode").selectOption(episode.id);
