@@ -38,3 +38,8 @@ Full channel auth, autonomous scheduler, budget ledger, platform adapters and pi
 ### 13 December remediation checkpoint
 
 F04 final approval/upload and competing image/video claims now have CI-backed fixes (149 then 152 passing tests). F07 canonical file containment and safe media response types implemented, CI: PASS; 162 tests passed in 44 files. Remaining tasks and exact SHAs in [validation report](../reports/CP2-00_FOUNDATION_VALIDATION.md). No gate or phase accepted. Automation paused per owner; direct-main engineering continues in the active conversation.
+
+
+### 13 December direct-main continuation · F04/F07
+
+Added [orphan-media recovery tooling](../reports/CP2-00_FOUNDATION_VALIDATION.md#13-december-2026--orphan-media-recovery-utility) after tracing the provider download → filesystem write → asset transaction interruption window. Utility is conservative and manual: generated subtree only, DB-referenced paths protected, symlinks skipped, 24h grace, dry-run default, explicit offline apply and active-generation guard. Exact integrated SHA 39d489e23254f298131038941ce246edcaae108c; CI [49077473967](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49077473967) PASS, 166 tests / 45 files. This improves orphan handling but is not proof of process-kill recovery. F04 remains open. F06 full browser replay, F07 remaining security controls, F08 final evidence, F09 independent audit and F10 owner acceptance remain open. F05 representative restore remains blocked; CP2-01 closed.

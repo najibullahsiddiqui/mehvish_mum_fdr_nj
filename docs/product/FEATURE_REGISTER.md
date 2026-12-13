@@ -35,3 +35,8 @@ Use PLANNED → IN_PROGRESS → IMPLEMENTED_UNVERIFIED → VERIFIED → ACCEPTED
 ## CP2-00 remediation evidence
 
 [Foundation validation](../reports/CP2-00_FOUNDATION_VALIDATION.md) supersedes the red checkpoint for R08/T08 and R19/T19 reference and planning checks, R14/T14 duplicate upload protection, R17/T17 uncertain submission containment, R20/T20 download controls and R22/T22 CI evidence. All remain partial pending the outstanding [gates](../delivery/EXECUTION_STATE.md). No change to locked scope.
+
+
+## 13 December F04/F07 recovery evidence
+
+CP2-00 now includes a manual orphan-media recovery utility to address the provider download → disk write → database asset commit interruption window. It has conservative dry-run defaults, 24h grace, MediaAsset localPath protection, symlink skipping, root containment rechecks and explicit offline apply/active-job safeguards. See [validation report](../reports/CP2-00_FOUNDATION_VALIDATION.md#13-december-2026--orphan-media-recovery-utility) and exact SHA 39d489e23254f298131038941ce246edcaae108c / CI 49077473967 (166 tests, 45 files, full pipeline PASS). This is partial evidence for R19/T19, R20/T20 and R22/T22; it does not mark any requirement VERIFIED or ACCEPTED and does not satisfy F04 restart reconciliation or F09 independent audit.
