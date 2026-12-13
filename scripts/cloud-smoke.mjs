@@ -55,7 +55,16 @@ try {
   });
   assert.equal(generated.providerId, "mock");
   assert.ok(generated.plan.scenes.length);
-  const episode = await rr("episodes", { seriesId:series.id, title:topic, premise });
+  await page.reload();
+  await page.getByRole("button", { name: "Random Rooms", exact: true }).first().click();
+  const episodeForm = page.locator("form").filter({ hasText: "New Episode" });
+  await episodeForm.getByLabel("Title").fill(topic);
+  await episodeForm.getByLabel("Premise").fill(premise);
+  await episodeForm.getByRole("button", { name: "Create Episode" }).click();
+  await page.getByText("Episode created.", { exact: true }).waitFor();
+  const episodes = await rr("episodes");
+  const episode = episodes.find(row => row.title === topic);
+  assert.ok(episode, "episode created through the UI must persist in PostgreSQL");
   await rr("episodes/"+episode.id+"/characters", { characterId, roleInEpisode:"Lead" });
   const scene = await rr("episodes/"+episode.id+"/scenes", {
     roomId, title:"Clock", summary:premise, beat:"The clock appears.",
