@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/prisma";
 import { reapStaleGenerationJobs } from "../src/lib/random-rooms/job-runner";
-import { submitShotImageJob, submitShotVideoJob } from "../src/lib/random-rooms/production-service";
-import { reconcileUncertainGenerationJob } from "../src/lib/random-rooms/generation-reconciliation";
+import { submitShotImageJob, submitShotVideoJob, synthesizeDialogueVoice } from "../src/lib/random-rooms/production-service";
+import { CONFIRM_PROVIDER_HAS_NO_ACCEPTED_JOB, reconcileUncertainGenerationJob } from "../src/lib/random-rooms/generation-reconciliation";
+import { episodeMediaDirectory } from "../src/lib/media/storage";
 
 assert.equal(process.env.DATABASE_URL, "postgresql://postgres:postgres@127.0.0.1:55432/cp2_sql");
 process.env.MEDIA_GENERATION_PROVIDER = "comfyui";
@@ -16,7 +17,7 @@ process.env.COMFYUI_ENABLED = "false";
 
 const scene = await prisma.scene.findFirstOrThrow({
   where: { episode: { title: { startsWith: "Foundation smoke " } } },
-  include: { episode: true },
+  include: { episode: { include: { series: true } } },
 });
 const shot = await prisma.shot.create({
   data: {
@@ -38,6 +39,7 @@ await writeFile(workflowPath, JSON.stringify({}));
 
 let acceptedPromptId = "";
 let acceptedCount = 0;
+let speechCount = 0;
 const server = createServer(async (request, response) => {
   for await (const _chunk of request) { /* consume the local fixture request */ }
   if (request.method === "POST" && request.url === "/prompt") {
@@ -45,6 +47,12 @@ const server = createServer(async (request, response) => {
     acceptedPromptId = `cp2_crash_${randomUUID().replace(/-/g, "")}`;
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ prompt_id: acceptedPromptId }));
+    return;
+  }
+  if (request.method === "POST" && request.url === "/v1/audio/speech") {
+    speechCount += 1;
+    response.writeHead(200, { "content-type": "audio/wav" });
+    response.end(Buffer.from("RIFF-synthetic-voice"));
     return;
   }
   if (request.method === "POST" && request.url === "/upload/image") {
@@ -175,11 +183,71 @@ try {
   assert.equal(videoJob.errorCode, "SUBMISSION_UNCERTAIN");
   await assert.rejects(submitShotVideoJob(shot.id, { regenerate: true }), /already active/i);
   assert.equal(acceptedCount, promptsBeforeVideo + 1, "A video crash-recovery retry must not duplicate the accepted provider submission.");
-  console.log("CP2 F04 process-kill boundary PASS: image and video children were SIGKILLed after one local acceptance, retries stayed blocked, and image reconciliation attached the known remote ID.");
+
+  const dialogue = await prisma.dialogueLine.create({
+    data: {
+      sceneId: scene.id,
+      shotId: shot.id,
+      characterId: "random-rooms-character-rex",
+      lineNumber: 9901,
+      text: "Synthetic voice crash fixture",
+      captionText: "Synthetic voice crash fixture",
+    },
+  });
+  const voiceChild = spawn(process.execPath, ["--import", "tsx", "scripts/cloud-submit-crash-child.ts"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      CP2_CRASH_TEST_SHOT_ID: shot.id,
+      CP2_CRASH_TEST_DIALOGUE_ID: dialogue.id,
+      CP2_CRASH_TEST_KIND: "voice",
+      LOCAL_TTS_ENABLED: "true",
+      LOCAL_TTS_BASE_URL: baseUrl,
+      LOCAL_TTS_SPEECH_PATH: "/v1/audio/speech",
+      LOCAL_TTS_TIMEOUT_MS: "5000",
+      ALLOW_CLOUD_AI: "false",
+      ALLOW_PAID_AI: "false",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let voiceStdout = "";
+  let voiceStderr = "";
+  voiceChild.stdout?.on("data", chunk => { voiceStdout += String(chunk); });
+  voiceChild.stderr?.on("data", chunk => { voiceStderr += String(chunk); });
+  const voiceExit = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(resolve => {
+    voiceChild.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+  assert.equal(voiceExit.signal, "SIGKILL", `Voice child did not die after the audio file was written. exit=${JSON.stringify(voiceExit)} stdout=${voiceStdout} stderr=${voiceStderr}`);
+  assert.equal(speechCount, 1, "The local speech fixture must be called once.");
+  let voiceJob = await prisma.generationJob.findFirstOrThrow({
+    where: { dialogueLineId: dialogue.id, jobType: "VOICE" },
+    orderBy: { createdAt: "desc" },
+  });
+  assert.equal(voiceJob.status, "RUNNING");
+  assert.equal(await prisma.mediaAsset.count({ where: { dialogueLineId: dialogue.id } }), 0);
+  const voiceReap = await reapStaleGenerationJobs(new Date(voiceJob.leaseUntil!.getTime() + 1_000));
+  assert.equal(voiceReap.expiredLeases, 1);
+  voiceJob = await prisma.generationJob.findUniqueOrThrow({ where: { id: voiceJob.id } });
+  assert.equal(voiceJob.status, "SUBMITTING");
+  assert.equal(voiceJob.errorCode, "SUBMISSION_UNCERTAIN");
+  await assert.rejects(synthesizeDialogueVoice(dialogue.id, { regenerate: true }), /already active/i);
+  assert.equal(speechCount, 1, "A voice crash-recovery retry must not call the speech service again.");
+  const released = await reconcileUncertainGenerationJob(voiceJob.id, {
+    action: "confirm-not-submitted",
+    confirmation: CONFIRM_PROVIDER_HAS_NO_ACCEPTED_JOB,
+  });
+  assert.equal(released.status, "FAILED");
+  const voiceDir = episodeMediaDirectory(scene.episode.series.slug, scene.episode.code, "voice");
+  for (const name of await readdir(voiceDir).catch(() => [])) {
+    if (name.includes(voiceJob.id)) await rm(join(voiceDir, name), { force: true });
+  }
+  await prisma.dialogueLine.delete({ where: { id: dialogue.id } });
+  console.log("CP2 F04 process-kill boundary PASS: image, video, and voice children were SIGKILLed after one local acceptance, and retries stayed blocked.");
 } finally {
   if (listening) await new Promise<void>(resolve => server.close(() => resolve()));
   await prisma.generationJob.deleteMany({ where: { shotId: shot.id } });
   await prisma.mediaAsset.deleteMany({ where: { shotId: shot.id } });
+  await prisma.dialogueLine.deleteMany({ where: { sceneId: scene.id, lineNumber: 9901 } });
   await prisma.shot.delete({ where: { id: shot.id } });
   await rm(tempRoot, { recursive: true, force: true });
   await prisma.$disconnect();

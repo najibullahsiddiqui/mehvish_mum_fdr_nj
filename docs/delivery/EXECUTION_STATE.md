@@ -1,6 +1,6 @@
 # CP2-00 execution state · CONDITIONALLY ACCEPTED · 2026-12-13
 
-The Product Owner conditionally accepted `11ced8cd87213038720add9a7746dd7506818618` on 2026-12-13. The accepted risks are synthetic F05, open F06, open F07, no voice OS kill test, offline YouTube reconcile, and F09 still required before a full review. [CI 49107841226](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49107841226) passed on that SHA. CP2-01 is not started. Paragraphs below are the history that led here.
+The Product Owner conditionally accepted `11ced8cd87213038720add9a7746dd7506818618` on 2026-12-13 and later recorded PASS for that same commit. Login and public publishing are deferred. Voice process-kill is now in the CI fixture. Paragraphs below are the history that led here.
 
 Current task is foundation verification. Last locally verified implementation is 36be141118505faa92b4a60051b33f96aa195a95. Previous green GitHub main is e56c7965eec76b506e4e832761851ba7ee8a9268. Baseline 2e8823f0363585f10dc12dd83b690a7692cdad12 was red. Verify the enclosing documentation SHA and its push CI on resume.
 

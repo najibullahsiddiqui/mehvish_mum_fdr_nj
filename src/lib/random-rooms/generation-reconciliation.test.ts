@@ -93,6 +93,19 @@ it("rejects a job that is not currently submission-uncertain", async () => {
   expect(mocks.update).not.toHaveBeenCalled();
 });
 
+it("blocks a new voice attempt until the operator confirms no audio was kept", async () => {
+  mocks.findUnique.mockResolvedValue({ ...job, provider: "local-tts" });
+  await expect(reconcileUncertainGenerationJob(job.id, {
+    action: "attach-provider-id",
+    providerJobId: "remote_job_123",
+  })).rejects.toThrow(/no remote provider ID/i);
+  const result = await reconcileUncertainGenerationJob(job.id, {
+    action: "confirm-not-submitted",
+    confirmation: CONFIRM_PROVIDER_HAS_NO_ACCEPTED_JOB,
+  });
+  expect(result).toMatchObject({ status: "FAILED", errorCode: "SUBMISSION_CONFIRMED_NOT_ACCEPTED" });
+});
+
 it("rejects malformed provider IDs", async () => {
   await expect(reconcileUncertainGenerationJob(job.id, {
     action: "attach-provider-id",

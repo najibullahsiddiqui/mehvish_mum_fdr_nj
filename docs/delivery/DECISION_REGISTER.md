@@ -13,6 +13,7 @@
 | CP2-D10 | Structured memory first, controlled recommendations | No self-modifying policy or custom model training | Adopted baseline |
 | CP2-D11 | Direct commits to main with independent SHA review | Remove manual Git work and prevent divergent integrations | Owner approved 2026-12-12 |
 | CP2-D12 | CP2-00 may validate on a synthetic representative database; independent review may be a separate session; owner acceptance may be conditional | Unblock foundation engineering when no sanitized backup exists, without treating that as production recovery or self-audit | Owner approved 2026-12-13 |
+| CP2-D13 | Private local tool: no login, no public publish; external services stay on env URLs with static fixtures until the owner sets them | The owner is the only operator and will not publish the app | Owner approved 2026-12-13 |
 
 ## CP2-D11 · effective immediately
 
@@ -33,3 +34,9 @@ Alternatives considered: keep F05 blocked until a sanitized backup exists, or tr
 - F10. Product Owner acceptance remains required. The owner may give explicit conditional acceptance of a named SHA when outstanding risks and deferred gates are written down. Engineering prepares the evidence and does not record acceptance on the owner's behalf. CP2-01 stays closed until that written decision exists.
 
 Impacted checks: F05, F09, F10, CP2-R18, CP2-R22, the handoff, tracker, engineering standards, testing strategy, and release checklist. No paid infrastructure, deployment, or production data access is authorized by this decision.
+
+## CP2-D13 · effective 2026-12-13
+
+The Product Owner reviewed commit `11ced8cd87213038720add9a7746dd7506818618` and recorded PASS. The implementing agent records that verdict and did not issue it. The same message defers login and public publishing: this tool stays on the owner's machine. CP2-R01 remains the later requirement if the app is ever published. External image, video, voice, and YouTube calls keep reading their base URL from the environment and stay on fixtures until the owner sets a localhost URL in `.env`.
+
+Local recovery is a dump of the database named by `DATABASE_URL` and a copy of the `outputs` media folder. On 2026-12-13 that database was `cp2_f05_representative` on localhost port 5432. A rehearsal restored it to `cp2_local_restore` and then dropped only the copy. Counts matched: 1 series, 0 episodes, 2 characters. No `outputs` folder was present. There is no remote production database in this setup.

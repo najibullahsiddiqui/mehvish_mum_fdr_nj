@@ -26,10 +26,10 @@ export async function reapStaleGenerationJobs(now = new Date()) {
     },
   });
 
-  const expiredLeases = await prisma.generationJob.updateMany({
+  const expiredRenderLeases = await prisma.generationJob.updateMany({
     where: {
       status: { in: [...ACTIVE_GENERATION_STATUSES] },
-      provider: { in: ["local-tts", "local-ffmpeg"] },
+      provider: "local-ffmpeg",
       leaseUntil: { lt: now },
       providerJobId: null,
     },
@@ -42,8 +42,26 @@ export async function reapStaleGenerationJobs(now = new Date()) {
       nextPollAt: null,
     },
   });
+  // A killed voice worker can leave an audio file without a database row.
+  // Hold the job until an operator confirms the file is absent. A new TTS call stays blocked.
+  const uncertainVoice = await prisma.generationJob.updateMany({
+    where: {
+      status: { in: [...ACTIVE_GENERATION_STATUSES] },
+      provider: "local-tts",
+      leaseUntil: { lt: now },
+      providerJobId: null,
+    },
+    data: {
+      status: "SUBMITTING",
+      errorCode: "SUBMISSION_UNCERTAIN",
+      errorMessage: "Voice worker stopped before the audio row was saved. Confirm the file is absent before retrying.",
+      completedAt: null,
+      leaseUntil: null,
+      nextPollAt: null,
+    },
+  });
 
-  return { staleSubmitting: staleSubmitting.count, expiredLeases: expiredLeases.count };
+  return { staleSubmitting: staleSubmitting.count, expiredLeases: expiredRenderLeases.count + uncertainVoice.count };
 }
 
 export async function syncDueExternalJobs(now = new Date()) {

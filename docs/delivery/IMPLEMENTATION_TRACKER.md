@@ -26,10 +26,10 @@ D11 supersedes D09. #12, #11, #13 and #14 merged. No open PRs at inspection. The
 | F03 | Engineering | Owner-switch and mutation race tests, including delayed failures and stale actions. |
 | F04 | Engineering | Uncertain job outcomes survive retries, lease expiry and restart without duplicate spend. Verify publication fail-closed behavior offline. |
 | F05 | Data/QA | Disposable clean migration plus synthetic representative integrity, matching synthetic media, and dump/restore onto a second disposable database (CP2-D12). Sanitized production backup restore is deferred to CP2-09. |
-| F06 | QA | Repeatable browser regression of both applications, approval gates, mock release and persisted results. |
-| F07 | Engineering/security | Recheck dependency, secret, API/media and disabled-provider boundaries. Resolve high phase risks. Keep live environment closed. |
+| F06 | QA | Browser regression stays on fixtures. External services read a base URL from the environment and stay disabled until the owner sets a localhost URL. |
+| F07 | Engineering/security | Login and public publishing are deferred by CP2-D13. File containment, headers, and the mutation-origin check remain. |
 | F08 | Engineering | Update feature evidence and recovery record with exact SHAs, CI, failures, skips and residual risks. |
-| F09 | Independent QA | A separate reviewer agent, review session, or designated reviewer inspects the exact SHA and returns PASS, HOLD, or FAIL. The implementing agent cannot record this verdict. |
+| F09 | Product Owner | PASS for `11ced8cd87213038720add9a7746dd7506818618`, reviewed by the owner on 2026-12-13. The implementing agent did not issue this verdict. |
 | F10 | Product Owner | Recorded 2026-12-13. Conditional acceptance of `11ced8cd87213038720add9a7746dd7506818618` with the risks named in the acceptance report. This is not a full review. |
 
 Full channel auth, autonomous scheduler, budget ledger, platform adapters and pilot remain in their roadmap phases. Verify containment now. Do not implement later phases to close foundation.
@@ -96,3 +96,7 @@ Owner decision [CP2-D12](DECISION_REGISTER.md) changes the live F05, F09 and F10
 The Product Owner wrote, on 2026-12-13: "I conditionally accept CP2-00 at commit 11ced8cd87213038720add9a7746dd7506818618. Date: 2026-12-13. I accept these outstanding risks: synthetic F05 is not a production restore; F06 full media UI is open; F07 auth, secrets, egress, rate limits and audit are open; voice has no OS kill test; YouTube reconcile is offline; F09 is still required before I treat the phase as fully reviewed."
 
 That SHA is the green main commit. [CI 49107841226](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49107841226) passed: 184 tests, 5 skipped, including the synthetic representative step. Earlier [CI 49107457613](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49107457613) failed and is fixed inside the accepted SHA. F09 is not done. The phase is not fully reviewed. CP2-01 is not started.
+
+### 13 December · owner PASS, local-only scope, voice process kill
+
+The owner wrote "11ced8c -- PASS, reviewed by me". Login and publishing are deferred under CP2-D13. External services stay on the URLs in `.env.example` and remain disabled until the owner sets a localhost URL. Voice now joins the CI process-kill fixture: a local speech server returns static audio, the child is SIGKILLed after the file is written, the lease sweep holds the job as `SUBMISSION_UNCERTAIN`, and a retry does not call the speech server again. The local database `cp2_f05_representative` was dumped and restored to `cp2_local_restore`, counts matched, and only the copy was dropped. No `outputs` media folder exists yet.

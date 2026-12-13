@@ -42,8 +42,12 @@ export async function reconcileUncertainGenerationJob(
     ) {
       throw new HttpError("Only a SUBMISSION_UNCERTAIN job without a provider ID can be reconciled.", 409);
     }
-    if (!["runpod", "comfyui"].includes(job.provider)) {
-      throw new HttpError("Manual provider reconciliation is limited to RunPod and ComfyUI jobs.", 422);
+    if (job.provider === "local-tts") {
+      if (providerJobId) {
+        throw new HttpError("Voice has no remote provider ID. Confirm the audio file is absent before retrying.", 422);
+      }
+    } else if (!["runpod", "comfyui"].includes(job.provider)) {
+      throw new HttpError("Manual provider reconciliation is limited to RunPod, ComfyUI, and local voice.", 422);
     }
 
     if (providerJobId) {
