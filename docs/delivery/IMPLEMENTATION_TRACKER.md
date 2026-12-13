@@ -25,12 +25,12 @@ D11 supersedes D09. #12, #11, #13 and #14 merged. No open PRs at inspection. The
 | F02 | Engineering | Qwen and custom template payload isolation, RunPod parity and missing-input service negatives. |
 | F03 | Engineering | Owner-switch and mutation race tests, including delayed failures and stale actions. |
 | F04 | Engineering | Uncertain job outcomes survive retries, lease expiry and restart without duplicate spend. Verify publication fail-closed behavior offline. |
-| F05 | Data/QA | Disposable clean migration plus authorized representative restore, upgrade, integrity and recovery rehearsal. Blocked pending suitable backup. |
+| F05 | Data/QA | Disposable clean migration plus synthetic representative integrity, matching synthetic media, and dump/restore onto a second disposable database (CP2-D12). Sanitized production backup restore is deferred to CP2-09. |
 | F06 | QA | Repeatable browser regression of both applications, approval gates, mock release and persisted results. |
 | F07 | Engineering/security | Recheck dependency, secret, API/media and disabled-provider boundaries. Resolve high phase risks. Keep live environment closed. |
 | F08 | Engineering | Update feature evidence and recovery record with exact SHAs, CI, failures, skips and residual risks. |
-| F09 | Independent QA | Review integrated SHA, reproduce F01–F08, issue findings, verify fixes and provide final verdict. |
-| F10 | Product Owner | Record explicit phase acceptance after green gates. Until then CP2-01 stays closed. |
+| F09 | Independent QA | A separate reviewer agent, review session, or designated reviewer inspects the exact SHA and returns PASS, HOLD, or FAIL. The implementing agent cannot record this verdict. |
+| F10 | Product Owner | Explicit acceptance, including conditional acceptance of a named SHA with written outstanding risks and deferred gates. Until that written decision, CP2-01 stays closed. |
 
 Full channel auth, autonomous scheduler, budget ledger, platform adapters and pilot remain in their roadmap phases. Verify containment now. Do not implement later phases to close foundation.
 
@@ -84,3 +84,8 @@ API mutations now reject a foreign `Origin` or a cross-site `Sec-Fetch-Site`. Th
 ### 13 December · F04 video crash boundary and render promotion
 
 Video submission now uses the same crash seam as image submission. The offline fixture SIGKILLs a video child after the local ComfyUI fixture accepts one prompt and before the provider ID is stored. The reaper marks `SUBMISSION_UNCERTAIN`, and a second video submit does not call the provider again. Render jobs take an episode row lock, write job-specific concat and subtitle files, and promote a partial MP4 to the final path only after FFmpeg exits. Main [e0f58b9e4707d91c31264ca596df8432811db7ce](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/commit/e0f58b9e4707d91c31264ca596df8432811db7ce), [CI 49098366530](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49098366530) PASS: 180 tests passed, 5 skipped, including the image and video SIGKILL fixture. This is still a local fixture, not a live provider. A killed upload that never stored a YouTube video ID remains stuck in `UPLOADING`. Voice has no crash hook. CP2-00 HOLD. CP2-01 closed.
+
+
+### 13 December · CP2-D12 synthetic validation and conditional acceptance policy
+
+Owner decision [CP2-D12](DECISION_REGISTER.md) changes the live F05, F09 and F10 rows above. Older paragraphs that call F05 blocked are historical. Synthetic dump/restore evidence is in the [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md). Uncertain YouTube uploads can be reconciled offline. The voice crash hook is unit-tested and is not an OS kill in CI. F06 full media UI and F07 auth, secrets, egress, rate limits and audit remain open. No phase is accepted. CP2-01 stays closed until the owner writes a decision for the candidate SHA.

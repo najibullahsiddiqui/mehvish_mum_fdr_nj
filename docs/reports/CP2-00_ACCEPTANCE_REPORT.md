@@ -1,0 +1,62 @@
+# CP2-00 acceptance report
+
+Status: **pending Product Owner decision**. This document does not accept CP2-00. The implementing session did not perform F09.
+
+Parent: `57d87a159996256d09ea8c3accc7ee4743ffd372`. The candidate is the commit that adds CP2-D12 and this report. Policy: [CP2-D12](../delivery/DECISION_REGISTER.md).
+
+## What changed
+
+| Document | Change |
+|---|---|
+| `docs/delivery/DECISION_REGISTER.md` | Adds CP2-D12. F05 synthetic path, F09 separate reviewer, F10 conditional acceptance. |
+| `docs/delivery/IMPLEMENTATION_TRACKER.md` | Live F05, F09 and F10 rows follow D12. Older blocked wording stays as history. |
+| `docs/delivery/EXECUTION_STATE.md` | Latest checkpoint records the local synthetic result and remaining HOLD. |
+| `docs/delivery/MASTER_ROADMAP.md` | CP2-00 exit can use synthetic validation. CP2-09 still owns production backup/restore. |
+| `docs/delivery/RELEASE_CHECKLIST.md` | Synthetic CP2-00 evidence does not tick production backup/restore. |
+| `docs/reports/CP2-00_HANDOFF.md` | Independent audit instructions match D12. |
+| `docs/engineering/ENGINEERING_STANDARDS.md` | Separate reviewer and conditional acceptance. Author cannot self-audit. |
+| `docs/engineering/TESTING_STRATEGY.md` | Points at `npm run db:synthetic-representative`. |
+| `docs/engineering/SECURITY_BASELINE.md` | Synthetic check does not satisfy encrypted backup/restore. |
+| `docs/product/PRODUCT_REQUIREMENTS.md` | CP2-R18 unchanged and explicitly unsatisfied by the synthetic path. |
+| `docs/product/FEATURE_REGISTER.md` | R18 stays planned. R22 records partial synthetic evidence. |
+| `docs/architecture/DATABASE_DESIGN.md` | Synthetic representative data is allowed for CP2-00 only. |
+| `scripts/synthetic-representative-check.ts` | Disposable migrate, seed, synthetic media, dump/restore, compare, drop. |
+| `src/lib/random-rooms/publication-reconciliation.ts` | Offline reconcile for `UPLOADING` with no YouTube ID. |
+| `src/lib/random-rooms/production-service.ts` | Voice `afterAudioWritten` hook after the file write and before the asset row. |
+
+## Gate evidence
+
+| Gate | Engineering reading | Evidence | Still open |
+|---|---|---|---|
+| F01–F03 | Earlier green CI on main | Historical validation report | Separate reviewer has not replayed this SHA |
+| F04 | Image and video SIGKILL fixtures are on main at `e0f58b9`, CI 49098366530, 180 passed / 5 skipped | Voice hook unit test. Publication reconcile unit test | Voice process is not SIGKILLed in CI. No live provider. Render/release UI path is incomplete |
+| F05 | Synthetic path run locally | PostgreSQL 18 loopback. Counts `assets=1,characters=2,episodes=1,migrations=12,publications=1,rooms=3,series=1`. `DRAFT` publication. Checksum matched. Unique constraints matched. `cp2_f05_synth_src` and `cp2_f05_synth_dst` dropped. `creatorpilot` not migrated | Not a sanitized or production backup restore. CI run for this script is not green until the push workflow finishes |
+| F06 | Partial | Chromium planning, stage gates, reference races, DB checks on earlier SHAs | Full voice/keyframe/video/render/review/release/analytics UI |
+| F07 | Partial | Headers and mutation origin on earlier SHAs | Owner auth, deny-by-default authorization, secret encryption/rotation, egress, rate limits, audit |
+| F08 | This report and the tracker | Parent SHA recorded. Candidate SHA is this commit | Push CI URL not available at authoring time |
+| F09 | Not done | — | Needs a separate reviewer of the exact candidate SHA |
+| F10 | Not done | — | Needs the owner's written decision below |
+
+Targeted local Vitest before this report: `publication-reconciliation.test.ts` and `production-service.test.ts`, 17 passed. Full-suite Windows orphan-path failures known from earlier runs are unchanged and pass on Linux CI. No paid API, GPU, deploy, or public publish was used.
+
+## Outstanding risks for a conditional decision
+
+1. Production and sanitized backup restore is deferred to CP2-09. Synthetic success is not that proof.
+2. F06 full media UI and F07 authentication, authorization, secrets, egress, rate limits and audit are open.
+3. Voice crash coverage is a unit-tested hook, not an operating-system kill.
+4. YouTube reconciliation is offline and manual. It does not prove a live upload.
+5. F09 has not been issued.
+
+## Decision required from the Product Owner
+
+CP2-01 stays closed until you write one of these, using the full candidate SHA after it is pushed:
+
+Conditional acceptance:
+
+> I conditionally accept CP2-00 at commit `<full sha>`. Date: 2026-12-13. I accept these outstanding risks: synthetic F05 is not a production restore; F06 full media UI is open; F07 auth, secrets, egress, rate limits and audit are open; voice has no OS kill test; YouTube reconcile is offline; F09 is still required before I treat the phase as fully reviewed.
+
+or hold:
+
+> I do not accept CP2-00. Keep the phase on HOLD.
+
+Engineering will not treat a general instruction to continue work as this decision.

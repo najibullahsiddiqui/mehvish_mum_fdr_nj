@@ -538,7 +538,7 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
   }
 }
 
-export async function synthesizeDialogueVoice(dialogueLineId: string, options: { regenerate?: boolean } = {}) {
+export async function synthesizeDialogueVoice(dialogueLineId: string, options: { regenerate?: boolean; afterAudioWritten?: () => void } = {}) {
   const line = await prisma.dialogueLine.findUnique({
     where: { id: dialogueLineId },
     include: { character: true, scene: { include: { episode: { include: { series: true } } } } },
@@ -591,6 +591,7 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
     const filename = `${safeMediaSegment(`line-${line.lineNumber}-${line.character.code}-${job.id}`)}${extension}`;
     const localPath = path.join(directory, filename);
     await writeMediaFileAtomically(localPath, result.bytes);
+    options.afterAudioWritten?.();
     const checksum = createHash("sha256").update(result.bytes).digest("hex");
 
     const [asset] = await prisma.$transaction([

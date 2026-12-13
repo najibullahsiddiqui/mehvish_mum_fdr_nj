@@ -28,3 +28,7 @@ CP2-SCOPE-1.0 | see PRODUCT_SCOPE.md; verification IDs in FEATURE_REGISTER.md.
 
 ## Nonfunctional requirements
 Fail closed for irreversible operations; no credentials in UI/logs/repo; source and asset rights retained; UTC persistence/channel timezone; reproducible builds with lockfile; accessible responsive UI; independent worker with bounded CPU/GPU concurrency; configurable retention, encrypted backups and tested restores. Performance/SLO values require measured baseline and owner-approved targets. Do not claim compliance or production readiness from static code alone.
+
+## CP2-D12 interpretation
+
+CP2-R18 and the tested-restore sentence remain production-operations requirements for CP2-09. CP2-00 may validate a synthetic representative database. That result does not satisfy CP2-R18 and is not a completed backup restore. Product scope is unchanged.

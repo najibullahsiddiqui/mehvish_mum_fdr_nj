@@ -6,7 +6,7 @@ Baseline commands: npm ci; npm run prisma:generate; npx prisma validate; npx pri
 
 Compare the parent and candidate under identical safe settings. CI uses Node 22 and disposable PostgreSQL 16. Record local deviations. Capture the exact parent and pushed commit, affected requirement → path → test, commands, counts, job URL, skipped steps, failures and recovery. Verify Markdown links, scope and diff for governance changes. For code, add negative and regression tests before fixes and repeat on the integrated tree. Preserve evidence of pre-existing failures. A passing subset cannot clear a failed gate.
 
-Independent QA checks out the exact SHA, replays critical paths and publishes a separate verdict. Recheck subsequent diffs and push CI before acceptance. For CP2-00 use the [audit instructions](../reports/CP2-00_HANDOFF.md).
+Independent QA checks out the exact SHA, replays critical paths and publishes a separate verdict. A separate reviewer agent or review session may do that work. The implementing session cannot publish the verdict. Recheck subsequent diffs and push CI before acceptance. For CP2-00 use the [audit instructions](../reports/CP2-00_HANDOFF.md). CP2-D12 adds `npm run db:synthetic-representative` as the CP2-00 representative path. It is disposable and synthetic. Production backup restore remains outside this phase.
 
 
 ## CI-backed isolated browser and DB regression (13 December 2026)

@@ -17,3 +17,7 @@ Never mark a skipped check pass. Production release requires explicit acceptance
 - [ ] Independent reviewer identifies exact integrated SHA and reviews any later delta. Failed or skipped gates stay open. Remediation and regression evidence attached.
 - [ ] Tracker, verification register, findings and formal owner phase verdict agree. No unresolved critical/high phase blockers.
 - [ ] Explicit separate authorization exists for each intended deployment, paid service, GPU run or public action. No automatic release from main.
+
+## CP2-D12 foundation and production recovery
+
+CP2-00 engineering validation may use the synthetic representative database path. That path does not tick the backup and restore item above. Production release still needs an authorized restore rehearsal under CP2-09 / CP2-R18. Conditional phase acceptance must name the SHA and the deferred checks.

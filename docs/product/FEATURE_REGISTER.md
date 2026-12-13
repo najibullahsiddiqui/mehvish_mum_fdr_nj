@@ -65,3 +65,7 @@ CSP and baseline browser security headers are now emitted by Next.js and verifie
 ## 13 December · crash boundary and origin evidence
 
 R17/T17 has additional partial evidence: an image submit child is SIGKILLed after a local fixture accepts the job and before the provider ID is stored; retry stays blocked until manual reconciliation. R20/T20 has a browser-checked API origin and `Sec-Fetch-Site` block. Exact passing main SHA 9c68fc2412e3440bb3da33c2990cfbd46aa2e9de; [CI 49091492887](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49091492887) PASS, 178 tests / 5 skipped. Neither requirement is VERIFIED or ACCEPTED. Live providers, video crash coverage, authentication and public exposure remain open.
+
+## 13 December · CP2-D12 evidence
+
+R18/T18 remains planned for CP2-09. The CP2-00 synthetic representative check does not move it to VERIFIED. R22/T22 has a local disposable dump/restore of synthetic seed, one synthetic media checksum and a `DRAFT` publication. See the [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md). No requirement is ACCEPTED.

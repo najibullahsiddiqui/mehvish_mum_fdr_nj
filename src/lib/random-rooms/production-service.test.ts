@@ -144,6 +144,16 @@ it("keeps the previous approved voice file intact when a dialogue is regenerated
 });
 
 
+it("runs the voice crash hook after the audio file is written and before the asset is recorded", async () => {
+  const order: string[] = [];
+  mocks.atomicWrite.mockImplementation(async () => { order.push("write"); });
+  mocks.assetCreate.mockImplementation(async () => { order.push("asset"); return { id: "asset" }; });
+  const written = vi.fn(() => { order.push("hook"); });
+  await synthesizeDialogueVoice("line", { afterAudioWritten: written });
+  expect(written).toHaveBeenCalledTimes(1);
+  expect(order).toEqual(["write", "hook", "asset"]);
+});
+
 it("runs the crash-boundary hook after provider acceptance and before recording the provider ID", async () => {
   const accepted = vi.fn();
   await submitShotImageJob("s", { afterProviderAccepted: accepted });

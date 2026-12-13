@@ -12,6 +12,7 @@
 | CP2-D09 | Feature branch + review before merge | Keep main untouched; CI acceptance | Superseded by CP2-D11 |
 | CP2-D10 | Structured memory first, controlled recommendations | No self-modifying policy or custom model training | Adopted baseline |
 | CP2-D11 | Direct commits to main with independent SHA review | Remove manual Git work and prevent divergent integrations | Owner approved 2026-12-12 |
+| CP2-D12 | CP2-00 may validate on a synthetic representative database; independent review may be a separate session; owner acceptance may be conditional | Unblock foundation engineering when no sanitized backup exists, without treating that as production recovery or self-audit | Owner approved 2026-12-13 |
 
 ## CP2-D11 · effective immediately
 
@@ -20,3 +21,15 @@ The Product Owner selected direct delivery over D09 feature branches and pull re
 Applies to all phases, especially CP2-R19/T19, R20/T20 and R22/T22. Only the delivery mechanism changes. Product scope, stack, test obligations, architecture and phase order stand. Follow [engineering standards](../engineering/ENGINEERING_STANDARDS.md). Earlier reports are historical evidence.
 
 Changes require new decision ID, reason, alternatives, impacted requirements/tests, owner approval and date. Keep superseded records for history.
+
+## CP2-D12 · effective 2026-12-13
+
+The Product Owner authorized a pragmatic CP2-00 acceptance policy. Product scope, CP2-R18, and the CP2-09 production backup/restore gate stay in force. Earlier handoff text that said synthetic-only evidence is insufficient for F05 is superseded for CP2-00 only.
+
+Alternatives considered: keep F05 blocked until a sanitized backup exists, or treat a fresh synthetic database as proof of production restore. The first leaves foundation acceptance stuck without a backup. The second would overclaim recovery. The selected path records both limits.
+
+- F05. A fully validated synthetic representative PostgreSQL database is an allowed CP2-00 engineering path: clean migrations, seed data, integrity checks, matching synthetic media, and a dump/restore onto a separate disposable database. The original sanitized-backup restoration requirement moves to CP2-09 production readiness (CP2-R18 / T18). Synthetic validation does not prove backup recovery or production-data restoration. Reports must not say an actual backup restore completed.
+- F09. Independent audit remains required. A separate reviewer agent, a separate review session, or a designated independent reviewer may perform it. The agent that implemented the change cannot declare its own work independently audited.
+- F10. Product Owner acceptance remains required. The owner may give explicit conditional acceptance of a named SHA when outstanding risks and deferred gates are written down. Engineering prepares the evidence and does not record acceptance on the owner's behalf. CP2-01 stays closed until that written decision exists.
+
+Impacted checks: F05, F09, F10, CP2-R18, CP2-R22, the handoff, tracker, engineering standards, testing strategy, and release checklist. No paid infrastructure, deployment, or production data access is authorized by this decision.

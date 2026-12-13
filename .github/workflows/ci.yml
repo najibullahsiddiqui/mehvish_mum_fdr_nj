@@ -71,3 +71,6 @@ jobs:
       - run: node scripts/cloud-db-check.mjs
       - run: npx tsx scripts/cloud-poll-check.ts
       - run: npx tsx scripts/cloud-submit-crash-check.ts
+      - name: Install PostgreSQL client for synthetic restore
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: npm run db:synthetic-representative
