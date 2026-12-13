@@ -108,8 +108,13 @@ try {
   for (const stageName of [/3\. Keyframes/, /4\. Video/, /5\. Render/, /6\. Review/, /7\. Publish/, /8\. Analyze/]) {
     assert.equal(await page.getByRole("button", { name: stageName }).isEnabled(), false);
   }
+  const patchEpisodeStatus = async status => {
+    const response = await page.request.patch(base+"/api/random-rooms/episodes/"+episode.id, { data:{ status } });
+    assert.equal(response.status(), 200, `episode status ${status} must persist`);
+    return response.json();
+  };
   const checkPersistedStage = async (status, enabledLabel, disabledLabel) => {
-    await rr("episodes/"+episode.id, { status });
+    await patchEpisodeStatus(status);
     await page.reload();
     await page.getByRole("button", { name: "Random Rooms", exact: true }).first().click();
     await page.getByLabel("Working episode").selectOption(episode.id);
@@ -119,7 +124,7 @@ try {
   await checkPersistedStage("PLANNED", "2. Voice", "3. Keyframes");
   await checkPersistedStage("REVIEW", "6. Review", "7. Publish");
   await checkPersistedStage("APPROVED", "7. Publish", "8. Analyze");
-  await rr("episodes/"+episode.id, { status:"DRAFT" });
+  await patchEpisodeStatus("DRAFT");
   await page.reload();
   const manifest = await rr("episodes/"+episode.id+"/manifest");
   assert.ok(JSON.stringify(manifest).includes(line.id));
