@@ -50,7 +50,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npm install --save-dev playwright@1.66.0
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - name: Start isolated production server
