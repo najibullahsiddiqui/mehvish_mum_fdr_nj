@@ -50,3 +50,8 @@ R19/T19 and R20/T20 have additional partial CI-backed evidence from atomic media
 ## 13 December · browser planning workflow evidence
 
 F06 additional CI evidence: actual Chromium UI creates Episode, Scene, Shot and Dialogue through Random Rooms/Episode Studio forms, verifies success and persisted PostgreSQL records, reloads and checks stage gates, export and invalid API status. ReferenceManager race browser cases, DB constraints and offline poll/release fixture are also green. Main SHA 61833204ab60f922048fce4f158425dfcc650743; [CI 49080212475](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49080212475) PASS, 170 tests/5 skipped, 45 files/2 skipped. This is partial acceptance evidence only: no actual UI media generation/render/release, live provider, process kill, independent audit or owner acceptance.
+
+
+## 13 December · persisted workflow gate browser evidence
+
+F06 additional Chromium evidence: UI-created episode/scene/shot/dialogue persisted in PostgreSQL, reload and stage state assertions after persisted PLANNED, REVIEW and APPROVED transitions (Voice, Review, Publish unlock at their state; Analyze remains locked until uploaded/published). Exact main SHA caac7265d147e582c4f9577676add3618a4b81a0; [CI 49080796409](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49080796409) PASS. 170 tests pass, 5 skipped. Partial only; full media UI, real provider, actual process kill, independent audit and owner acceptance remain outstanding.

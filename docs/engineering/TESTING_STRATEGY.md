@@ -24,3 +24,8 @@ Exact current-main CI: [49079465599](https://github.com/najibullahsiddiqui/mehvi
 ## Planning UI regression expansion · 13 December 2026
 
 The Chromium cloud smoke now creates Episode, Scene, Shot and Dialogue through actual Random Rooms/Episode Studio forms, waits for success messages and reads the persisted records back through API/PostgreSQL. It reloads and verifies draft stage gates (Plan only; Voice and later stages locked), export and negative API status behavior. Existing ReferenceManager browser race checks cover Remove, Make-primary and Upload. Exact-SHA [CI 49080212475](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49080212475) PASS (170 passed/5 skipped; 45 passed/2 skipped files), with PostgreSQL password auth, Prisma migrations+seed, Playwright 1.66.0/Chromium, production build/start, DB constraints and offline poll/release/analytics fixture. Live generation, actual media encoding and public publishing are not part of this safe CI.
+
+
+## Persisted stage transition UI checks · 13 December 2026
+
+Chromium cloud smoke now verifies episode creation through UI, scene/shot/dialogue UI forms, persisted PostgreSQL reload and stage gates across persisted status transitions: PLANNED enables Voice, REVIEW enables Review, APPROVED enables Publish while Analyze remains locked. It resets the fixture to DRAFT before offline provider-poll/release tests. Exact-SHA [CI 49080796409](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49080796409) PASS, 170 passed/5 skipped tests, 45 passed/2 skipped files. Full UI media generation/render/live release remains excluded; no external provider calls.
