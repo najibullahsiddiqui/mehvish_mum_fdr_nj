@@ -2,7 +2,7 @@
 
 Status: **pending Product Owner decision**. This document does not accept CP2-00. The implementing session did not perform F09.
 
-Parent: `57d87a159996256d09ea8c3accc7ee4743ffd372`. The candidate is the commit that adds CP2-D12 and this report. Policy: [CP2-D12](../delivery/DECISION_REGISTER.md).
+Parent: `57d87a159996256d09ea8c3accc7ee4743ffd372`. Candidate: `df0140e5fed29ee8c639ad58c692ab7c694f5901`. Policy: [CP2-D12](../delivery/DECISION_REGISTER.md). A later evidence commit may record this SHA; it does not change the candidate behavior.
 
 ## What changed
 
