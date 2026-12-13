@@ -91,7 +91,7 @@ try {
   const dialogueForm = page.locator("form").filter({ hasText: "Dialogue Editor" });
   await dialogueForm.getByLabel("Character").selectOption(characterId);
   await dialogueForm.getByLabel("Shot").selectOption(shot.id);
-  await dialogueForm.getByLabel("Text").fill("Already?");
+  await dialogueForm.getByLabel("Text", { exact: true }).fill("Already?");
   await dialogueForm.getByRole("button", { name: "Add Dialogue" }).click();
   await page.getByText("Dialogue added.", { exact: true }).waitFor();
   const episodeWithDialogue = await rr("episodes/"+episode.id);
