@@ -1,6 +1,6 @@
 # CP2-00 foundation acceptance report · 2026-12-12
 
-**HOLD.** No authorization to start CP2-01 or to expose the app. See [execution state](../delivery/EXECUTION_STATE.md) for the current revision and next check.
+**Current status, 2026-12-13:** conditionally accepted at `11ced8cd87213038720add9a7746dd7506818618`. Not fully reviewed. F09 remains open. No public exposure. The 12 December HOLD below is the historical snapshot.
 
 ## Reconciliation and evidence
 

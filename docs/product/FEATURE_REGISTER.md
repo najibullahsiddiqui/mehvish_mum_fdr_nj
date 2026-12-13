@@ -68,4 +68,4 @@ R17/T17 has additional partial evidence: an image submit child is SIGKILLed afte
 
 ## 13 December · CP2-D12 evidence
 
-R18/T18 remains planned for CP2-09. The CP2-00 synthetic representative check does not move it to VERIFIED. R22/T22 has a local disposable dump/restore of synthetic seed, one synthetic media checksum and a `DRAFT` publication. See the [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md). No requirement is ACCEPTED.
+R18/T18 remains planned for CP2-09. The CP2-00 synthetic representative check does not move it to VERIFIED. R22/T22 has a local disposable dump/restore of synthetic seed, one synthetic media checksum and a `DRAFT` publication. The Product Owner conditionally accepted CP2-00 at `11ced8cd87213038720add9a7746dd7506818618` on 2026-12-13. No requirement is fully ACCEPTED, and F09 is still open. See the [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md).

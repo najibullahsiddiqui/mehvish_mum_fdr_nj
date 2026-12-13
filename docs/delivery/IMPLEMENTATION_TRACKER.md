@@ -2,8 +2,8 @@
 Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
-| CP2-00 | IN_PROGRESS | HOLD · [execution state](EXECUTION_STATE.md) · integrated repairs, recovery and acceptance open |
-| CP2-01 | PLANNED | Auth and channel/account design after 00 acceptance |
+| CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
+| CP2-01 | PLANNED | Not started. F10 no longer blocks it. Full CP2-00 review still waits on F09 |
 | CP2-02 | PLANNED | Scoped AI memory and policy |
 | CP2-03 | PLANNED | Durable workflow/budget |
 | CP2-04 | PLANNED | Discovery/research |
@@ -30,7 +30,7 @@ D11 supersedes D09. #12, #11, #13 and #14 merged. No open PRs at inspection. The
 | F07 | Engineering/security | Recheck dependency, secret, API/media and disabled-provider boundaries. Resolve high phase risks. Keep live environment closed. |
 | F08 | Engineering | Update feature evidence and recovery record with exact SHAs, CI, failures, skips and residual risks. |
 | F09 | Independent QA | A separate reviewer agent, review session, or designated reviewer inspects the exact SHA and returns PASS, HOLD, or FAIL. The implementing agent cannot record this verdict. |
-| F10 | Product Owner | Explicit acceptance, including conditional acceptance of a named SHA with written outstanding risks and deferred gates. Until that written decision, CP2-01 stays closed. |
+| F10 | Product Owner | Recorded 2026-12-13. Conditional acceptance of `11ced8cd87213038720add9a7746dd7506818618` with the risks named in the acceptance report. This is not a full review. |
 
 Full channel auth, autonomous scheduler, budget ledger, platform adapters and pilot remain in their roadmap phases. Verify containment now. Do not implement later phases to close foundation.
 
@@ -88,4 +88,11 @@ Video submission now uses the same crash seam as image submission. The offline f
 
 ### 13 December · CP2-D12 synthetic validation and conditional acceptance policy
 
-Owner decision [CP2-D12](DECISION_REGISTER.md) changes the live F05, F09 and F10 rows above. Older paragraphs that call F05 blocked are historical. Synthetic dump/restore evidence is in the [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md). Uncertain YouTube uploads can be reconciled offline. The voice crash hook is unit-tested and is not an OS kill in CI. F06 full media UI and F07 auth, secrets, egress, rate limits and audit remain open. No phase is accepted. CP2-01 stays closed until the owner writes a decision for the candidate SHA.
+Owner decision [CP2-D12](DECISION_REGISTER.md) changes the live F05, F09 and F10 rows above. Older paragraphs that call F05 blocked are historical. Synthetic dump/restore evidence is in the [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md). Uncertain YouTube uploads can be reconciled offline. The voice crash hook is unit-tested and is not an OS kill in CI. F06 full media UI and F07 auth, secrets, egress, rate limits and audit remain open.
+
+
+### 13 December · owner conditional acceptance
+
+The Product Owner wrote, on 2026-12-13: "I conditionally accept CP2-00 at commit 11ced8cd87213038720add9a7746dd7506818618. Date: 2026-12-13. I accept these outstanding risks: synthetic F05 is not a production restore; F06 full media UI is open; F07 auth, secrets, egress, rate limits and audit are open; voice has no OS kill test; YouTube reconcile is offline; F09 is still required before I treat the phase as fully reviewed."
+
+That SHA is the green main commit. [CI 49107841226](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49107841226) passed: 184 tests, 5 skipped, including the synthetic representative step. Earlier [CI 49107457613](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49107457613) failed and is fixed inside the accepted SHA. F09 is not done. The phase is not fully reviewed. CP2-01 is not started.

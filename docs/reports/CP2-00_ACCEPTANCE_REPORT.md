@@ -1,6 +1,6 @@
 # CP2-00 acceptance report
 
-Status: **pending Product Owner decision**. This document does not accept CP2-00. The implementing session did not perform F09.
+Status: **conditionally accepted by the Product Owner on 2026-12-13**. Accepted SHA: `11ced8cd87213038720add9a7746dd7506818618`. [CI 49107841226](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49107841226) passed on that SHA (184 tests, 5 skipped, synthetic representative step included). This is not a full review. F09 was not performed by the implementing session.
 
 Parent: `57d87a159996256d09ea8c3accc7ee4743ffd372`. Candidate: `df0140e5fed29ee8c639ad58c692ab7c694f5901`. Policy: [CP2-D12](../delivery/DECISION_REGISTER.md). A later evidence commit may record this SHA; it does not change the candidate behavior.
 
@@ -33,9 +33,9 @@ Parent: `57d87a159996256d09ea8c3accc7ee4743ffd372`. Candidate: `df0140e5fed29ee8
 | F05 | Synthetic path run locally | PostgreSQL 18 loopback. Counts `assets=1,characters=2,episodes=1,migrations=12,publications=1,rooms=3,series=1`. `DRAFT` publication. Checksum matched. Unique constraints matched. `cp2_f05_synth_src` and `cp2_f05_synth_dst` dropped. `creatorpilot` not migrated | Not a sanitized or production backup restore. First push CI 49107457613 failed: newer pg client set `transaction_timeout` on PostgreSQL 16. The fix dumps plain SQL and removes that setting |
 | F06 | Partial | Chromium planning, stage gates, reference races, DB checks on earlier SHAs | Full voice/keyframe/video/render/review/release/analytics UI |
 | F07 | Partial | Headers and mutation origin on earlier SHAs | Owner auth, deny-by-default authorization, secret encryption/rotation, egress, rate limits, audit |
-| F08 | This report and the tracker | Parent SHA recorded. Candidate SHA is this commit | Push CI URL not available at authoring time |
-| F09 | Not done | — | Needs a separate reviewer of the exact candidate SHA |
-| F10 | Not done | — | Needs the owner's written decision below |
+| F08 | This report and the tracker | Accepted SHA `11ced8cd87213038720add9a7746dd7506818618`. Green CI 49107841226 | The recording commit is documentation after the accepted SHA |
+| F09 | Not done | — | A separate reviewer of `11ced8cd87213038720add9a7746dd7506818618` is still required before a full review |
+| F10 | Conditional acceptance recorded | Owner text dated 2026-12-13, quoted below | The owner did not call the phase fully reviewed |
 
 Targeted local Vitest before this report: `publication-reconciliation.test.ts` and `production-service.test.ts`, 17 passed. Full-suite Windows orphan-path failures known from earlier runs are unchanged and pass on Linux CI. No paid API, GPU, deploy, or public publish was used.
 
@@ -47,16 +47,10 @@ Targeted local Vitest before this report: `publication-reconciliation.test.ts` a
 4. YouTube reconciliation is offline and manual. It does not prove a live upload.
 5. F09 has not been issued.
 
-## Decision required from the Product Owner
+## Product Owner decision · 2026-12-13
 
-CP2-01 stays closed until you write one of these, using the full candidate SHA after it is pushed:
+The Product Owner wrote:
 
-Conditional acceptance:
+> I conditionally accept CP2-00 at commit 11ced8cd87213038720add9a7746dd7506818618. Date: 2026-12-13. I accept these outstanding risks: synthetic F05 is not a production restore; F06 full media UI is open; F07 auth, secrets, egress, rate limits and audit are open; voice has no OS kill test; YouTube reconcile is offline; F09 is still required before I treat the phase as fully reviewed.
 
-> I conditionally accept CP2-00 at commit `<full sha>`. Date: 2026-12-13. I accept these outstanding risks: synthetic F05 is not a production restore; F06 full media UI is open; F07 auth, secrets, egress, rate limits and audit are open; voice has no OS kill test; YouTube reconcile is offline; F09 is still required before I treat the phase as fully reviewed.
-
-or hold:
-
-> I do not accept CP2-00. Keep the phase on HOLD.
-
-Engineering will not treat a general instruction to continue work as this decision.
+CP2-01 is not started by this record. A later documentation commit that stores this decision is not a new acceptance.
