@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright-core");
 const base = "http://127.0.0.1:3131";
-assert.equal(process.env.DATABASE_URL,"postgresql://postgres@127.0.0.1:55432/cp2_sql");
+assert.equal(process.env.DATABASE_URL,"postgresql://postgres:postgres@127.0.0.1:55432/cp2_sql");
 assert.equal(process.env.LLM_PROVIDER, "mock");
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || chromium.executablePath() });
 try {
