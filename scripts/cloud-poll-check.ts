@@ -1,10 +1,12 @@
 // Requires the isolated db and a completed cloud-smoke run. Never connects to a provider.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { prisma } from "../src/lib/prisma";
+import { writeMediaFileAtomically } from "../src/lib/media/atomic-write";
+import { episodeMediaDirectory, safeMediaSegment } from "../src/lib/media/storage";
 import { ComfyUiProvider } from "../src/lib/comfyui/provider";
 import { LocalTtsClient } from "../src/lib/tts/client";
 import { YouTubeClient } from "../src/lib/youtube/client";
@@ -44,11 +46,20 @@ try {
   assert.equal((await readPrior()).status, "APPROVED");
   assert.equal((await prisma.generationJob.findUniqueOrThrow({ where:{ id:job.id } })).status, "RUNNING");
   ComfyUiProvider.prototype.download = async () => ({ bytes:Buffer.from("fixture"), mimeType:"image/png" });
+  // Simulate a worker restart after the provider output reached disk but before
+  // the MediaAsset transaction committed. The retry must reuse this job's path.
+  const outputDirectory = episodeMediaDirectory(shot.scene.episode.series.slug, shot.scene.episode.code, "images");
+  await mkdir(outputDirectory, { recursive:true });
+  const interruptedOutputPath = join(outputDirectory, `${safeMediaSegment(`${job.id}-image`)}.png`);
+  await writeMediaFileAtomically(interruptedOutputPath, Buffer.from("orphan from interrupted worker"));
   const results = await Promise.allSettled([syncGenerationJob(job.id), syncGenerationJob(job.id)]);
   assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
   assert.equal(polls, 2);
   assert.equal((await readPrior()).status, "SUPERSEDED");
   assert.equal(await prisma.mediaAsset.count({ where:{providerJobId:job.providerJobId} }), 1);
+  assert.equal(frame.localPath, interruptedOutputPath);
+  assert.equal(await readFile(frame.localPath, "utf8"), "fixture");
+  assert.deepEqual(await readdir(dirname(frame.localPath)), [basename(frame.localPath)]);
   await assert.rejects(syncGenerationJob(job.id), /no longer active/);
 
   const frame = await prisma.mediaAsset.findFirstOrThrow({where:{providerJobId:job.providerJobId}});
