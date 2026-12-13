@@ -1,5 +1,5 @@
 # Implementation tracker
-Project CP2-SCOPE-1.0 | 2026-12-12 | Source of truth for phase status
+Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
 | CP2-00 | IN_PROGRESS | HOLD · [execution state](EXECUTION_STATE.md) · integrated repairs, recovery and acceptance open |
@@ -33,3 +33,8 @@ D11 supersedes D09. #12, #11, #13 and #14 merged. No open PRs at inspection. The
 | F10 | Product Owner | Record explicit phase acceptance after green gates. Until then CP2-01 stays closed. |
 
 Full channel auth, autonomous scheduler, budget ledger, platform adapters and pilot remain in their roadmap phases. Verify containment now. Do not implement later phases to close foundation.
+
+
+### 13 December remediation checkpoint
+
+F04 final approval/upload and competing image/video claims now have CI-backed fixes (149 then 152 passing tests). F07 canonical file containment and safe media response types implemented, CI: PASS; 162 tests passed in 44 files. Remaining tasks and exact SHAs in [validation report](../reports/CP2-00_FOUNDATION_VALIDATION.md). No gate or phase accepted. Automation paused per owner; direct-main engineering continues in the active conversation.
