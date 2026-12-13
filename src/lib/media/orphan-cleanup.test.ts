@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, lstat, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pruneOrphanMediaFiles } from "./orphan-cleanup";
@@ -73,7 +73,7 @@ it.skipIf(process.platform === "win32")("never follows symlinks in the generated
     });
     expect(result.candidates.some(candidate => candidate.path === link)).toBe(false);
     await expect(writeFile(outside, "still outside")).resolves.toBeUndefined();
-    await expect(rm(link, { force: false })).rejects.toThrow();
+    expect((await lstat(link)).isSymbolicLink()).toBe(true);
   } finally {
     await rm(f.workspace, { recursive: true, force: true });
   }
