@@ -335,7 +335,6 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
         HAS_ROOM_REFERENCE: !!references.room,
       }, referenceUploads, () => { dispatchStarted = true; });
       options.afterProviderAccepted?.(submitted.prompt_id);
-      options.afterProviderAccepted?.(submitted.prompt_id);
       return prisma.generationJob.update({
         where: { id: job.id },
         data: {
@@ -351,7 +350,6 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
     assertRunPodConfigured(config, config.imageEndpointId);
     dispatchStarted = true;
     const submitted = await new RunPodClient(config).submit({ endpointId: config.imageEndpointId!, input });
-    options.afterProviderAccepted?.(submitted.id);
     options.afterProviderAccepted?.(submitted.id);
     return prisma.generationJob.update({
       where: { id: job.id },
