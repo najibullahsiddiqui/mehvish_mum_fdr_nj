@@ -65,7 +65,6 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.e
 const pgEnv = { ...process.env, PGPASSWORD: decodeURIComponent(sourceUrl.password) };
 const psql = clientBin("psql");
 const pgDump = clientBin("pg_dump");
-const pgRestore = clientBin("pg_restore");
 const connection = ["-h", sourceUrl.hostname, "-p", sourceUrl.port || "5432", "-U", decodeURIComponent(sourceUrl.username)];
 
 async function psqlAdmin(sql: string) {
@@ -134,8 +133,11 @@ try {
   await prisma.$disconnect();
   prisma = null;
 
-  await run(pgDump, [...connection, "-d", SOURCE_DB, "--format=custom", "--no-owner", "--no-acl", "-f", dumpPath], pgEnv);
-  await run(pgRestore, [...connection, "-d", TARGET_DB, "--no-owner", "--no-acl", dumpPath], pgEnv);
+  const dump = await run(pgDump, [...connection, "-d", SOURCE_DB, "--format=plain", "--no-owner", "--no-acl"], pgEnv);
+  // PostgreSQL 17+ clients emit transaction_timeout, which PostgreSQL 16 rejects.
+  const sanitized = dump.replace(/^SET transaction_timeout = .*;\r?\n/gm, "");
+  await writeFile(dumpPath, sanitized);
+  await run(psql, [...connection, "-d", TARGET_DB, "-v", "ON_ERROR_STOP=1", "-f", dumpPath], pgEnv);
 
   const summarySql = `
     SELECT string_agg(item, ',' ORDER BY item) FROM (
