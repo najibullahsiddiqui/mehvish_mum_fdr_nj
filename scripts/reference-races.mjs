@@ -21,7 +21,7 @@ const bundle = await build({
   ` },
   jsx: "automatic", bundle: true, write: false,
 });
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || "/usr/bin/chromium" });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || chromium.executablePath() });
 try {
   for (const action of ["Remove", "Make primary", "Upload"]) {
     const page = await browser.newPage();

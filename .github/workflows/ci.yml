@@ -9,23 +9,23 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: creatorpilot
+          POSTGRES_DB: cp2_sql
         ports:
-          - 5432:5432
+          - 55432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d creatorpilot"
+          --health-cmd "pg_isready -U postgres -d cp2_sql"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/creatorpilot?schema=public
+      DATABASE_URL: postgresql://postgres@127.0.0.1:55432/cp2_sql
       LLM_PROVIDER: mock
       ALLOW_PAID_AI: "false"
       ALLOW_CLOUD_AI: "false"
@@ -45,7 +45,28 @@ jobs:
       - run: npm run prisma:generate
       - run: npx prisma validate
       - run: npx prisma migrate deploy
+      - run: npm run db:seed
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps chromium
       - run: npm run build
+      - name: Start isolated production server
+        run: |
+          npm run start -- --port 3131 > /tmp/creatorpilot-next.log 2>&1 &
+          echo $! > /tmp/creatorpilot-next.pid
+      - name: Wait for the isolated app
+        run: |
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3131/api/dashboard >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/creatorpilot-next.log
+          exit 1
+      - run: node scripts/reference-races.mjs
+      - run: node scripts/cloud-smoke.mjs
+      - run: node scripts/cloud-db-check.mjs
+      - run: npx tsx scripts/cloud-poll-check.ts
