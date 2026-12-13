@@ -59,6 +59,15 @@ export type CharacterVoiceProfile = {
   voiceNotes: string | null;
 };
 
+export type SocialAccount = {
+  id: string;
+  channelId: string;
+  platform: "instagram" | "youtube";
+  label: string;
+  externalAccountId: string | null;
+  status: "connected" | "disconnected";
+};
+
 export type ChannelProfile = {
   id: string;
   slug: string;
@@ -420,6 +429,7 @@ export type VideoProject = {
 export type DashboardData = {
   channel: ChannelProfile | null;
   channels: Array<Pick<ChannelProfile, "id" | "name" | "slug">>;
+  accounts: SocialAccount[];
   ideas: Idea[];
   projects: VideoProject[];
   logs: GenerationLog[];

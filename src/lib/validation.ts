@@ -411,6 +411,19 @@ export const randomRoomsEpisodePlanGenerateSchema = z.object({
   notes: z.string().trim().max(2400).optional(),
 });
 
+export const accountConnectSchema = z
+  .object({
+    platform: z.enum(["instagram", "youtube"]),
+    label: z.string().trim().min(1).max(80),
+    externalAccountId: z
+      .string()
+      .trim()
+      .max(128)
+      .optional()
+      .transform((value) => value || null),
+  })
+  .strict();
+
 export const channelSchema = z.object({
   name: z.string().trim().min(1),
   niche: z.string().trim().min(1),

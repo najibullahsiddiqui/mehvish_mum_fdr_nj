@@ -3,7 +3,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
-| CP2-01 | IN_PROGRESS | Cockpit can switch channels. Ideas and projects stay on the selected channel. Login stays deferred under CP2-D13. |
+| CP2-01 | IN_PROGRESS | Cockpit can switch channels. Instagram and YouTube connect as labels only, with no token stored. Login stays deferred under CP2-D13. |
 | CP2-02 | PLANNED | Scoped AI memory and policy |
 | CP2-03 | PLANNED | Durable workflow/budget |
 | CP2-04 | PLANNED | Discovery/research |

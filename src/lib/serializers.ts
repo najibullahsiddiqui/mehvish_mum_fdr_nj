@@ -25,6 +25,7 @@ import {
   RandomRoomsShotStatus,
   ResearchBrief,
   ScriptVersion,
+  SocialAccount,
   ThumbnailPack,
   UploadPack,
   VideoProject,
@@ -143,6 +144,27 @@ function serializeVoiceProfile(value: unknown): RandomRoomsCharacter["voiceProfi
     voiceId: text("voiceId"),
     voiceStyle: text("voiceStyle"),
     voiceNotes: text("voiceNotes"),
+  };
+}
+
+export function serializeAccount(account: {
+  id: string;
+  channelId: string;
+  platform: string;
+  label: string;
+  externalAccountId: string | null;
+  status: string;
+}): SocialAccount {
+  if (account.platform !== "instagram" && account.platform !== "youtube") {
+    throw new Error("Unknown account platform.");
+  }
+  return {
+    id: account.id,
+    channelId: account.channelId,
+    platform: account.platform,
+    label: account.label,
+    externalAccountId: account.externalAccountId,
+    status: account.status === "connected" ? "connected" : "disconnected",
   };
 }
 

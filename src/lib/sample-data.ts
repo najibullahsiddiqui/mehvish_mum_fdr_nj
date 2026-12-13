@@ -62,6 +62,7 @@ export const sampleDashboard: DashboardData = {
   channels: [
     { id: "sample-channel-ai-hinglish", name: "CreatorPilot Personal Channel", slug: "creatorpilot-personal" },
   ],
+  accounts: [],
   ideas: [
     {
       id: "idea-ai-agent-freelancer",
