@@ -293,7 +293,8 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
   }, [dashboard.projects]);
 
   async function refreshDashboard() {
-    const data = await apiRequest<DashboardData>("/api/dashboard");
+    const channelQuery = dashboard.channel ? `?channelId=${encodeURIComponent(dashboard.channel.id)}` : "";
+    const data = await apiRequest<DashboardData>(`/api/dashboard${channelQuery}`);
     setDashboard(data);
     setChannelForm(defaultChannelForm(data.channel));
     if (!data.projects.find((project) => project.id === selectedProjectId)) {
@@ -319,8 +320,9 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
   async function saveChannel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await runTask("channel", async () => {
-      await apiRequest<ChannelProfile>("/api/channel", {
-        method: "PATCH",
+      const channelUrl = dashboard.channel ? `/api/channels/${dashboard.channel.id}` : "/api/channels";
+      await apiRequest<ChannelProfile>(channelUrl, {
+        method: dashboard.channel ? "PATCH" : "POST",
         body: JSON.stringify({
           ...channelForm,
           contentPillars: listFromTextarea(channelForm.contentPillars),
@@ -336,10 +338,11 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
   async function saveIdea(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await runTask("idea", async () => {
-      const url = editingIdeaId ? `/api/ideas/${editingIdeaId}` : "/api/ideas";
+      const channelQuery = dashboard.channel ? `?channelId=${encodeURIComponent(dashboard.channel.id)}` : "";
+      const url = editingIdeaId ? `/api/ideas/${editingIdeaId}${channelQuery}` : "/api/ideas";
       await apiRequest<Idea>(url, {
         method: editingIdeaId ? "PATCH" : "POST",
-        body: JSON.stringify(ideaForm),
+        body: JSON.stringify({ ...ideaForm, channelId: dashboard.channel?.id }),
       });
       setIdeaForm(emptyIdeaForm);
       setEditingIdeaId(null);
@@ -350,7 +353,8 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
 
   async function deleteIdea(id: string) {
     await runTask(`delete-${id}`, async () => {
-      await apiRequest<{ id: string }>(`/api/ideas/${id}`, { method: "DELETE" });
+      const channelQuery = dashboard.channel ? `?channelId=${encodeURIComponent(dashboard.channel.id)}` : "";
+      await apiRequest<{ id: string }>(`/api/ideas/${id}${channelQuery}`, { method: "DELETE" });
       await refreshDashboard();
       setNotice({ type: "success", message: "Idea deleted." });
     });
@@ -364,6 +368,7 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
           ideaId: idea.id,
           targetLength: "8-10 minutes",
           language: dashboard.channel?.language || "Hinglish",
+          channelId: dashboard.channel?.id,
           status: "researching",
         }),
       });
@@ -376,7 +381,8 @@ export function CreatorDashboard({ initialData }: { initialData: DashboardData }
 
   async function updateProjectStatus(project: VideoProject, status: ProjectStatus) {
     await runTask(`project-status-${project.id}`, async () => {
-      await apiRequest<VideoProject>(`/api/projects/${project.id}`, {
+      const channelQuery = dashboard.channel ? `?channelId=${encodeURIComponent(dashboard.channel.id)}` : "";
+      await apiRequest<VideoProject>(`/api/projects/${project.id}${channelQuery}`, {
         method: "PATCH",
         body: JSON.stringify({ status }),
       });

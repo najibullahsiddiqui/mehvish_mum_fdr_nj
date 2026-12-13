@@ -419,6 +419,7 @@ export type VideoProject = {
 
 export type DashboardData = {
   channel: ChannelProfile | null;
+  channels: Array<Pick<ChannelProfile, "id" | "name" | "slug">>;
   ideas: Idea[];
   projects: VideoProject[];
   logs: GenerationLog[];

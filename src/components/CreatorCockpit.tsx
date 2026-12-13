@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 
 type Workspace = "overview" | "random-rooms" | "creator-tools";
 
-async function fetchDashboard() {
-  const response = await fetch("/api/dashboard", { cache: "no-store" });
+async function fetchDashboard(channelId?: string | null) {
+  const query = channelId ? `?channelId=${encodeURIComponent(channelId)}` : "";
+  const response = await fetch(`/api/dashboard${query}`, { cache: "no-store" });
   const payload = (await response.json()) as ApiResponse<DashboardData>;
   if (!response.ok || !payload.ok) throw new Error(payload.ok ? "Could not refresh dashboard." : payload.error);
   return payload.data;
@@ -35,7 +36,12 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
   const progress = currentEpisode ? episodeProgress(currentEpisode) : null;
 
   async function refresh() {
-    const next = await fetchDashboard();
+    const next = await fetchDashboard(dashboard.channel?.id);
+    setDashboard(next);
+  }
+
+  async function switchChannel(channelId: string) {
+    const next = await fetchDashboard(channelId);
     setDashboard(next);
   }
 
@@ -62,7 +68,12 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
           <header className="sticky top-0 z-30 border-b border-stone-200 bg-[#f6f5f2]/95 px-4 py-3 backdrop-blur md:px-6 lg:px-8">
             <div className="flex items-center justify-between gap-4">
               <div><div className="text-xs font-black uppercase tracking-[0.16em] text-stone-400">CreatorPilot Personal</div><h1 className="text-lg font-black">{workspace === "overview" ? "Production Dashboard" : workspace === "random-rooms" ? "Random Rooms" : "Creator Tools"}</h1></div>
-              <div className="flex items-center gap-2"><span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-black text-emerald-700 sm:inline">{dashboard.dbAvailable ? "DB READY" : "SAMPLE MODE"}</span><button onClick={() => setWorkspace("creator-tools")} className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white"><Settings2 className="h-4 w-4" /></button></div>
+              <div className="flex items-center gap-2">
+                <label className="sr-only" htmlFor="active-channel">Active channel</label>
+                <select id="active-channel" className="h-9 max-w-48 rounded-lg border border-stone-200 bg-white px-2 text-xs font-black" value={dashboard.channel?.id || ""} onChange={(event) => void switchChannel(event.target.value)}>
+                  {dashboard.channels.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}
+                </select>
+                <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-black text-emerald-700 sm:inline">{dashboard.dbAvailable ? "DB READY" : "SAMPLE MODE"}</span><button onClick={() => setWorkspace("creator-tools")} className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white"><Settings2 className="h-4 w-4" /></button></div>
             </div>
             <div className="mt-3 flex gap-2 overflow-x-auto lg:hidden">{nav.map((item) => { const Icon = item.icon; return <button key={item.key} onClick={() => setWorkspace(item.key)} className={cn("inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-black", workspace === item.key ? "bg-stone-950 text-white" : "border border-stone-200 bg-white text-stone-600")}><Icon className="h-4 w-4" />{item.label}</button>; })}</div>
           </header>
@@ -91,7 +102,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
             ) : workspace === "random-rooms" ? (
               <div className="mx-auto max-w-7xl"><RandomRoomsStudio randomRooms={dashboard.randomRooms} onRefresh={refresh} /></div>
             ) : (
-              <div className="mx-auto max-w-7xl"><div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900">These are the original CreatorPilot planning tools. They are intentionally secondary to the Random Rooms production workflow.</div><CreatorDashboard initialData={dashboard} /></div>
+              <div className="mx-auto max-w-7xl"><div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900">These are the original CreatorPilot planning tools. They are intentionally secondary to the Random Rooms production workflow.</div><CreatorDashboard key={dashboard.channel?.id || "sample"} initialData={dashboard} /></div>
             )}
           </div>
         </main>
