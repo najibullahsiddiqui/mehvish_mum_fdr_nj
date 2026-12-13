@@ -149,6 +149,23 @@ try {
   const file = await page.request.get(base+"/api/projects/"+project.id+"/export");
   assert.ok(file.ok() && (await file.text()).includes(topic));
   assert.equal((await page.request.get(base+"/api/random-rooms/episodes?status=invalid")).status(),422);
+  const crossOrigin = await page.request.post(base+"/api/ideas", {
+    headers: { origin: "https://evil.example" },
+    data: {},
+  });
+  assert.equal(crossOrigin.status(), 403);
+  assert.match((await crossOrigin.json()).error, /cross-origin/i);
+  const crossSite = await page.request.post(base+"/api/ideas", {
+    headers: { "sec-fetch-site": "cross-site" },
+    data: {},
+  });
+  assert.equal(crossSite.status(), 403);
+  assert.match((await crossSite.json()).error, /cross-site/i);
+  const sameOrigin = await page.request.post(base+"/api/ideas", {
+    headers: { origin: base },
+    data: {},
+  });
+  assert.equal(sameOrigin.status(), 422, "A same-origin mutation must reach validation instead of the origin block");
   assert.deepEqual(errors, []);
   console.log("Dashboard, studio, mock research, persisted reload, Random Rooms draft-stage gates, export and invalid status passed");
 } finally {
