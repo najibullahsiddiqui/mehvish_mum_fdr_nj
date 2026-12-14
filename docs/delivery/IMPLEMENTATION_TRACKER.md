@@ -3,7 +3,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | Phase | Status | Evidence / next action |
 |---|---|---|
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
-| CP2-01 | DONE | Owner directed closure on 2026-12-13. Ideas, projects, generation, export, and account labels stay on the named channel; a direct id without that channel returns 404. Login and auth-negative tests stay deferred under CP2-D13. Encrypted platform credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
+| CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | PLANNED | Scoped AI memory and policy |
 | CP2-03 | PLANNED | Durable workflow/budget |
 | CP2-04 | PLANNED | Discovery/research |
@@ -103,4 +103,4 @@ The owner wrote "11ced8c -- PASS, reviewed by me". Login and publishing are defe
 
 ### 13 December · CP2-01 closed
 
-The owner directed CP2-01 to be finished and marked done. The cockpit switches channels. Ideas, projects, research, scripts, thumbnails, upload packs, performance, and markdown export require the owning channel, and a direct id for another channel returns 404. Instagram and YouTube connect and revoke as labels, and a token or password on that request is rejected. Login and auth-negative tests remain deferred by CP2-D13. Verified external credentials remain CP2-R02 work for CP2-07. Random Rooms remains the shared CP2-05 studio. This close does not replace the CP2-00 acceptance of `11ced8c`.
+The owner directed CP2-01 to be finished and marked done. The cockpit switches channels. Ideas, projects, research, scripts, thumbnails, upload packs, performance, and markdown export require the owning channel, and a direct id for another channel returns 404. Instagram and YouTube connect and revoke as labels, and a token or password on that request is rejected. Login and auth-negative tests remain deferred by CP2-D13. Verified external credentials remain CP2-R02 work for CP2-07. Random Rooms remains the shared CP2-05 studio. Closure commit `02624a6fe6b6f230a6eb85ffe1e0eb59a078f714`, [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913) passed. This close does not replace the CP2-00 acceptance of `11ced8c`.
