@@ -11,7 +11,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-06 | DONE | Project status `upload_pack` and `uploaded`, and `POST /api/generate/upload-pack`, call `evaluateQuality`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval. Repair stays at two attempts. A changed revision id invalidates approval. A missing or failed quality report cannot produce `upload_pack`. Local Vitest quality and upload-pack route tests passed. No Instagram or YouTube publish. |
 | CP2-07 | IN_PROGRESS | Local fixture adapters cover Instagram Reels, YouTube Shorts, and long-form. Concurrent and unknown-outcome tests passed, public publish is blocked with export, and adapters do not call platform APIs. Open exit bullet: official account eligibility. Authorized live smoke stays deferred by CP2-D13. |
 | CP2-08 | DONE | Channel analytics stores a missing metric as unavailable, keeps an explicit 0, and applies the same snapshot id once. A policy version is written only after a person approves that exact proposal. Local Vitest passed missing-is-not-zero, repeat-sync, and unapproved-policy cases. No live platform sync. |
-| CP2-09 | PLANNED | Production operations and pilot |
+| CP2-09 | IN_PROGRESS | Local dump of `cp2_f05_representative` restored onto disposable `cp2_local_restore`; counts matched; `outputs` absent. Unauthorized and still required: production deploy, real production backup, production restore, and the pilot. See [local rehearsal](../reports/CP2-09_LOCAL_BACKUP_REHEARSAL.md). |
 
 ## CP2-00 · 12 December 2026
 
@@ -138,6 +138,10 @@ Permitted adapters accept manual input or the bundled local-desk fixture and do 
 ### 18 December · CP2-08 exit gate
 
 Channel analytics now stores normalized snapshots for a channel and writes a policy version only after a person approves that exact proposal. A missing metric stays unavailable and is not stored as zero. Syncing the same snapshot id does not add the counts again. Local Vitest passed those three cases. No live YouTube or Instagram call.
+
+### 18 December · CP2-09 local backup rehearsal
+
+Local rehearsal dumped `cp2_f05_representative` and restored it onto disposable `cp2_local_restore`. Counts, public tables, and unique/primary constraints matched. The `outputs` media folder is absent. `creatorpilot` was not the restore target. Production deploy, a real production backup, production restore, and the pilot remain unauthorized, so CP2-09 stays IN_PROGRESS.
 
 ### 18 December · CP2-07 fixture publishing
 
