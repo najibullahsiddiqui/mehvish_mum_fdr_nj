@@ -186,9 +186,13 @@ function propose(rows: readonly SyncSnapshot[], policy: ChannelPolicy | undefine
   };
 }
 
+function isSnapshotList(evidence: readonly SyncSnapshot[] | RecommendationEvidence): evidence is readonly SyncSnapshot[] {
+  return Array.isArray(evidence);
+}
+
 export function recommendPolicy(evidence: readonly SyncSnapshot[] | RecommendationEvidence): PolicyProposal {
-  const snapshots = Array.isArray(evidence) ? evidence : evidence.snapshots ?? [];
-  const policy = Array.isArray(evidence) ? undefined : evidence.policy;
+  const snapshots = isSnapshotList(evidence) ? evidence : evidence.snapshots ?? [];
+  const policy = isSnapshotList(evidence) ? undefined : evidence.policy;
   const policyBefore = policy ? JSON.stringify(policy) : null;
   const proposal = propose(snapshots, policy);
   if (policy && JSON.stringify(policy) !== policyBefore) {

@@ -6,7 +6,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
 | CP2-03 | IN_PROGRESS | Queue, pause/resume, lease reclaim, unknown outcome, and a zero default budget cap are implemented. `e840ce316809663f4d565b10bf2c3225125cf426` is a two-worker claim unit proof in `src/lib/workflow/store.test.ts`. `store.ts` is unchanged. Local Vitest 5 passed. This is not a live two-process database race. |
-| CP2-04 | PLANNED | First slice only. `c6ec159adcd3bfc93f00d1fa70cdac21e76ec935`: `src/lib/discovery/sources.ts` and `sources.test.ts`. Duplicate collapse, allowlist, ranking, untrusted source data, evidence block. Local Vitest 5 passed. Calendar and live adapters are not done. |
+| CP2-04 | DONE | Manual and local-fixture adapters, channel-scoped source snapshots, ranking/dedup, and a grounded calendar. Exit tests passed: duplicate collapse, source restrictions, missing evidence blocks a factual claim. Channel discovery API refuses another channel's sources. No public fetch. |
 | CP2-05 | PLANNED | Standard/cinematic short and long-form production |
 | CP2-06 | IN_PROGRESS | Project status `upload_pack` and `uploaded` call `evaluateQuality`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval. Repair stays at two attempts. A changed revision id invalidates approval. Local Vitest quality decision tests passed. No Instagram or YouTube publish. Open: `POST /api/generate/upload-pack` still writes `upload_pack` without `evaluateQuality`. |
 | CP2-07 | PLANNED | Instagram + YouTube Shorts + long-form release |
@@ -126,3 +126,7 @@ CP2-05, CP2-07, and CP2-09 stay PLANNED. These slices are not exit gates.
 ### 18 December · CP2-06 approval and publish handoff
 
 A project status change into `upload_pack` or `uploaded` now runs `evaluateQuality` before the update. Corrupt, clipped, unsupported, and unlicensed fixtures block approval, repair stays at two attempts, and a changed revision id invalidates approval. Local Vitest passed those cases. This path does not publish to Instagram or YouTube. CP2-06 stays IN_PROGRESS because upload pack generation still writes `upload_pack` without `evaluateQuality`.
+
+### 18 December · CP2-04 discovery exit
+
+Permitted adapters accept manual input or the bundled local-desk fixture and do not fetch the public internet. Snapshots and calendar slots are stored per channel. Duplicate URLs collapse, disallowed hosts are dropped, and a factual claim or calendar slot without a usable source is blocked. Local Vitest passed the discovery library, store, and channel API tests.
