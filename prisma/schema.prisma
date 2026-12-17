@@ -59,6 +59,8 @@ model ChannelProfile {
   memories           ChannelMemoryEntry[]
   workflowRuns       WorkflowRun[]
   budget             ChannelBudget?
+  sourceSnapshots    SourceSnapshot[]
+  calendarSlots      ChannelCalendarSlot[]
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 }
@@ -138,6 +140,39 @@ model ChannelBudget {
   capMinor      Int            @default(0)
   reservedMinor Int            @default(0)
   updatedAt     DateTime       @updatedAt
+}
+
+model SourceSnapshot {
+  id            String                @id @default(cuid())
+  channelId     String
+  channel       ChannelProfile        @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  adapter       String
+  sourceKey     String
+  url           String?
+  title         String
+  text          String
+  fetchedAt     String
+  rights        String
+  calendarSlots ChannelCalendarSlot[]
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@unique([channelId, sourceKey])
+  @@index([channelId])
+}
+
+model ChannelCalendarSlot {
+  id               String         @id @default(cuid())
+  channelId        String
+  channel          ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  scheduledOn      String
+  title            String
+  claim            String
+  sourceSnapshotId String
+  sourceSnapshot   SourceSnapshot @relation(fields: [sourceSnapshotId], references: [id], onDelete: Cascade)
+  createdAt        DateTime       @default(now())
+
+  @@index([channelId, scheduledOn])
 }
 
 model RandomRoomsSeries {

@@ -8,9 +8,9 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-03 | IN_PROGRESS | Queue, pause/resume, lease reclaim, unknown outcome, and a zero default budget cap are implemented. `e840ce316809663f4d565b10bf2c3225125cf426` is a two-worker claim unit proof in `src/lib/workflow/store.test.ts`. `store.ts` is unchanged. Local Vitest 5 passed. This is not a live two-process database race. |
 | CP2-04 | DONE | Manual and local-fixture adapters, channel-scoped source snapshots, ranking/dedup, and a grounded calendar. Exit tests passed: duplicate collapse, source restrictions, missing evidence blocks a factual claim. Channel discovery API refuses another channel's sources. No public fetch. |
 | CP2-05 | PLANNED | Standard/cinematic short and long-form production |
-| CP2-06 | IN_PROGRESS | Project status `upload_pack` and `uploaded` call `evaluateQuality`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval. Repair stays at two attempts. A changed revision id invalidates approval. Local Vitest quality decision tests passed. No Instagram or YouTube publish. Open: `POST /api/generate/upload-pack` still writes `upload_pack` without `evaluateQuality`. |
+| CP2-06 | DONE | Project status `upload_pack` and `uploaded`, and `POST /api/generate/upload-pack`, call `evaluateQuality`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval. Repair stays at two attempts. A changed revision id invalidates approval. A missing or failed quality report cannot produce `upload_pack`. Local Vitest quality and upload-pack route tests passed. No Instagram or YouTube publish. |
 | CP2-07 | PLANNED | Instagram + YouTube Shorts + long-form release |
-| CP2-08 | PLANNED | First slice only. `33a37794fa60cc1f6aa2ca6de21ce91f1ae2868e`: `src/lib/analytics/snapshots.ts` and `snapshots.test.ts`. Missing metric stays unavailable, explicit 0 stays 0, idempotent sync, empty evidence blocks a proposal. Local Vitest 3 passed. No live platform sync. |
+| CP2-08 | DONE | Channel analytics stores a missing metric as unavailable, keeps an explicit 0, and applies the same snapshot id once. A policy version is written only after a person approves that exact proposal. Local Vitest passed missing-is-not-zero, repeat-sync, and unapproved-policy cases. No live platform sync. |
 | CP2-09 | PLANNED | Production operations and pilot |
 
 ## CP2-00 · 12 December 2026
@@ -125,8 +125,12 @@ CP2-05, CP2-07, and CP2-09 stay PLANNED. These slices are not exit gates.
 
 ### 18 December · CP2-06 approval and publish handoff
 
-A project status change into `upload_pack` or `uploaded` now runs `evaluateQuality` before the update. Corrupt, clipped, unsupported, and unlicensed fixtures block approval, repair stays at two attempts, and a changed revision id invalidates approval. Local Vitest passed those cases. This path does not publish to Instagram or YouTube. CP2-06 stays IN_PROGRESS because upload pack generation still writes `upload_pack` without `evaluateQuality`.
+A project status change into `upload_pack` or `uploaded`, and upload pack generation, now run `evaluateQuality` before writing `upload_pack`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval, repair stays at two attempts, and a changed revision id invalidates approval. A missing or failed quality report cannot produce `upload_pack`. Local Vitest passed those cases. This path does not publish to Instagram or YouTube. CP2-06 is DONE.
 
 ### 18 December · CP2-04 discovery exit
 
 Permitted adapters accept manual input or the bundled local-desk fixture and do not fetch the public internet. Snapshots and calendar slots are stored per channel. Duplicate URLs collapse, disallowed hosts are dropped, and a factual claim or calendar slot without a usable source is blocked. Local Vitest passed the discovery library, store, and channel API tests.
+
+### 18 December · CP2-08 exit gate
+
+Channel analytics now stores normalized snapshots for a channel and writes a policy version only after a person approves that exact proposal. A missing metric stays unavailable and is not stored as zero. Syncing the same snapshot id does not add the counts again. Local Vitest passed those three cases. No live YouTube or Instagram call.

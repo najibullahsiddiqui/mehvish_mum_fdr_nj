@@ -84,7 +84,7 @@ function fetchedAtMillis(value: string): number | null {
 }
 
 /** Newer fetchedAt first. Equal times compare title, then text, then id. */
-function compareSources(left: SourceItem, right: SourceItem): number {
+export function compareSources(left: SourceItem, right: SourceItem): number {
   const leftTime = fetchedAtMillis(left.fetchedAt);
   const rightTime = fetchedAtMillis(right.fetchedAt);
   if (leftTime !== null && rightTime !== null && leftTime !== rightTime) {
