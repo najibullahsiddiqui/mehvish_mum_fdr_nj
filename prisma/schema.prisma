@@ -61,6 +61,9 @@ model ChannelProfile {
   budget             ChannelBudget?
   sourceSnapshots    SourceSnapshot[]
   calendarSlots      ChannelCalendarSlot[]
+  analyticsSnapshots AnalyticsSnapshotRecord[]
+  analyticsState     AnalyticsLearningState?
+  exportHandoffs     ExportHandoff[]
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 }
@@ -128,10 +131,36 @@ model WorkflowRun {
   leaseUntil DateTime?
   fence      Int            @default(0)
   outcome    String?
+  projectId  String?
+  mode       String         @default("manual")
+  currentStep String?
+  cancelRequested Boolean   @default(false)
+  failureReason String?
+  steps      WorkflowStep[]
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 
   @@index([channelId, status])
+  @@index([projectId])
+}
+
+model WorkflowStep {
+  id         String      @id @default(cuid())
+  runId      String
+  run        WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  name       String
+  position   Int
+  status     String      @default("PENDING")
+  attempt    Int         @default(0)
+  checkpoint Json?
+  error      String?
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([runId, name])
+  @@index([runId, position])
 }
 
 model ChannelBudget {
@@ -608,6 +637,10 @@ model VideoProject {
   uploadPacks        UploadPack[]
   performanceEntries PerformanceEntry[]
   generationLogs     GenerationLog[]
+  renders            ProjectRender[]
+  qualityReports     QualityReportRecord[]
+  approvals          ProjectApproval[]
+  exportHandoffs     ExportHandoff[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
@@ -741,4 +774,98 @@ model GenerationLog {
   @@index([errorCode])
   @@index([projectId])
   @@index([createdAt])
+}
+
+model ProjectRender {
+  id            String       @id @default(cuid())
+  projectId     String
+  project       VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revisionId    String
+  format        String
+  outputPath    String
+  thumbnailPath String?
+  captionsPath  String?
+  manifestPath  String?
+  checksum      String
+  width         Int
+  height        Int
+  durationMs    Int
+  voiceSource   String       @default("local-tone")
+  createdAt     DateTime     @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+model QualityReportRecord {
+  id         String       @id @default(cuid())
+  projectId  String
+  project    VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  renderId   String
+  revisionId String
+  checksum   String
+  passed     Boolean
+  report     Json
+  createdAt  DateTime     @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+model ProjectApproval {
+  id              String       @id @default(cuid())
+  projectId       String
+  project         VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revisionId      String
+  checksum        String
+  qualityReportId String
+  createdAt       DateTime     @default(now())
+
+  @@unique([projectId, revisionId, checksum])
+  @@index([projectId])
+}
+
+model ExportHandoff {
+  id           String         @id @default(cuid())
+  channelId    String
+  channel      ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  projectId    String
+  project      VideoProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revisionId   String
+  placement    String
+  status       String         @default("exported")
+  packageDir   String
+  zipPath      String?
+  publishedUrl String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([projectId, revisionId, placement])
+  @@index([channelId, createdAt])
+}
+
+model AnalyticsSnapshotRecord {
+  id          String         @id @default(cuid())
+  channelId   String
+  channel     ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  snapshotKey String
+  fetchedAt   String
+  platform    String
+  windowStart String
+  windowEnd   String
+  metrics     Json
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([channelId, snapshotKey])
+  @@index([channelId])
+}
+
+model AnalyticsLearningState {
+  channelId           String         @id
+  channel             ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  policyVersion       Int            @default(0)
+  approvedProposalId  String?
+  approvalActor       String?
+  approvalProposalId  String?
+  appliedProposalIds  String[]       @default([])
+  updatedAt           DateTime       @updatedAt
 }

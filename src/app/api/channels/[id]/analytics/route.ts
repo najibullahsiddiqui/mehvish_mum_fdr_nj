@@ -70,7 +70,7 @@ export async function GET(_request: Request, context: RouteContext) {
   try {
     const { id } = await context.params;
     await requireChannel(id);
-    return jsonOk(readChannelAnalytics(id));
+    return jsonOk(await readChannelAnalytics(id));
   } catch (error) {
     return routeError(error);
   }
@@ -82,14 +82,14 @@ export async function POST(request: Request, context: RouteContext) {
     const data = await parseBody(request, commandSchema);
     const channel = await requireChannel(id);
     if (data.action === "sync") {
-      return jsonOk(syncChannelAnalytics(id, data.snapshot), "Analytics snapshot stored.");
+      return jsonOk(await syncChannelAnalytics(id, data.snapshot), "Analytics snapshot stored.");
     }
     if (data.action === "approve") {
-      return jsonOk(approveChannelProposal(id, data.proposalId, data.actor), "Approval recorded.");
+      return jsonOk(await approveChannelProposal(id, data.proposalId, data.actor), "Approval recorded.");
     }
 
-    const decision = peekApprovedPolicyUpdate(id, data.proposalId);
-    if (!decision.applied) return jsonOk(readChannelAnalytics(id), "Policy was not changed.");
+    const decision = await peekApprovedPolicyUpdate(id, data.proposalId);
+    if (!decision.applied) return jsonOk(await readChannelAnalytics(id), "Policy was not changed.");
 
     const latest = await prisma.channelPolicyVersion.findFirst({
       where: { channelId: id },
@@ -101,10 +101,10 @@ export async function POST(request: Request, context: RouteContext) {
       guidelines: approvalLine(source.guidelines ?? "", decision.proposalId, decision.summary),
     });
     await appendPolicyVersion(id, fields, `Human approved analytics proposal ${decision.proposalId}.`);
-    if (!commitApprovedPolicyUpdate(id, data.proposalId)) {
+    if (!(await commitApprovedPolicyUpdate(id, data.proposalId))) {
       throw new HttpError("Policy was not changed.", 409);
     }
-    return jsonOk(readChannelAnalytics(id), "Policy updated.");
+    return jsonOk(await readChannelAnalytics(id), "Policy updated.");
   } catch (error) {
     return routeError(error);
   }

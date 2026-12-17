@@ -15,7 +15,8 @@ afterEach(async () => {
 const ffmpegPath = await resolveFfmpegBinary("ffmpeg");
 
 describe("original local fixture renders", () => {
-  it.skipIf(!ffmpegPath)("renders a playable vertical short and a landscape long-form with provenance", async () => {
+  it("renders a playable vertical short and a landscape long-form with provenance", async () => {
+    expect(ffmpegPath, "Local FFmpeg is required for render verification.").toBeTruthy();
     if (!ffmpegPath) return;
 
     const workDir = await mkdtemp(path.join(tmpdir(), "cp2-05-render-"));

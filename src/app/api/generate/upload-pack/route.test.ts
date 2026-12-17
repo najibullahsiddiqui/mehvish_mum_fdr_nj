@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import type { QualityReport } from "@/lib/quality/gates";
 
 const db = vi.hoisted(() => ({
   findProject: vi.fn(),
@@ -32,23 +31,6 @@ vi.mock("@/lib/channels/policy-store", () => ({
   loadChannelPromptContext: async () => "",
 }));
 
-function clean(): QualityReport {
-  return {
-    mediaCorrupt: false,
-    mediaMissing: false,
-    format: "short",
-    aspectRatio: "9:16",
-    clipped: false,
-    captionsRequired: true,
-    captionsPresent: true,
-    rights: "licensed",
-    claims: [{ evidenceId: "evidence-1" }],
-    revisionId: "rev-1",
-    approvedRevisionId: "rev-1",
-    repairAttempts: 0,
-  };
-}
-
 function post(body: unknown) {
   return new Request("http://localhost/api/generate/upload-pack", {
     method: "POST",
@@ -57,51 +39,62 @@ function post(body: unknown) {
   });
 }
 
-function resetMocks() {
-  db.findProject.mockReset();
-  db.findChannel.mockReset();
-  db.createPack.mockReset();
-  db.updateProject.mockReset();
-  db.generate.mockReset();
-}
-
-it("refuses upload_pack when the quality report is missing", async () => {
+it("lets the upload pack UI generate without a client quality report", async () => {
   const { POST } = await import("./route");
-  resetMocks();
+  db.findProject.mockResolvedValue({
+    id: "p1",
+    channelId: "ch1",
+    ideaId: null,
+    topic: "Topic",
+    pillar: "General",
+    videoType: "short",
+    targetLength: "30 seconds",
+    language: "en",
+    status: "scripting",
+    notes: null,
+    researchBriefs: [],
+    scripts: [],
+    thumbnailPacks: [],
+    uploadPacks: [],
+    performanceEntries: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  db.findChannel.mockResolvedValue(null);
+  db.generate.mockResolvedValue({
+    data: {
+      titleOptions: ["a", "b", "c", "d", "e"],
+      finalTitle: "Title",
+      description: "Description",
+      tags: ["1", "2", "3", "4", "5", "6", "7", "8"],
+      hashtags: ["#a", "#b", "#c"],
+      chapters: ["one", "two", "three"],
+      pinnedComment: "Pin",
+      communityPost: "Post",
+      shortsCutdownIdeas: ["cut"],
+      uploadChecklist: ["check"],
+    },
+  });
+  db.createPack.mockResolvedValue({
+    id: "pack-1",
+    projectId: "p1",
+    titleOptions: ["a"],
+    finalTitle: "Title",
+    description: "Description",
+    tags: [],
+    hashtags: [],
+    chapters: [],
+    pinnedComment: "",
+    communityPost: "",
+    shortsCutdownIdeas: [],
+    uploadChecklist: [],
+    rawOutput: null,
+    createdAt: new Date(),
+  });
+  db.updateProject.mockResolvedValue({});
 
-  const response = await POST(
-    post({
-      channelId: "ch1",
-      projectId: "p1",
-    }),
-  );
-
-  expect(response.status).toBe(422);
-  expect(db.generate).not.toHaveBeenCalled();
-  expect(db.createPack).not.toHaveBeenCalled();
-  expect(db.updateProject).not.toHaveBeenCalled();
-  const payload = (await response.json()) as { ok: boolean; error: string };
-  expect(payload.ok).toBe(false);
-  expect(payload.error.length).toBeGreaterThan(0);
-});
-
-it("refuses upload_pack when evaluateQuality fails", async () => {
-  const { POST } = await import("./route");
-  resetMocks();
-
-  const response = await POST(
-    post({
-      channelId: "ch1",
-      projectId: "p1",
-      quality: { ...clean(), mediaCorrupt: true },
-    }),
-  );
-
-  expect(response.status).toBe(422);
-  expect(db.generate).not.toHaveBeenCalled();
-  expect(db.createPack).not.toHaveBeenCalled();
-  expect(db.updateProject).not.toHaveBeenCalled();
-  const payload = (await response.json()) as { ok: boolean; error: string };
-  expect(payload.ok).toBe(false);
-  expect(payload.error).toMatch(/corrupt/i);
+  const response = await POST(post({ channelId: "ch1", projectId: "p1" }));
+  expect(response.status).toBe(200);
+  expect(db.generate).toHaveBeenCalled();
+  expect(db.createPack).toHaveBeenCalled();
 });

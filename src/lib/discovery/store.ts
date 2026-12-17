@@ -1,6 +1,7 @@
 import { HttpError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { DiscoveryRejected, readPermittedAdapter, type PermittedAdapterRequest } from "@/lib/discovery/adapters";
+import { fetchConfiguredRss, historySources } from "@/lib/discovery/collect";
 import { scheduleGroundedSlot } from "@/lib/discovery/calendar";
 import { collapseSnapshots, sourcesVisibleToChannel, type SnapshotRecord } from "@/lib/discovery/snapshots";
 import { compareSources, sourceRightsSchema, type SourceItem, type SourceRights } from "@/lib/discovery/sources";
@@ -141,7 +142,13 @@ export async function ingestChannelSources(channelId: string, input: PermittedAd
   await requireChannel(channelId);
   let collected: SourceItem[];
   try {
-    collected = readPermittedAdapter(input);
+    if (input.adapter === "history") {
+      collected = await historySources(channelId);
+    } else if (input.adapter === "rss") {
+      collected = await fetchConfiguredRss(input.allowlist);
+    } else {
+      collected = readPermittedAdapter(input);
+    }
   } catch (error) {
     if (error instanceof DiscoveryRejected) {
       throw new HttpError(error.message, error.status);

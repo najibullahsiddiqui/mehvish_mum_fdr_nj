@@ -15,6 +15,7 @@
     "prisma:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "jobs:run": "tsx scripts/generation-runner.ts",
+    "workflow:run": "tsx scripts/workflow-runner.ts",
     "media:prune-orphans": "tsx scripts/prune-orphan-media.ts",
     "jobs:reconcile-uncertain": "tsx scripts/reconcile-uncertain-generation.ts",
     "release:reconcile-uncertain": "tsx scripts/reconcile-uncertain-publication.ts",

@@ -4,7 +4,7 @@ import { collectManualSources, type ManualSourceInput, type SourceItem } from ".
  * Permitted discovery adapters read manual input or a bundled fixture.
  * They do not request the network.
  */
-export const PERMITTED_ADAPTERS = ["manual", "fixture"] as const;
+export const PERMITTED_ADAPTERS = ["manual", "fixture", "import", "history", "rss"] as const;
 
 export const LOCAL_FIXTURE_ID = "local-desk";
 
@@ -60,7 +60,7 @@ export type PermittedAdapterRequest = {
 
 /** Manual items or one named local fixture. Any other adapter is rejected. */
 export function readPermittedAdapter(input: PermittedAdapterRequest): SourceItem[] {
-  if (input.adapter === "manual") {
+  if (input.adapter === "manual" || input.adapter === "import") {
     return collectManualSources(input.items ?? [], input.allowlist);
   }
 

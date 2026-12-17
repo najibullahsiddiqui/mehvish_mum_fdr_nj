@@ -32,9 +32,33 @@ function wingetCandidates(name: "ffmpeg" | "ffprobe") {
   ];
 }
 
+async function wingetPackageCandidates(name: "ffmpeg" | "ffprobe") {
+  const localAppData = process.env.LOCALAPPDATA;
+  if (!localAppData) return [];
+  const root = path.join(localAppData, "Microsoft", "WinGet", "Packages");
+  try {
+    const { readdir } = await import("node:fs/promises");
+    const packages = await readdir(root, { withFileTypes: true });
+    const found: string[] = [];
+    for (const entry of packages) {
+      if (!entry.isDirectory() || !/ffmpeg/i.test(entry.name)) continue;
+      const packageRoot = path.join(root, entry.name);
+      const builds = await readdir(packageRoot, { withFileTypes: true });
+      for (const build of builds) {
+        if (!build.isDirectory()) continue;
+        found.push(path.join(packageRoot, build.name, "bin", `${name}.exe`));
+      }
+      found.push(path.join(packageRoot, "bin", `${name}.exe`));
+    }
+    return found;
+  } catch {
+    return [];
+  }
+}
+
 export async function resolveFfmpegBinary(kind: "ffmpeg" | "ffprobe" = "ffmpeg") {
   const configured = kind === "ffmpeg" ? process.env.FFMPEG_PATH?.trim() : process.env.FFPROBE_PATH?.trim();
-  const candidates = [configured, kind, ...wingetCandidates(kind)].filter((value): value is string => !!value);
+  const candidates = [configured, kind, ...wingetCandidates(kind), ...(await wingetPackageCandidates(kind))].filter((value): value is string => !!value);
 
   for (const candidate of candidates) {
     if (candidate.includes(path.sep) || candidate.endsWith(".exe")) {

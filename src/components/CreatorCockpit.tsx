@@ -6,6 +6,7 @@ import { ChannelAccounts } from "@/components/ChannelAccounts";
 import { ChannelBrain } from "@/components/ChannelBrain";
 import { ChannelWorkflows } from "@/components/ChannelWorkflows";
 import { CreatorDashboard } from "@/components/CreatorDashboard";
+import { ChannelAnalyticsPanel, ChannelDiscoveryPanel, LocalHealthPanel } from "@/components/LocalStudioPanels";
 import { RandomRoomsStudio } from "@/components/random-rooms/RandomRoomsStudio";
 import type { ApiResponse, DashboardData, RandomRoomsEpisode } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -86,7 +87,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
               <div className="mx-auto max-w-7xl space-y-6">
                 <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-stone-950 via-slate-950 to-fuchsia-950 p-6 text-white shadow-xl shadow-stone-200/50 lg:p-8">
                   <div className="grid gap-6 lg:grid-cols-[1.25fr_.75fr] lg:items-center">
-                    <div><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-fuchsia-200"><Bot className="h-4 w-4" /> Random Rooms Production</div><h2 className="max-w-3xl text-3xl font-black tracking-tight lg:text-4xl">One episode. One clear path. No guessing what comes next.</h2><p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-stone-300">Plan → Voice → Keyframes → Video → Render → Review → Publish → Analyze. The cockpit keeps the next required action visible and later stages gated.</p></div>
+                    <div><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-fuchsia-200"><Bot className="h-4 w-4" /> Random Rooms Production</div><h2 className="max-w-3xl text-3xl font-black tracking-tight lg:text-4xl">One episode. One clear path. No guessing what comes next.</h2><p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-stone-300">Plan → Voice → Keyframes → Video → Render → Review → Export → Analyze. The cockpit keeps the next required action visible and later stages gated.</p></div>
                     <button onClick={() => setWorkspace("random-rooms")} className="group rounded-2xl border border-white/10 bg-white/10 p-5 text-left transition hover:bg-white/15"><div className="text-xs font-black uppercase tracking-wider text-stone-400">Primary action</div><div className="mt-2 flex items-center justify-between gap-3"><span className="text-xl font-black">{currentEpisode ? "Continue episode" : "Create first episode"}</span><ChevronRight className="h-5 w-5 transition group-hover:translate-x-1" /></div><div className="mt-1 text-sm font-medium text-stone-300">{currentEpisode ? `${currentEpisode.code} · ${currentEpisode.title}` : "Open Random Rooms Studio"}</div></button>
                   </div>
                 </section>
@@ -96,6 +97,9 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
                 <ChannelAccounts channelId={dashboard.channel?.id || null} accounts={dashboard.accounts} onRefresh={refresh} />
                 <ChannelBrain key={dashboard.channel?.id || "sample"} channelId={dashboard.channel?.id || null} />
                 <ChannelWorkflows key={`wf-${dashboard.channel?.id || "sample"}`} channelId={dashboard.channel?.id || null} />
+                <LocalHealthPanel />
+                <ChannelDiscoveryPanel channelId={dashboard.channel?.id || null} />
+                <ChannelAnalyticsPanel channelId={dashboard.channel?.id || null} />
 
                 <section className="grid gap-4 md:grid-cols-4">
                   {[{ label: "Episodes", value: episodes.length, icon: Clapperboard }, { label: "Characters", value: series?.characters.length || 0, icon: Bot }, { label: "Rooms", value: series?.rooms.length || 0, icon: Home }, { label: "Creator Ideas", value: dashboard.ideas.length, icon: Lightbulb }].map((metric) => { const Icon = metric.icon; return <div key={metric.label} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div className="text-xs font-black uppercase tracking-wider text-stone-400">{metric.label}</div><Icon className="h-4 w-4 text-stone-400" /></div><div className="mt-3 text-3xl font-black">{metric.value}</div></div>; })}

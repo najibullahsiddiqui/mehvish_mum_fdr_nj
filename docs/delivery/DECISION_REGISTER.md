@@ -14,6 +14,7 @@
 | CP2-D11 | Direct commits to main with independent SHA review | Remove manual Git work and prevent divergent integrations | Owner approved 2026-12-12 |
 | CP2-D12 | CP2-00 may validate on a synthetic representative database; independent review may be a separate session; owner acceptance may be conditional | Unblock foundation engineering when no sanitized backup exists, without treating that as production recovery or self-audit | Owner approved 2026-12-13 |
 | CP2-D13 | Private local tool: no login, no public publish; external services stay on env URLs with static fixtures until the owner sets them | The owner is the only operator and will not publish the app | Owner approved 2026-12-13 |
+| CP2-D14 | Single-user local-first completion: no login, no OAuth, no automatic publish, no public deploy, no mandatory GitHub push or remote CI | The owner operates the app on a personal Windows machine and publishes exported files manually | Owner approved 2026-12-18 |
 
 ## CP2-D11 · effective immediately
 
@@ -40,3 +41,13 @@ Impacted checks: F05, F09, F10, CP2-R18, CP2-R22, the handoff, tracker, engineer
 The Product Owner reviewed commit `11ced8cd87213038720add9a7746dd7506818618` and recorded PASS. The implementing agent records that verdict and did not issue it. The same message defers login and public publishing: this tool stays on the owner's machine. CP2-R01 remains the later requirement if the app is ever published. External image, video, voice, and YouTube calls keep reading their base URL from the environment and stay on fixtures until the owner sets a localhost URL in `.env`.
 
 Local recovery is a dump of the database named by `DATABASE_URL` and a copy of the `outputs` media folder. On 2026-12-13 that database was `cp2_f05_representative` on localhost port 5432. A rehearsal restored it to `cp2_local_restore` and then dropped only the copy. Counts matched: 1 series, 0 episodes, 2 characters. No `outputs` folder was present. There is no remote production database in this setup.
+
+## CP2-D14 · effective 2026-12-18
+
+The Product Owner revised the completion target. CreatorPilot 2.0 is a private, single-user, local-first production app on the owner's Windows computer. The owner uploads exported videos manually.
+
+Superseded as mandatory acceptance gates: application login, OAuth, social tokens, automatic publishing, live account eligibility, mandatory live analytics APIs, public deployment, cloud disaster recovery, production pilot, mandatory GitHub push, pull requests, remote CI, and an external reviewer before local use.
+
+Still required: loopback-first local services, input validation, secret hygiene, paid-provider defaults off, duplicate-generation protection, local backup and restore onto a disposable target, server-side media verification, persistent workflow/export/analytics records, and a usable export package. Historical audit records stay in place and are marked superseded where they conflict with this decision.
+
+This decision does not authorize paid APIs, GPU jobs, public publishing, or deployment.

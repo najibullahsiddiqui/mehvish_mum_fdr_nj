@@ -3,7 +3,7 @@ Baseline CP2-SCOPE-1.0 | 2026-12-12 | Owner authorized project kickoff
 Canonical scope: this file and PRODUCT_REQUIREMENTS.md supersede conflicting pilot/platform/phase assumptions in the December 12 audit roadmap; historical audit evidence is preserved.
 
 ## Mission
-Private personal, platform-independent, autonomous AI content creation and publishing engine. Discover → Research → Think → Create → Edit → Verify → Publish → Analyze → Improve. Production-grade, cost-controlled, original content. Extend existing CreatorPilot and Random Rooms; no rewrite.
+Private personal, platform-independent, local-first AI content production studio. Discover → Research → Think → Create → Edit → Verify → Export → Analyze → Improve. CP2-D14 replaces automatic publishing with manual export and owner publication. Production-grade, cost-controlled, original content. Extend existing CreatorPilot and Random Rooms; no rewrite.
 
 ## In scope
 Instagram Reels; YouTube Shorts; YouTube long-form videos; multiple independent channels/pages and multiple publishing accounts; channel-specific policies, persistent memory, discovery, source-grounded research, script/storyboard, asset production, automated editing, quality controller, approval, scheduling, publishing, analytics, controlled learning and budget. Manual, approval and explicit autopilot modes. Standard low-cost template/stock/original animation engine and optional cinematic RunPod/ComfyUI engine. Existing Random Rooms remains supported. A content item can generate platform-specific renditions and metadata; cross-post only when rights and format permit. Long-form must have distinct scene/timeline/chapters/thumbnail workflows and be verified end to end, not merely resized Shorts.

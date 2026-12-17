@@ -2,12 +2,18 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { resetChannelAnalytics, storedMetric } from "@/lib/analytics/learning";
 import { GET, POST } from "@/app/api/channels/[id]/analytics/route";
 
-const db = vi.hoisted(() => ({
-  append: vi.fn(async (_channelId: string, _fields: { guidelines: string }, _note: string) => ({
-    id: "policy-2",
-    createdAt: new Date("2026-12-18T00:00:00.000Z"),
-  })),
-}));
+const db = vi.hoisted(() => {
+  const snapshots: Array<Record<string, unknown>> = [];
+  const states = new Map<string, Record<string, unknown>>();
+  return {
+    snapshots,
+    states,
+    append: vi.fn(async (_channelId: string, _fields: { guidelines: string }, _note: string) => ({
+      id: "policy-2",
+      createdAt: new Date("2026-12-18T00:00:00.000Z"),
+    })),
+  };
+});
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -31,6 +37,35 @@ vi.mock("@/lib/prisma", () => ({
     },
     channelPolicyVersion: {
       findFirst: async () => null,
+    },
+    analyticsSnapshotRecord: {
+      findMany: async ({ where }: { where: { channelId: string } }) => db.snapshots.filter((row) => row.channelId === where.channelId),
+      deleteMany: async () => {
+        db.snapshots.splice(0, db.snapshots.length);
+        return { count: 0 };
+      },
+      upsert: async ({ where, create, update }: { where: { channelId_snapshotKey: { channelId: string; snapshotKey: string } }; create: Record<string, unknown>; update: Record<string, unknown> }) => {
+        const index = db.snapshots.findIndex((row) => row.channelId === where.channelId_snapshotKey.channelId && row.snapshotKey === where.channelId_snapshotKey.snapshotKey);
+        if (index === -1) {
+          const row = { id: `row-${db.snapshots.length + 1}`, createdAt: new Date(), ...create };
+          db.snapshots.push(row);
+          return row;
+        }
+        db.snapshots[index] = { ...db.snapshots[index], ...update };
+        return db.snapshots[index];
+      },
+    },
+    analyticsLearningState: {
+      findUnique: async ({ where }: { where: { channelId: string } }) => db.states.get(where.channelId) ?? null,
+      deleteMany: async () => {
+        db.states.clear();
+        return { count: 0 };
+      },
+      upsert: async ({ where, create, update }: { where: { channelId: string }; create: Record<string, unknown>; update: Record<string, unknown> }) => {
+        const next = db.states.has(where.channelId) ? { ...db.states.get(where.channelId), ...update } : { ...create };
+        db.states.set(where.channelId, next);
+        return next;
+      },
     },
   },
 }));
@@ -61,8 +96,8 @@ async function get(channelId: string) {
   return { status: response.status, body: await response.json() };
 }
 
-beforeEach(() => {
-  resetChannelAnalytics();
+beforeEach(async () => {
+  await resetChannelAnalytics();
   db.append.mockClear();
 });
 

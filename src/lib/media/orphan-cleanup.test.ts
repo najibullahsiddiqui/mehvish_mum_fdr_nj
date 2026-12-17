@@ -1,6 +1,18 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, lstat, rm, symlink, utimes, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdtemp, mkdir, lstat, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+
+async function canonical(filePath: string) {
+  try {
+    return await realpath(filePath);
+  } catch {
+    return join(await realpath(dirname(filePath)), basename(filePath));
+  }
+}
+
+async function samePath(left: string, right: string) {
+  return (await canonical(left)) === (await canonical(right));
+}
 import { tmpdir } from "node:os";
 import { pruneOrphanMediaFiles } from "./orphan-cleanup";
 
@@ -32,7 +44,8 @@ it("dry-runs only old unreferenced files under the generated media tree", async 
       olderThan: f.cutoff,
     });
     expect(result.scanned).toBe(3);
-    expect(result.candidates.map(candidate => candidate.path)).toEqual([f.orphan]);
+    expect(result.candidates).toHaveLength(1);
+    expect(await samePath(result.candidates[0].path, f.orphan)).toBe(true);
     expect(result.deleted).toEqual([]);
     await expect(writeFile(f.orphan, "still present")).resolves.toBeUndefined();
   } finally {
@@ -49,7 +62,8 @@ it("deletes only dry-run candidates after explicit apply and preserves database 
       olderThan: f.cutoff,
       apply: true,
     });
-    expect(result.deleted).toEqual([f.orphan]);
+    expect(result.deleted).toHaveLength(1);
+    expect(await samePath(result.deleted[0], f.orphan)).toBe(true);
     await expect(rm(f.orphan, { force: false })).rejects.toThrow();
     await expect(writeFile(f.referenced, "still protected")).resolves.toBeUndefined();
     await expect(writeFile(f.recent, "still recent")).resolves.toBeUndefined();

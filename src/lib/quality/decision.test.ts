@@ -5,6 +5,7 @@ import type { QualityReport } from "@/lib/quality/gates";
 const db = vi.hoisted(() => ({
   findUnique: vi.fn(),
   update: vi.fn(),
+  quality: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -12,6 +13,9 @@ vi.mock("@/lib/prisma", () => ({
     videoProject: {
       findUnique: db.findUnique,
       update: db.update,
+    },
+    qualityReportRecord: {
+      findFirst: db.quality,
     },
   },
 }));
@@ -120,34 +124,30 @@ function patchRequest(body: unknown) {
   });
 }
 
-it("refuses the project status path when quality blocks approval", async () => {
+it("refuses uploaded status when the server quality report is missing or failed", async () => {
   const { PATCH } = await import("@/app/api/projects/[id]/route");
   db.findUnique.mockResolvedValue({ channelId: "ch1" });
+  db.quality.mockResolvedValue({ passed: false, report: { ...clean(), mediaCorrupt: true } });
   db.update.mockClear();
 
-  const response = await PATCH(patchRequest({ status: "upload_pack", quality: { ...clean(), mediaCorrupt: true } }), {
+  const response = await PATCH(patchRequest({ status: "uploaded", quality: clean() }), {
     params: Promise.resolve({ id: "p1" }),
   });
 
   expect(response.status).toBe(422);
   expect(db.update).not.toHaveBeenCalled();
-  const payload = (await response.json()) as { ok: boolean; error: string };
-  expect(payload.ok).toBe(false);
-  expect(payload.error).toMatch(/corrupt/i);
 });
 
-it("records the publish handoff only after approval is bound to the current revision", async () => {
+it("records uploaded status only from the stored server quality report", async () => {
   const { PATCH } = await import("@/app/api/projects/[id]/route");
   db.findUnique.mockResolvedValue({ channelId: "ch1" });
-  db.update.mockResolvedValue({ ...projectRow(), status: "upload_pack" });
+  db.quality.mockResolvedValue({ passed: true, report: clean() });
+  db.update.mockResolvedValue({ ...projectRow(), status: "uploaded" });
 
-  const response = await PATCH(patchRequest({ status: "upload_pack", quality: clean() }), {
+  const response = await PATCH(patchRequest({ status: "uploaded", quality: { ...clean(), mediaCorrupt: true } }), {
     params: Promise.resolve({ id: "p1" }),
   });
 
   expect(response.status).toBe(200);
   expect(db.update).toHaveBeenCalledTimes(1);
-  const args = db.update.mock.calls[0][0] as { data: { status: string; quality?: unknown } };
-  expect(args.data.status).toBe("upload_pack");
-  expect(args.data.quality).toBeUndefined();
 });

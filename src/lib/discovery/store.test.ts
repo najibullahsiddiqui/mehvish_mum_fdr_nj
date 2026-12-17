@@ -167,8 +167,18 @@ describe("channel discovery store", () => {
     expect(db.slots).toHaveLength(1);
   });
 
-  it("rejects a remote adapter and stores nothing", async () => {
-    await expect(ingestChannelSources("channel-a", { adapter: "rss", allowlist: ["example.com"] })).rejects.toMatchObject({
+  it("stores nothing when RSS is requested and network discovery is off", async () => {
+    const previous = process.env.DISCOVERY_NETWORK;
+    delete process.env.DISCOVERY_NETWORK;
+    const result = await ingestChannelSources("channel-a", { adapter: "rss", allowlist: ["example.com"] });
+    if (previous === undefined) delete process.env.DISCOVERY_NETWORK;
+    else process.env.DISCOVERY_NETWORK = previous;
+    expect(result.sources).toHaveLength(0);
+    expect(db.snapshots).toHaveLength(0);
+  });
+
+  it("rejects an unknown remote adapter and stores nothing", async () => {
+    await expect(ingestChannelSources("channel-a", { adapter: "http", allowlist: ["example.com"] })).rejects.toMatchObject({
       status: 403,
     });
     expect(db.snapshots).toHaveLength(0);
