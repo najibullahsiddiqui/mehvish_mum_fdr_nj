@@ -79,6 +79,14 @@ export const productionManifestSchema = z.object({
       dialogue: z.array(manifestDialogueSchema),
     }),
   ),
+  provenance: z.object({
+    origin: z.literal("random-rooms-planning"),
+    rights: z.literal("original"),
+    episodeId: z.string(),
+    sceneIds: z.array(z.string()),
+    shotIds: z.array(z.string()),
+    dialogueIds: z.array(z.string()),
+  }),
 });
 
 export type ProductionManifest = z.infer<typeof productionManifestSchema>;
@@ -223,6 +231,14 @@ export function buildProductionManifest(episode: RandomRoomsEpisode): Production
         durationEstimateMs: line.durationEstimateMs,
       })),
     })),
+    provenance: {
+      origin: "random-rooms-planning" as const,
+      rights: "original" as const,
+      episodeId: episode.id,
+      sceneIds: episode.scenes.map((scene) => scene.id),
+      shotIds: episode.scenes.flatMap((scene) => scene.shots.map((shot) => shot.id)),
+      dialogueIds: episode.scenes.flatMap((scene) => scene.dialogueLines.map((line) => line.id)),
+    },
   };
 
   return productionManifestSchema.parse(manifest);

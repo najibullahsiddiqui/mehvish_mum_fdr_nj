@@ -7,7 +7,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
 | CP2-03 | DONE | Browser close/restart, two-worker execution, atomic caps, unknown outcome, and pause/resume are covered. The default budget cap stays zero. `src/lib/workflow/store.db.test.ts` runs PostgreSQL compare-and-set on `cp2_sql`. Full local Vitest: 251 passed, 7 skipped. |
 | CP2-04 | DONE | `b699c81ea4f337d87eabf88af1e3bb94e4b782df`. Manual and local-fixture adapters, channel-scoped source snapshots, ranking/dedup, and a grounded calendar. Exit tests passed: duplicate collapse, source restrictions, missing evidence blocks a factual claim. Channel discovery API refuses another channel's sources. No public fetch. |
-| CP2-05 | PLANNED | Standard/cinematic short and long-form production |
+| CP2-05 | DONE | Local FFmpeg fixture renders produced a playable 9:16 short and a 16:9 long-form. Each render wrote a manifest with original provenance. Random Rooms unit regression passed. Paid render stayed off. |
 | CP2-06 | DONE | Project status `upload_pack` and `uploaded`, and `POST /api/generate/upload-pack`, call `evaluateQuality`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval. Repair stays at two attempts. A changed revision id invalidates approval. A missing or failed quality report cannot produce `upload_pack`. Local Vitest quality and upload-pack route tests passed. No Instagram or YouTube publish. |
 | CP2-07 | IN_PROGRESS | Local fixture adapters cover Instagram Reels, YouTube Shorts, and long-form. Concurrent and unknown-outcome tests passed, public publish is blocked with export, and adapters do not call platform APIs. Open exit bullet: official account eligibility. Authorized live smoke stays deferred by CP2-D13. |
 | CP2-08 | DONE | Channel analytics stores a missing metric as unavailable, keeps an explicit 0, and applies the same snapshot id once. A policy version is written only after a person approves that exact proposal. Local Vitest passed missing-is-not-zero, repeat-sync, and unapproved-policy cases. No live platform sync. |
@@ -146,3 +146,7 @@ Local rehearsal dumped `cp2_f05_representative` and restored it onto disposable 
 ### 18 December · CP2-07 fixture publishing
 
 Local fixture adapters now publish Instagram Reels, YouTube Shorts, and YouTube long-form without a network call. The same attempt id is applied once, one concurrent attempt wins, and an unknown outcome stays blocked until offline reconciliation. Public publish is refused and returns an export package. Official account eligibility still needs verified external identity and scopes, so that exit bullet stays open and CP2-07 stays IN_PROGRESS. Authorized live smoke stays deferred by CP2-D13.
+
+### 18 December · CP2-05 production exit
+
+Local FFmpeg generated original fixture clips and rendered a playable vertical short and a landscape long-form. Each output has a manifest with source checksums, original rights, and the local-ffmpeg provider. Random Rooms planning, stage-gate, production, and manifest tests passed. Paid render services stayed off.

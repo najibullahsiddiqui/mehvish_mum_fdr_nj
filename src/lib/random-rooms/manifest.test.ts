@@ -201,6 +201,14 @@ describe("random rooms production manifest", () => {
     expect(manifest.characters).toEqual([{ id: "rex", code: "REX", name: "Rex", roleInEpisode: "lead" }]);
     expect(manifest.rooms).toEqual([{ id: "room_1", code: "AI_OFFICE", name: "AI Corporate Office", roomType: "office" }]);
     expect(manifest.scenes[0].shots).toHaveLength(2);
+    expect(manifest.provenance).toEqual({
+      origin: "random-rooms-planning",
+      rights: "original",
+      episodeId: "episode_1",
+      sceneIds: ["scene_1"],
+      shotIds: ["shot_1", "shot_2"],
+      dialogueIds: ["dialogue_1"],
+    });
     expect(JSON.stringify(manifest)).not.toContain("localPath");
     expect(JSON.stringify(manifest)).not.toContain("url");
   });

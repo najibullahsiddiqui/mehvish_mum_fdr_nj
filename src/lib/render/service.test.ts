@@ -11,6 +11,8 @@ describe("render artifact paths", () => {
     expect(first.partialPath).not.toBe(first.outputPath);
     expect(first.outputPath).toContain("job-a");
     expect(first.partialPath.endsWith(".partial.mp4")).toBe(true);
+    expect(first.manifestPath.endsWith(".manifest.json")).toBe(true);
+    expect(first.thumbnailPath.endsWith(".jpg")).toBe(true);
     expect(second.outputPath).toContain("job-b");
   });
 });

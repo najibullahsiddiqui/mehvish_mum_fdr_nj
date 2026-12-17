@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { HttpError } from "@/lib/api";
@@ -16,7 +15,10 @@ import {
   nextGenerationAttempt,
 } from "@/lib/random-rooms/generation-safety";
 import { assertRenderConfigured, getRenderConfig } from "@/lib/render/config";
-import { buildRenderTimeline, captionsToSrt, ffconcatContent } from "@/lib/render/plan";
+import { encodeTimeline, sha256File } from "@/lib/render/encode";
+import { dimensionsForAspect } from "@/lib/render/format";
+import { buildRenderManifest } from "@/lib/render/manifest";
+import { buildRenderTimeline } from "@/lib/render/plan";
 
 const execFileAsync = promisify(execFile);
 const RENDERABLE_ASSET_STATUSES = ["READY", "APPROVED"];
@@ -28,11 +30,9 @@ export function renderArtifactPaths(directory: string, episodeCode: string, jobI
     subtitlesPath: path.join(directory, `${stem}.srt`),
     partialPath: path.join(directory, `.${stem}.partial.mp4`),
     outputPath: path.join(directory, `${stem}.mp4`),
+    manifestPath: path.join(directory, `${stem}.manifest.json`),
+    thumbnailPath: path.join(directory, `${stem}.jpg`),
   };
-}
-
-function subtitleFilterPath(filePath: string) {
-  return filePath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 }
 
 export async function getRenderStatus() {
@@ -116,13 +116,16 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
   const renderDir = episodeMediaDirectory(episode.series.slug, episode.code, "renders");
   await mkdir(renderDir, { recursive: true });
 
+  const dimensions = dimensionsForAspect(episode.targetAspectRatio, { width: config.width, height: config.height });
   const renderInput = {
     clips: timeline.videoPaths.length,
     voices: timeline.voices.length,
     captions: timeline.captions.length,
-    width: config.width,
-    height: config.height,
+    width: dimensions.width,
+    height: dimensions.height,
     fps: config.fps,
+    aspectRatio: dimensions.aspectRatio,
+    format: dimensions.format,
   };
   const attempt = options.regenerate ? await nextGenerationAttempt({ jobType: "RENDER", episodeId: episode.id }) : 1;
   let job;
@@ -155,34 +158,67 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
     throw error;
   }
 
-  const { concatPath, subtitlesPath, partialPath, outputPath } = renderArtifactPaths(renderDir, episode.code, job.id);
-  await writeFile(concatPath, ffconcatContent(timeline.videoPaths), "utf8");
-  if (timeline.captions.length) await writeFile(subtitlesPath, captionsToSrt(timeline.captions), "utf8");
-
-  const args = ["-y", "-f", "concat", "-safe", "0", "-i", concatPath];
-  for (const voice of timeline.voices) args.push("-i", voice.localPath);
-
-  const baseVideoFilters = `scale=${config.width}:${config.height}:force_original_aspect_ratio=increase,crop=${config.width}:${config.height},fps=${config.fps}`;
-  const videoFilters = timeline.captions.length
-    ? `${baseVideoFilters},subtitles='${subtitleFilterPath(subtitlesPath)}':force_style='Alignment=2,FontSize=18,Outline=2,Shadow=1,MarginV=110'`
-    : baseVideoFilters;
-
-  if (timeline.voices.length) {
-    const audioParts = timeline.voices.map((voice, index) => `[${index + 1}:a]adelay=${Math.round(voice.startMs)}|${Math.round(voice.startMs)}[a${index}]`);
-    const mixInputs = timeline.voices.map((_, index) => `[a${index}]`).join("");
-    args.push("-filter_complex", `${audioParts.join(";")};[0:v]${videoFilters}[vout];${mixInputs}amix=inputs=${timeline.voices.length}:normalize=0:dropout_transition=0[aout]`, "-map", "[vout]", "-map", "[aout]");
-  } else {
-    args.push("-filter_complex", `[0:v]${videoFilters}[vout]`, "-map", "[vout]", "-an");
-  }
-  args.push("-c:v", "libx264", "-preset", config.preset, "-crf", String(config.videoCrf), "-pix_fmt", "yuv420p");
-  if (timeline.voices.length) args.push("-c:a", "aac", "-b:a", "192k");
-  args.push("-movflags", "+faststart", partialPath);
+  const { concatPath, subtitlesPath, partialPath, outputPath, manifestPath, thumbnailPath } = renderArtifactPaths(renderDir, episode.code, job.id);
 
   try {
-    await execFileAsync(config.ffmpegPath, args, { timeout: 20 * 60_000, maxBuffer: 10 * 1024 * 1024, windowsHide: true });
-    await rename(partialPath, outputPath);
-    const bytes = await readFile(outputPath);
-    const checksum = createHash("sha256").update(bytes).digest("hex");
+    const encoded = await encodeTimeline({
+      ffmpegPath: config.ffmpegPath,
+      videoPaths: timeline.videoPaths,
+      voices: timeline.voices,
+      captions: timeline.captions,
+      concatPath,
+      subtitlesPath,
+      partialPath,
+      outputPath,
+      width: dimensions.width,
+      height: dimensions.height,
+      fps: config.fps,
+      preset: config.preset,
+      videoCrf: config.videoCrf,
+    });
+    await execFileAsync(config.ffmpegPath, ["-y", "-i", outputPath, "-frames:v", "1", thumbnailPath], {
+      timeout: 30_000,
+      windowsHide: true,
+    });
+    const ffmpegVersion = (await execFileAsync(config.ffmpegPath, ["-version"], { timeout: 5000, windowsHide: true })).stdout.split(/\r?\n/)[0] || "ffmpeg";
+    const sourceEntries = await Promise.all(
+      [
+        ...timeline.videoPaths.map((sourcePath) => ({ role: "video" as const, path: sourcePath })),
+        ...timeline.voices.map((voice) => ({ role: "voice" as const, path: voice.localPath })),
+        { role: "thumbnail" as const, path: thumbnailPath },
+      ].map(async (source) => ({
+        ...source,
+        checksum: await sha256File(source.path),
+        rights: "original" as const,
+      })),
+    );
+    let chapterOffsetMs = 0;
+    const chapters = episode.scenes.map((scene) => {
+      const chapter = { startMs: chapterOffsetMs, title: scene.title || `Scene ${scene.sceneNumber}` };
+      const shotMs = scene.shots.reduce((total, shot) => total + Math.max(1, shot.durationSec) * 1000, 0);
+      chapterOffsetMs += Math.max(Math.max(1, scene.durationSec) * 1000, shotMs);
+      return chapter;
+    });
+    const manifest = buildRenderManifest({
+      kind: "render-manifest",
+      format: dimensions.format,
+      aspectRatio: dimensions.aspectRatio,
+      width: dimensions.width,
+      height: dimensions.height,
+      durationMs: timeline.durationMs,
+      engine: "cinematic",
+      provider: "local-ffmpeg",
+      output: { path: outputPath, checksum: encoded.checksum, mimeType: "video/mp4" },
+      thumbnail: { path: thumbnailPath, checksum: await sha256File(thumbnailPath), mimeType: "image/jpeg" },
+      chapters,
+      provenance: {
+        rights: "original",
+        generatedAt: new Date().toISOString(),
+        ffmpeg: ffmpegVersion,
+        sources: sourceEntries,
+      },
+    });
+    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
     const asset = await prisma.mediaAsset.create({
       data: {
         seriesId: episode.seriesId,
@@ -194,16 +230,22 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
         localPath: outputPath,
         mimeType: "video/mp4",
         durationSec: timeline.durationMs / 1000,
-        width: config.width,
-        height: config.height,
-        checksum,
-        metadata: { captions: timeline.captions.length, voices: timeline.voices.length, clips: timeline.videoPaths.length },
+        width: dimensions.width,
+        height: dimensions.height,
+        checksum: encoded.checksum,
+        metadata: {
+          captions: timeline.captions.length,
+          voices: timeline.voices.length,
+          clips: timeline.videoPaths.length,
+          manifestPath,
+          thumbnailPath,
+          provenance: manifest.provenance,
+        },
       },
     });
-    await prisma.generationJob.update({ where: { id: job.id }, data: { status: "COMPLETED", completedAt: new Date(), leaseUntil: null, nextPollAt: null, output: { assetId: asset.id, localPath: outputPath } } });
-    return { jobId: job.id, asset, outputPath };
+    await prisma.generationJob.update({ where: { id: job.id }, data: { status: "COMPLETED", completedAt: new Date(), leaseUntil: null, nextPollAt: null, output: { assetId: asset.id, localPath: outputPath, manifestPath } } });
+    return { jobId: job.id, asset, outputPath, manifestPath, manifest };
   } catch (error) {
-    await rm(partialPath, { force: true });
     const message = error instanceof Error ? error.message.slice(0, 1000) : "FFmpeg render failed.";
     await prisma.generationJob.update({ where: { id: job.id }, data: { status: "FAILED", errorCode: "RENDER_FAILED", errorMessage: message, completedAt: new Date(), leaseUntil: null, nextPollAt: null } });
     throw new HttpError(`Final render failed: ${message}`, 500);
