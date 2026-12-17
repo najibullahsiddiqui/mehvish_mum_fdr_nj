@@ -5,12 +5,12 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
 | CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
-| CP2-03 | IN_PROGRESS | Queue, pause/resume, lease reclaim, unknown outcome, and a zero default budget cap are implemented. Two-worker and cap checks are unit-tested. |
-| CP2-04 | PLANNED | Discovery/research |
+| CP2-03 | IN_PROGRESS | Queue, pause/resume, lease reclaim, unknown outcome, and a zero default budget cap are implemented. `e840ce316809663f4d565b10bf2c3225125cf426` is a two-worker claim unit proof in `src/lib/workflow/store.test.ts`. `store.ts` is unchanged. Local Vitest 5 passed. This is not a live two-process database race. |
+| CP2-04 | PLANNED | First slice only. `c6ec159adcd3bfc93f00d1fa70cdac21e76ec935`: `src/lib/discovery/sources.ts` and `sources.test.ts`. Duplicate collapse, allowlist, ranking, untrusted source data, evidence block. Local Vitest 5 passed. Calendar and live adapters are not done. |
 | CP2-05 | PLANNED | Standard/cinematic short and long-form production |
-| CP2-06 | PLANNED | Quality controller |
+| CP2-06 | PLANNED | First slice only. `7562a6e8b60d2e05a3a9d5629e1c67261ce8591f`: `src/lib/quality/gates.ts` and `gates.test.ts`. Fixture checks only, no ffprobe and no real media. Local Vitest 14 passed. |
 | CP2-07 | PLANNED | Instagram + YouTube Shorts + long-form release |
-| CP2-08 | PLANNED | Analytics and learning |
+| CP2-08 | PLANNED | First slice only. `33a37794fa60cc1f6aa2ca6de21ce91f1ae2868e`: `src/lib/analytics/snapshots.ts` and `snapshots.test.ts`. Missing metric stays unavailable, explicit 0 stays 0, idempotent sync, empty evidence blocks a proposal. Local Vitest 3 passed. No live platform sync. |
 | CP2-09 | PLANNED | Production operations and pilot |
 
 ## CP2-00 · 12 December 2026
@@ -108,3 +108,17 @@ The owner directed CP2-01 to be finished and marked done. The cockpit switches c
 ### 17 December · CP2-02 channel memory
 
 Each channel keeps immutable policy versions. Saving the channel profile writes the next version when the fields change. Rollback copies an earlier version forward and restores the live profile. Memory notes are channel-scoped. Generation prompts receive that policy and memory as untrusted data. A note from another channel is omitted. The same policy and notes render the same context twice. Login stays deferred. CP2-03 is next.
+
+### 18 December · CP2-03, CP2-04, CP2-06, and CP2-08 slices
+
+These commits are on origin/main. The tip at recording was `7562a6e8b60d2e05a3a9d5629e1c67261ce8591f`. Counts below are local Vitest results from the slice commits. CI for this tip is not recorded here.
+
+`e840ce316809663f4d565b10bf2c3225125cf426` is a CP2-03 two-worker claim unit proof in `src/lib/workflow/store.test.ts`. `store.ts` is unchanged. Vitest 5 passed. CP2-03 stays IN_PROGRESS. This is not a live two-process database race.
+
+`c6ec159adcd3bfc93f00d1fa70cdac21e76ec935` is the CP2-04 first slice: `src/lib/discovery/sources.ts` and `sources.test.ts`. Duplicate collapse, allowlist, ranking, untrusted source data, and an evidence block. Vitest 5 passed. Calendar and live adapters are not done. CP2-04 stays PLANNED.
+
+`7562a6e8b60d2e05a3a9d5629e1c67261ce8591f` is the CP2-06 first slice: `src/lib/quality/gates.ts` and `gates.test.ts`. Fixture checks only, no ffprobe and no real media. Vitest 14 passed. CP2-06 stays PLANNED.
+
+`33a37794fa60cc1f6aa2ca6de21ce91f1ae2868e` is the CP2-08 first slice: `src/lib/analytics/snapshots.ts` and `snapshots.test.ts`. A missing metric stays unavailable, an explicit 0 stays 0, sync is idempotent, and empty evidence blocks a proposal. Vitest 3 passed. No live platform sync. CP2-08 stays PLANNED.
+
+CP2-05, CP2-07, and CP2-09 stay PLANNED. These slices are not exit gates.
