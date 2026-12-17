@@ -62,10 +62,101 @@ export async function setWorkflowStatus(channelId: string, workflowId: string, s
   if (status === "QUEUED" && run.status !== "PAUSED") {
     throw new HttpError("Only a paused workflow can resume.", 409);
   }
-  return prisma.workflowRun.update({
-    where: { id: workflowId },
+  const updated = await prisma.workflowRun.updateMany({
+    where: {
+      id: workflowId,
+      channelId,
+      status: status === "PAUSED" ? { in: ["QUEUED", "RUNNING"] } : "PAUSED",
+    },
     data: { status, leaseOwner: null, leaseUntil: null },
   });
+  if (updated.count !== 1) {
+    throw new HttpError(
+      status === "PAUSED" ? "Only a queued or running workflow can pause." : "Only a paused workflow can resume.",
+      409,
+    );
+  }
+  const saved = await prisma.workflowRun.findUnique({ where: { id: workflowId } });
+  if (!saved) throw new HttpError("Not found.", 404);
+  return saved;
+}
+
+export async function beginWorkflowExecution(runId: string, fence: number, workerId: string) {
+  const nextFence = fence + 1;
+  const updated = await prisma.workflowRun.updateMany({
+    where: { id: runId, fence, leaseOwner: workerId, status: "RUNNING" },
+    data: { fence: nextFence },
+  });
+  return updated.count === 1 ? nextFence : null;
+}
+
+export async function completeWorkflow(
+  runId: string,
+  fence: number,
+  workerId: string,
+  outcome: "known" | "unknown",
+) {
+  const updated = await prisma.workflowRun.updateMany({
+    where: { id: runId, fence, leaseOwner: workerId, status: "RUNNING" },
+    data: {
+      status: outcome === "unknown" ? "UNKNOWN" : "COMPLETED",
+      outcome,
+      leaseOwner: null,
+      leaseUntil: null,
+    },
+  });
+  if (updated.count !== 1) throw new HttpError("Stale workflow lease.", 409);
+  const saved = await prisma.workflowRun.findUnique({ where: { id: runId } });
+  if (!saved) throw new HttpError("Not found.", 404);
+  return saved;
+}
+
+async function failWorkflow(runId: string, fence: number, workerId: string) {
+  await prisma.workflowRun.updateMany({
+    where: { id: runId, fence, leaseOwner: workerId, status: "RUNNING" },
+    data: { status: "FAILED", leaseOwner: null, leaseUntil: null },
+  });
+}
+
+export async function runClaimedWorkflow(
+  workerId: string,
+  now: Date,
+  execute: (run: { id: string; fence: number; channelId: string }) => Promise<"known" | "unknown">,
+  amountMinor = 0,
+) {
+  const claimed = await claimWorkflow(workerId, now);
+  if (!claimed) return null;
+  const fence = await beginWorkflowExecution(claimed.id, claimed.fence, workerId);
+  if (fence === null) return null;
+  if (amountMinor > 0) {
+    try {
+      await reserveChannelCost(claimed.channelId, amountMinor);
+    } catch (error) {
+      await failWorkflow(claimed.id, fence, workerId);
+      throw error;
+    }
+  }
+  let outcome: "known" | "unknown";
+  try {
+    outcome = await execute({ id: claimed.id, fence, channelId: claimed.channelId });
+  } catch {
+    outcome = "unknown";
+  }
+  return completeWorkflow(claimed.id, fence, workerId, outcome);
+}
+
+export async function readChannelBudget(channelId: string) {
+  await requireChannel(channelId);
+  const budget = await prisma.channelBudget.findUnique({
+    where: { channelId },
+    select: { capMinor: true, reservedMinor: true },
+  });
+  return { capMinor: budget?.capMinor ?? 0, reservedMinor: budget?.reservedMinor ?? 0 };
+}
+
+export async function startPaidEffect(channelId: string, amountMinor: number, effect: () => Promise<void>) {
+  await reserveChannelCost(channelId, amountMinor);
+  await effect();
 }
 
 export async function reserveChannelCost(channelId: string, amountMinor: number) {

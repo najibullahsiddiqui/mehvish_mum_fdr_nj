@@ -13,6 +13,15 @@ it("lets only one worker claim a queued run", () => {
   expect(second.claimed).toBeNull();
 });
 
+it("keeps the claim after the browser closes and reclaims it on restart", () => {
+  const closed = claimNext([queued("run-1")], "worker-a", 1_000, 500);
+  expect(closed.runs[0]).toMatchObject({ status: "RUNNING", leaseOwner: "worker-a", fence: 1 });
+  expect(claimNext(closed.runs, "worker-b", 1_499, 500).claimed).toBeNull();
+  const restarted = claimNext(closed.runs, "worker-b", 1_500, 500);
+  expect(restarted.claimed).toMatchObject({ leaseOwner: "worker-b", fence: 2 });
+  expect(() => finishRun(restarted.claimed!, 1, "known")).toThrow(/Stale/);
+});
+
 it("reclaims a run after the worker lease expires", () => {
   const first = claimNext([queued("run-1")], "worker-a", 1_000, 500);
   const restarted = claimNext(first.runs, "worker-b", 1_500, 500);

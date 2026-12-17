@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiResponse } from "@/lib/types";
 
 type WorkflowRow = { id: string; kind: string; status: string };
+type BudgetRow = { capMinor: number; reservedMinor: number };
 
 async function workflowRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -17,10 +18,16 @@ async function workflowRequest<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function ChannelWorkflows(props: { channelId: string | null }) {
   const [rows, setRows] = useState<WorkflowRow[]>([]);
+  const [budget, setBudget] = useState<BudgetRow>({ capMinor: 0, reservedMinor: 0 });
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async (channelId: string) => {
-    setRows(await workflowRequest<WorkflowRow[]>(`/api/channels/${channelId}/workflows`));
+    const [nextRows, nextBudget] = await Promise.all([
+      workflowRequest<WorkflowRow[]>(`/api/channels/${channelId}/workflows`),
+      workflowRequest<BudgetRow>(`/api/channels/${channelId}/workflows/budget`),
+    ]);
+    setRows(nextRows);
+    setBudget(nextBudget);
   }, []);
 
   useEffect(() => {
@@ -58,7 +65,7 @@ export function ChannelWorkflows(props: { channelId: string | null }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="font-black">Workflow queue</h3>
-          <p className="mt-1 text-xs font-medium text-stone-500">A paused run stays put. The default budget cap is zero, so paid work cannot start.</p>
+          <p className="mt-1 text-xs font-medium text-stone-500">A paused run stays put. Cap {budget.capMinor}, reserved {budget.reservedMinor}. The default budget cap is zero, so paid work cannot start.</p>
         </div>
         <button type="button" onClick={() => void queue()} className="h-10 rounded-xl bg-stone-950 px-4 text-sm font-black text-white">Queue research</button>
       </div>

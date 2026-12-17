@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { claimWorkflow } from "@/lib/workflow/store";
+import { claimWorkflow, runClaimedWorkflow } from "@/lib/workflow/store";
 
 type Run = {
   id: string;
@@ -33,38 +33,54 @@ function claimable(run: Run, where: ClaimWhere) {
   });
 }
 
+function matchesRun(run: Run | null, where: { id: string; fence?: number; status?: string; leaseOwner?: string }) {
+  return !!run && run.id === where.id
+    && (where.fence === undefined || run.fence === where.fence)
+    && (where.status === undefined || run.status === where.status)
+    && (where.leaseOwner === undefined || run.leaseOwner === where.leaseOwner);
+}
+
+function snapshot(run: Run) {
+  return { ...run, createdAt: new Date(run.createdAt), leaseUntil: run.leaseUntil ? new Date(run.leaseUntil) : null };
+}
+
+async function updateMany(args: { where: { id: string; fence?: number; status?: string; leaseOwner?: string }; data: Partial<Run> }) {
+  const run = db.run;
+  const matches = matchesRun(run, args.where);
+  if (matches && run) db.run = { ...run, ...args.data };
+  const count = matches ? 1 : 0;
+  db.attempts.push({ fence: args.where.fence ?? -1, count });
+  return { count };
+}
+
+async function findUnique(args: { where: { id: string } }) {
+  const run = db.run;
+  if (!run || run.id !== args.where.id) return null;
+  return snapshot(run);
+}
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    workflowRun: { updateMany, findUnique },
     $transaction: async (work: (tx: {
       workflowRun: {
         findFirst: (args: { where: ClaimWhere }) => Promise<Run | null>;
-        updateMany: (args: { where: { id: string; fence: number; status: string }; data: Partial<Run> }) => Promise<{ count: number }>;
-        findUnique: (args: { where: { id: string } }) => Promise<Run | null>;
+        updateMany: typeof updateMany;
+        findUnique: typeof findUnique;
       };
     }) => Promise<Run | null>) => work({
       workflowRun: {
         findFirst: async ({ where }) => {
           const run = db.run;
           if (!run || !claimable(run, where)) return null;
-          const snapshot: Run = { ...run, createdAt: new Date(run.createdAt), leaseUntil: run.leaseUntil ? new Date(run.leaseUntil) : null };
+          const copy = snapshot(run);
           db.readers += 1;
           if (db.readers >= 2) db.releaseReads();
           await db.readsOpen;
-          return snapshot;
+          return copy;
         },
-        updateMany: async ({ where, data }) => {
-          const run = db.run;
-          const matches = !!run && run.id === where.id && run.fence === where.fence && run.status === where.status;
-          if (matches && run) db.run = { ...run, ...data };
-          const count = matches ? 1 : 0;
-          db.attempts.push({ fence: where.fence, count });
-          return { count };
-        },
-        findUnique: async ({ where }) => {
-          const run = db.run;
-          if (!run || run.id !== where.id) return null;
-          return { ...run, createdAt: new Date(run.createdAt), leaseUntil: run.leaseUntil ? new Date(run.leaseUntil) : null };
-        },
+        updateMany,
+        findUnique,
       },
     }),
   },
@@ -107,4 +123,42 @@ it("gives one queued run to only one of two concurrent claimWorkflow callers", a
   expect(db.attempts.map((attempt) => attempt.fence)).toEqual([0, 0]);
   expect(db.attempts.map((attempt) => attempt.count).sort()).toEqual([0, 1]);
   expect(db.run).toMatchObject({ fence: 1, leaseOwner: won[0]?.leaseOwner, status: "RUNNING" });
+});
+
+it("executes one claimed run on only one of two concurrent workers", async () => {
+  const now = new Date("2026-12-18T00:00:00.000Z");
+  db.run = {
+    id: "run-1",
+    channelId: "channel-a",
+    kind: "publish",
+    status: "QUEUED",
+    leaseOwner: null,
+    leaseUntil: null,
+    fence: 0,
+    outcome: null,
+    createdAt: new Date("2026-12-17T00:00:00.000Z"),
+  };
+  db.readers = 0;
+  db.attempts = [];
+  db.readsOpen = new Promise<void>((resolve) => {
+    db.releaseReads = resolve;
+  });
+
+  let executions = 0;
+  const results = await Promise.all([
+    runClaimedWorkflow("worker-a", now, async () => {
+      executions += 1;
+      return "known";
+    }),
+    runClaimedWorkflow("worker-b", now, async () => {
+      executions += 1;
+      return "known";
+    }),
+  ]);
+  const finished = results.filter((result) => result !== null);
+
+  expect(executions).toBe(1);
+  expect(finished).toHaveLength(1);
+  expect(finished[0]).toMatchObject({ id: "run-1", status: "COMPLETED", outcome: "known", fence: 2 });
+  expect(db.run).toMatchObject({ status: "COMPLETED", outcome: "known", fence: 2, leaseOwner: null });
 });

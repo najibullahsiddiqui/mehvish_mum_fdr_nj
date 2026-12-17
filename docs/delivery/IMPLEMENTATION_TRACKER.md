@@ -5,7 +5,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
 | CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
-| CP2-03 | IN_PROGRESS | Queue, pause/resume, lease reclaim, unknown outcome, and a zero default budget cap are implemented. `e840ce316809663f4d565b10bf2c3225125cf426` is a two-worker claim unit proof in `src/lib/workflow/store.test.ts`. `store.ts` is unchanged. Local Vitest 5 passed. This is not a live two-process database race. |
+| CP2-03 | DONE | Browser close/restart, two-worker execution, atomic caps, unknown outcome, and pause/resume are covered. The default budget cap stays zero. `src/lib/workflow/store.db.test.ts` runs PostgreSQL compare-and-set on `cp2_sql`. Full local Vitest: 251 passed, 7 skipped. |
 | CP2-04 | DONE | `b699c81ea4f337d87eabf88af1e3bb94e4b782df`. Manual and local-fixture adapters, channel-scoped source snapshots, ranking/dedup, and a grounded calendar. Exit tests passed: duplicate collapse, source restrictions, missing evidence blocks a factual claim. Channel discovery API refuses another channel's sources. No public fetch. |
 | CP2-05 | PLANNED | Standard/cinematic short and long-form production |
 | CP2-06 | DONE | Project status `upload_pack` and `uploaded`, and `POST /api/generate/upload-pack`, call `evaluateQuality`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval. Repair stays at two attempts. A changed revision id invalidates approval. A missing or failed quality report cannot produce `upload_pack`. Local Vitest quality and upload-pack route tests passed. No Instagram or YouTube publish. |
@@ -122,6 +122,10 @@ These commits are on origin/main. The tip at recording was `7562a6e8b60d2e05a3a9
 `33a37794fa60cc1f6aa2ca6de21ce91f1ae2868e` is the CP2-08 first slice: `src/lib/analytics/snapshots.ts` and `snapshots.test.ts`. A missing metric stays unavailable, an explicit 0 stays 0, sync is idempotent, and empty evidence blocks a proposal. Vitest 3 passed. No live platform sync. CP2-08 stays PLANNED.
 
 CP2-05, CP2-07, and CP2-09 stay PLANNED. These slices are not exit gates.
+
+### 18 December · CP2-03 exit
+
+CP2-03 exit tests passed. A claimed run stays in the database after the browser closes, and a restarted worker reclaims it only after the lease expires. Two workers execute one claimed run once. Pause and resume hold, an unknown outcome is not reclaimed, and the zero default cap blocks paid work. Concurrent reservations cannot pass the cap.
 
 ### 18 December · CP2-06 approval and publish handoff
 
