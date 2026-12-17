@@ -57,6 +57,8 @@ model ChannelProfile {
   projects           VideoProject[]
   policyVersions     ChannelPolicyVersion[]
   memories           ChannelMemoryEntry[]
+  workflowRuns       WorkflowRun[]
+  budget             ChannelBudget?
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 }
@@ -112,6 +114,30 @@ model SocialAccount {
   @@unique([channelId, platform, label])
   @@unique([platform, externalAccountId])
   @@index([channelId])
+}
+
+model WorkflowRun {
+  id         String         @id @default(cuid())
+  channelId  String
+  channel    ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  kind       String
+  status     String         @default("QUEUED")
+  leaseOwner String?
+  leaseUntil DateTime?
+  fence      Int            @default(0)
+  outcome    String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([channelId, status])
+}
+
+model ChannelBudget {
+  channelId     String         @id
+  channel       ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  capMinor      Int            @default(0)
+  reservedMinor Int            @default(0)
+  updatedAt     DateTime       @updatedAt
 }
 
 model RandomRoomsSeries {

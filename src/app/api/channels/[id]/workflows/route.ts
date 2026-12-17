@@ -1,0 +1,36 @@
+import { jsonOk, parseBody, routeError } from "@/lib/api";
+import { createWorkflow, listWorkflows } from "@/lib/workflow/store";
+import { z } from "zod";
+
+const createSchema = z.object({ kind: z.string().trim().min(1).max(40) }).strict();
+type RouteContext = { params: Promise<{ id: string }> };
+
+function present(run: { createdAt: Date; updatedAt: Date; leaseUntil: Date | null }) {
+  return {
+    ...run,
+    createdAt: run.createdAt.toISOString(),
+    updatedAt: run.updatedAt.toISOString(),
+    leaseUntil: run.leaseUntil?.toISOString() ?? null,
+  };
+}
+
+export async function GET(_request: Request, context: RouteContext) {
+  try {
+    const { id } = await context.params;
+    const runs = await listWorkflows(id);
+    return jsonOk(runs.map(present));
+  } catch (error) {
+    return routeError(error);
+  }
+}
+
+export async function POST(request: Request, context: RouteContext) {
+  try {
+    const { id } = await context.params;
+    const data = await parseBody(request, createSchema);
+    const run = await createWorkflow(id, data.kind);
+    return jsonOk(present(run), "Workflow queued.");
+  } catch (error) {
+    return routeError(error);
+  }
+}

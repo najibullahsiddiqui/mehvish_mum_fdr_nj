@@ -35,9 +35,12 @@ export function ChannelBrain(props: { channelId: string | null }) {
   useEffect(() => {
     const channelId = props.channelId;
     if (!channelId) return;
-    void load(channelId).catch((error: unknown) => {
-      setNotice(error instanceof Error ? error.message : "Could not load channel memory.");
-    });
+    const timer = window.setTimeout(() => {
+      void load(channelId).catch((error: unknown) => {
+        setNotice(error instanceof Error ? error.message : "Could not load channel memory.");
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [props.channelId, load]);
 
   async function addMemory() {

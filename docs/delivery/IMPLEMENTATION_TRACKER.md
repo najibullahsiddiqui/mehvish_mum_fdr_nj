@@ -5,7 +5,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
 | CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
-| CP2-03 | PLANNED | Durable workflow/budget |
+| CP2-03 | IN_PROGRESS | Queue, pause/resume, lease reclaim, unknown outcome, and a zero default budget cap are implemented. Two-worker and cap checks are unit-tested. |
 | CP2-04 | PLANNED | Discovery/research |
 | CP2-05 | PLANNED | Standard/cinematic short and long-form production |
 | CP2-06 | PLANNED | Quality controller |
