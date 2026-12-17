@@ -12,8 +12,8 @@ import { cp, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const SOURCE_DB = "cp2_f05_representative";
-const TARGET_DB = "cp2_local_restore";
+const SOURCE_DB: string = "cp2_f05_representative";
+const TARGET_DB: string = "cp2_local_restore";
 const FORBIDDEN_RESTORE_DBS = new Set([
   "creatorpilot",
   "postgres",
