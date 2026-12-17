@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { runLoggedJsonGeneration } from "@/lib/ai/generation-runner";
 import { CREATOR_SYSTEM_PROMPT, buildResearchPrompt } from "@/lib/ai/prompts";
 import { researchOutputSchema } from "@/lib/ai/schemas";
+import { loadChannelPromptContext } from "@/lib/channels/policy-store";
 import { jsonOk, parseBody, routeError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getProjectOrThrow, projectInclude } from "@/lib/project-query";
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
     const channelRecord = await prisma.channelProfile.findUnique({ where: { id: projectRecord.channelId } });
     const project = serializeProject(projectRecord);
     const channel = channelRecord ? serializeChannel(channelRecord) : null;
+    const policyContext = await loadChannelPromptContext(projectRecord.channelId);
 
     const result = await runLoggedJsonGeneration({
       featureName: "research_desk",
@@ -23,6 +25,7 @@ export async function POST(request: Request) {
       prompt: buildResearchPrompt({
         topic: project.topic,
         channel,
+        policyContext,
         notes: input.notes,
         referenceLinks: input.referenceLinks,
       }),

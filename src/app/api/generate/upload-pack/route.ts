@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { runLoggedJsonGeneration } from "@/lib/ai/generation-runner";
 import { CREATOR_SYSTEM_PROMPT, buildUploadPackPrompt } from "@/lib/ai/prompts";
 import { uploadPackOutputSchema } from "@/lib/ai/schemas";
+import { loadChannelPromptContext } from "@/lib/channels/policy-store";
 import { jsonOk, parseBody, routeError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getProjectOrThrow } from "@/lib/project-query";
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
       featureName: "upload_pack",
       projectId: project.id,
       system: CREATOR_SYSTEM_PROMPT,
-      prompt: buildUploadPackPrompt({ project, channel, notes: input.notes }),
+      prompt: buildUploadPackPrompt({ project, channel, policyContext: await loadChannelPromptContext(projectRecord.channelId), notes: input.notes }),
       schema: uploadPackOutputSchema,
       maxTokens: 3600,
     });

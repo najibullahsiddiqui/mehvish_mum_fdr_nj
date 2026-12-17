@@ -1,6 +1,7 @@
 import { runLoggedJsonGeneration } from "@/lib/ai/generation-runner";
 import { CREATOR_SYSTEM_PROMPT, buildPerformancePrompt } from "@/lib/ai/prompts";
 import { performanceOutputSchema } from "@/lib/ai/schemas";
+import { loadChannelPromptContext } from "@/lib/channels/policy-store";
 import { HttpError, jsonOk, parseBody, routeError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getProjectOrThrow } from "@/lib/project-query";
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
       prompt: buildPerformancePrompt({
         project,
         channel,
+        policyContext: await loadChannelPromptContext(projectRecord.channelId),
         metrics,
       }),
       schema: performanceOutputSchema,

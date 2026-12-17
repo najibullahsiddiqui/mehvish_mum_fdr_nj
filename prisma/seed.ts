@@ -174,6 +174,29 @@ async function main() {
     },
   });
 
+  const existingPolicy = await prisma.channelPolicyVersion.findFirst({ where: { channelId }, select: { id: true } });
+  if (!existingPolicy) {
+    await prisma.channelPolicyVersion.create({
+      data: {
+        channelId,
+        versionNumber: 1,
+        niche: "AI tools, software ideas, and digital business building in Hinglish.",
+        audience: "Indian creators, freelancers, developers, and small business owners.",
+        language: "Hinglish",
+        tone: "Practical, friendly, direct.",
+        videoStyle: "Desktop-first explainers, tutorials, workflows, and grounded business breakdowns.",
+        contentPillars: ["AI tools", "software ideas", "digital business building", "creator systems"],
+        ctaStyle: "Ask viewers to try one practical step and comment with their result or blocker.",
+        doNotSay: ["guaranteed income", "overnight success", "secret hack", "100% passive"],
+        competitorChannels: ["Fireship", "Ali Abdaal", "Think School", "Ishan Sharma"],
+        monetizationGoal: "Build trust first, then monetize through digital products, consulting, and affiliate tools.",
+        guidelines: "Stay practical. Do not promise income or overnight results.",
+        examples: ["A freelancer who forgets weekly follow-ups."],
+        note: "Initial channel policy",
+      },
+    });
+  }
+
   for (const { id, ...idea } of ideas) {
     await prisma.idea.upsert({
       where: { id },

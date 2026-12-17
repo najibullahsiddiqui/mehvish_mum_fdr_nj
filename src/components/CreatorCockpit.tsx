@@ -3,6 +3,7 @@
 import { BarChart3, Bot, ChevronRight, Clapperboard, Home, Lightbulb, Settings2, Sparkles, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChannelAccounts } from "@/components/ChannelAccounts";
+import { ChannelBrain } from "@/components/ChannelBrain";
 import { CreatorDashboard } from "@/components/CreatorDashboard";
 import { RandomRoomsStudio } from "@/components/random-rooms/RandomRoomsStudio";
 import type { ApiResponse, DashboardData, RandomRoomsEpisode } from "@/lib/types";
@@ -92,6 +93,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
                 {currentEpisode && progress ? <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm lg:p-6"><div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between"><div className="min-w-0"><div className="text-xs font-black uppercase tracking-[0.16em] text-stone-400">Continue production</div><div className="mt-1 truncate text-2xl font-black">{currentEpisode.code} · {currentEpisode.title}</div><div className="mt-2 text-sm font-bold text-stone-500">Next: {progress.step} · {progress.label}</div></div><button onClick={() => setWorkspace("random-rooms")} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-stone-950 px-5 text-sm font-black text-white">Continue <ChevronRight className="h-4 w-4" /></button></div><div className="mt-5 h-2.5 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full bg-stone-950" style={{ width: `${progress.percent}%` }} /></div><div className="mt-2 flex justify-between text-[11px] font-black text-stone-400"><span>{progress.percent}% workflow progress</span><span>{currentEpisode.status}</span></div></section> : null}
 
                 <ChannelAccounts channelId={dashboard.channel?.id || null} accounts={dashboard.accounts} onRefresh={refresh} />
+                <ChannelBrain key={dashboard.channel?.id || "sample"} channelId={dashboard.channel?.id || null} />
 
                 <section className="grid gap-4 md:grid-cols-4">
                   {[{ label: "Episodes", value: episodes.length, icon: Clapperboard }, { label: "Characters", value: series?.characters.length || 0, icon: Bot }, { label: "Rooms", value: series?.rooms.length || 0, icon: Home }, { label: "Creator Ideas", value: dashboard.ideas.length, icon: Lightbulb }].map((metric) => { const Icon = metric.icon; return <div key={metric.label} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div className="text-xs font-black uppercase tracking-wider text-stone-400">{metric.label}</div><Icon className="h-4 w-4 text-stone-400" /></div><div className="mt-3 text-3xl font-black">{metric.value}</div></div>; })}

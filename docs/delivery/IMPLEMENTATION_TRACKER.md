@@ -4,7 +4,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 |---|---|---|
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
 | CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
-| CP2-02 | PLANNED | Scoped AI memory and policy |
+| CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
 | CP2-03 | PLANNED | Durable workflow/budget |
 | CP2-04 | PLANNED | Discovery/research |
 | CP2-05 | PLANNED | Standard/cinematic short and long-form production |
@@ -104,3 +104,7 @@ The owner wrote "11ced8c -- PASS, reviewed by me". Login and publishing are defe
 ### 13 December · CP2-01 closed
 
 The owner directed CP2-01 to be finished and marked done. The cockpit switches channels. Ideas, projects, research, scripts, thumbnails, upload packs, performance, and markdown export require the owning channel, and a direct id for another channel returns 404. Instagram and YouTube connect and revoke as labels, and a token or password on that request is rejected. Login and auth-negative tests remain deferred by CP2-D13. Verified external credentials remain CP2-R02 work for CP2-07. Random Rooms remains the shared CP2-05 studio. Closure commit `02624a6fe6b6f230a6eb85ffe1e0eb59a078f714`, [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913) passed. This close does not replace the CP2-00 acceptance of `11ced8c`.
+
+### 17 December · CP2-02 channel memory
+
+Each channel keeps immutable policy versions. Saving the channel profile writes the next version when the fields change. Rollback copies an earlier version forward and restores the live profile. Memory notes are channel-scoped. Generation prompts receive that policy and memory as untrusted data. A note from another channel is omitted. The same policy and notes render the same context twice. Login stays deferred. CP2-03 is next.

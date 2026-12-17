@@ -25,6 +25,12 @@ export const CREATOR_SYSTEM_PROMPT = [
   "Return only valid JSON with no markdown fences, no comments, and no prose outside JSON.",
 ].join(" ");
 
+function channelSection(channel: PromptChannel | null, policyContext?: string) {
+  const context = policyContext?.trim();
+  if (context) return context;
+  return channelBlock(channel);
+}
+
 function channelBlock(channel: PromptChannel | null) {
   if (!channel) {
     return "No channel profile is saved yet. Use a practical, friendly, direct creator voice.";
@@ -67,6 +73,7 @@ function projectBlock(project: PromptProject) {
 export function buildResearchPrompt(input: {
   topic: string;
   channel: PromptChannel | null;
+  policyContext?: string;
   notes?: string;
   referenceLinks?: string[];
 }) {
@@ -74,7 +81,7 @@ export function buildResearchPrompt(input: {
 Create a research brief for this YouTube video.
 
 Channel profile:
-${channelBlock(input.channel)}
+${channelSection(input.channel, input.policyContext)}
 
 Topic: ${input.topic}
 Creator notes: ${input.notes || "None"}
@@ -97,6 +104,7 @@ Return JSON in this exact shape:
 export function buildScriptPrompt(input: {
   project: PromptProject;
   channel: PromptChannel | null;
+  policyContext?: string;
   scriptType: ScriptType;
   notes?: string;
 }) {
@@ -112,7 +120,7 @@ export function buildScriptPrompt(input: {
 ${typeInstructions[input.scriptType]}
 
 Channel profile:
-${channelBlock(input.channel)}
+${channelSection(input.channel, input.policyContext)}
 
 Project:
 ${projectBlock(input.project)}
@@ -145,13 +153,14 @@ Return JSON in this exact shape:
 export function buildThumbnailPrompt(input: {
   project: PromptProject;
   channel: PromptChannel | null;
+  policyContext?: string;
   notes?: string;
 }) {
   return `
 Generate thumbnail strategy for this YouTube project.
 
 Channel profile:
-${channelBlock(input.channel)}
+${channelSection(input.channel, input.policyContext)}
 
 Project:
 ${projectBlock(input.project)}
@@ -172,13 +181,14 @@ Return JSON in this exact shape:
 export function buildUploadPackPrompt(input: {
   project: PromptProject;
   channel: PromptChannel | null;
+  policyContext?: string;
   notes?: string;
 }) {
   return `
 Create an upload-ready YouTube metadata pack.
 
 Channel profile:
-${channelBlock(input.channel)}
+${channelSection(input.channel, input.policyContext)}
 
 Project:
 ${projectBlock(input.project)}
@@ -203,13 +213,14 @@ Return JSON in this exact shape:
 export function buildPerformancePrompt(input: {
   project: PromptProject;
   channel: PromptChannel | null;
+  policyContext?: string;
   metrics: Record<string, unknown>;
 }) {
   return `
 Analyze this published YouTube video's manual performance journal and generate improvement notes plus next video ideas.
 
 Channel profile:
-${channelBlock(input.channel)}
+${channelSection(input.channel, input.policyContext)}
 
 Project:
 ${projectBlock(input.project)}

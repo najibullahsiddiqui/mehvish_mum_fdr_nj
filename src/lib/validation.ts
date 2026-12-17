@@ -411,6 +411,19 @@ export const randomRoomsEpisodePlanGenerateSchema = z.object({
   notes: z.string().trim().max(2400).optional(),
 });
 
+export const memoryCreateSchema = z
+  .object({
+    kind: z.enum(["guideline", "example", "exclusion", "note"]),
+    body: z.string().trim().min(1).max(2000),
+  })
+  .strict();
+
+export const policyRollbackSchema = z
+  .object({
+    versionId: z.string().trim().min(1),
+  })
+  .strict();
+
 export const accountConnectSchema = z
   .object({
     platform: z.enum(["instagram", "youtube"]),

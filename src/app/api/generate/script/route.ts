@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { runLoggedJsonGeneration } from "@/lib/ai/generation-runner";
 import { CREATOR_SYSTEM_PROMPT, buildScriptPrompt } from "@/lib/ai/prompts";
 import { scriptOutputSchema, type ScriptOutput } from "@/lib/ai/schemas";
+import { loadChannelPromptContext } from "@/lib/channels/policy-store";
 import { jsonOk, parseBody, routeError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getProjectOrThrow } from "@/lib/project-query";
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     const channelRecord = await prisma.channelProfile.findUnique({ where: { id: projectRecord.channelId } });
     const project = serializeProject(projectRecord);
     const channel = channelRecord ? serializeChannel(channelRecord) : null;
+    const policyContext = await loadChannelPromptContext(projectRecord.channelId);
 
     const result = await runLoggedJsonGeneration({
       featureName: "script_studio",
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
       prompt: buildScriptPrompt({
         project,
         channel,
+        policyContext,
         scriptType: input.scriptType,
         notes: input.notes,
       }),

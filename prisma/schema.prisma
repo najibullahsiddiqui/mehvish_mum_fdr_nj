@@ -55,8 +55,47 @@ model ChannelProfile {
   accounts           SocialAccount[]
   ideas              Idea[]
   projects           VideoProject[]
+  policyVersions     ChannelPolicyVersion[]
+  memories           ChannelMemoryEntry[]
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
+}
+
+model ChannelPolicyVersion {
+  id                 String         @id @default(cuid())
+  channelId          String
+  channel            ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  versionNumber      Int
+  niche              String
+  language           String
+  audience           String
+  tone               String
+  videoStyle         String
+  contentPillars     String[]
+  ctaStyle           String
+  doNotSay           String[]
+  competitorChannels String[]
+  monetizationGoal   String
+  guidelines         String         @default("")
+  examples           String[]       @default([])
+  note               String         @default("")
+  createdAt          DateTime       @default(now())
+
+  @@unique([channelId, versionNumber])
+  @@index([channelId])
+}
+
+model ChannelMemoryEntry {
+  id        String         @id @default(cuid())
+  channelId String
+  channel   ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  kind      String
+  body      String
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([channelId, active])
 }
 
 model SocialAccount {
