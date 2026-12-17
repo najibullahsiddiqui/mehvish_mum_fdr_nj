@@ -8,7 +8,7 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-03 | IN_PROGRESS | Queue, pause/resume, lease reclaim, unknown outcome, and a zero default budget cap are implemented. `e840ce316809663f4d565b10bf2c3225125cf426` is a two-worker claim unit proof in `src/lib/workflow/store.test.ts`. `store.ts` is unchanged. Local Vitest 5 passed. This is not a live two-process database race. |
 | CP2-04 | PLANNED | First slice only. `c6ec159adcd3bfc93f00d1fa70cdac21e76ec935`: `src/lib/discovery/sources.ts` and `sources.test.ts`. Duplicate collapse, allowlist, ranking, untrusted source data, evidence block. Local Vitest 5 passed. Calendar and live adapters are not done. |
 | CP2-05 | PLANNED | Standard/cinematic short and long-form production |
-| CP2-06 | PLANNED | First slice only. `7562a6e8b60d2e05a3a9d5629e1c67261ce8591f`: `src/lib/quality/gates.ts` and `gates.test.ts`. Fixture checks only, no ffprobe and no real media. Local Vitest 14 passed. |
+| CP2-06 | IN_PROGRESS | Project status `upload_pack` and `uploaded` call `evaluateQuality`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval. Repair stays at two attempts. A changed revision id invalidates approval. Local Vitest quality decision tests passed. No Instagram or YouTube publish. Open: `POST /api/generate/upload-pack` still writes `upload_pack` without `evaluateQuality`. |
 | CP2-07 | PLANNED | Instagram + YouTube Shorts + long-form release |
 | CP2-08 | PLANNED | First slice only. `33a37794fa60cc1f6aa2ca6de21ce91f1ae2868e`: `src/lib/analytics/snapshots.ts` and `snapshots.test.ts`. Missing metric stays unavailable, explicit 0 stays 0, idempotent sync, empty evidence blocks a proposal. Local Vitest 3 passed. No live platform sync. |
 | CP2-09 | PLANNED | Production operations and pilot |
@@ -122,3 +122,7 @@ These commits are on origin/main. The tip at recording was `7562a6e8b60d2e05a3a9
 `33a37794fa60cc1f6aa2ca6de21ce91f1ae2868e` is the CP2-08 first slice: `src/lib/analytics/snapshots.ts` and `snapshots.test.ts`. A missing metric stays unavailable, an explicit 0 stays 0, sync is idempotent, and empty evidence blocks a proposal. Vitest 3 passed. No live platform sync. CP2-08 stays PLANNED.
 
 CP2-05, CP2-07, and CP2-09 stay PLANNED. These slices are not exit gates.
+
+### 18 December · CP2-06 approval and publish handoff
+
+A project status change into `upload_pack` or `uploaded` now runs `evaluateQuality` before the update. Corrupt, clipped, unsupported, and unlicensed fixtures block approval, repair stays at two attempts, and a changed revision id invalidates approval. Local Vitest passed those cases. This path does not publish to Instagram or YouTube. CP2-06 stays IN_PROGRESS because upload pack generation still writes `upload_pack` without `evaluateQuality`.
