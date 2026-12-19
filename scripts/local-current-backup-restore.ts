@@ -10,12 +10,19 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { cp, mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { resolveStorageConfig } from "../src/lib/storage/config";
 
 const TARGET_DB = "cp2_local_restore";
 const FORBIDDEN = new Set(["creatorpilot", "postgres", "aiims_qb", "egms", "ssc", "sai_construction"]);
-const BACKUP_ROOT = path.resolve("local-backups", "current");
+function backupRoot() {
+  return resolveStorageConfig().backupRoot;
+}
+function mediaRoot() {
+  return resolveStorageConfig().mediaRoot;
+}
+const BACKUP_ROOT = path.join(backupRoot(), "current");
 const MEDIA_BACKUP = path.join(BACKUP_ROOT, "media");
-const MEDIA_RESTORE = path.resolve("local-backups", "restore-media");
+const MEDIA_RESTORE = path.join(backupRoot(), "restore-media");
 const DUMP_PATH = path.join(BACKUP_ROOT, "creatorpilot.sql");
 
 function loadDatabaseUrl() {
@@ -87,10 +94,16 @@ async function backup() {
   await writeFile(DUMP_PATH, sanitized);
   const dumpChecksum = createHash("sha256").update(sanitized).digest("hex");
 
-  if (existsSync("outputs")) {
+  if (existsSync(mediaRoot())) {
     await mkdir(MEDIA_BACKUP, { recursive: true });
-    await cp("outputs", MEDIA_BACKUP, { recursive: true });
+    await cp(mediaRoot(), MEDIA_BACKUP, { recursive: true });
   }
+  const manifest = {
+    createdAt: new Date().toISOString(),
+    mediaRoot: mediaRoot(),
+    files: await hashTree(MEDIA_BACKUP),
+  };
+  await writeFile(path.join(BACKUP_ROOT, "media-manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
   await assertCreatorpilotPresent(psql, connection, pgEnv);
   const evidence = {

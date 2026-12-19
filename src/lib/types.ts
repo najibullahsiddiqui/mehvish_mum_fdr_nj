@@ -82,6 +82,7 @@ export type ChannelProfile = {
   doNotSay: string[];
   competitorChannels: string[];
   monetizationGoal: string;
+  defaultQualityProfile?: string;
   createdAt: string;
   updatedAt: string;
 };

@@ -26,7 +26,36 @@ function Import-LocalEnv($path) {
 if (-not (Test-Path ".env")) { Fail ".env is missing. Copy .env.example and set DATABASE_URL for the local creatorpilot database." }
 
 Import-LocalEnv ".env"
+if (Test-Path ".creatorpilot\machine.json") {
+  $machine = Get-Content ".creatorpilot\machine.json" -Raw | ConvertFrom-Json
+  $storageKeys = @(
+    "CREATORPILOT_STORAGE_ROOT",
+    "MODEL_STORAGE_ROOT",
+    "MEDIA_ROOT",
+    "OUTPUT_ROOT",
+    "CACHE_ROOT",
+    "BACKUP_ROOT",
+    "TEMP_ROOT"
+  )
+  $machine.PSObject.Properties | ForEach-Object {
+    if ($storageKeys -contains $_.Name -or -not (Test-Path "Env:$($_.Name)")) {
+      Set-Item -Path "Env:$($_.Name)" -Value ([string]$_.Value)
+    }
+  }
+}
 if (-not $env:DATABASE_URL) { Fail "DATABASE_URL is not set in .env." }
+if ($env:CREATORPILOT_STORAGE_ROOT) {
+  $marker = Join-Path $env:CREATORPILOT_STORAGE_ROOT ".creatorpilot-storage"
+  if (-not (Test-Path $marker)) {
+    Write-Host "WARNING: External storage is disconnected or uninitialized: $($env:CREATORPILOT_STORAGE_ROOT)" -ForegroundColor Yellow
+    Write-Host "Reconnect the drive or run npm run local:storage:init. Generation and rendering will stay blocked. Existing database records are preserved."
+  } elseif (-not $env:OLLAMA_MODELS) {
+    $env:OLLAMA_MODELS = Join-Path $env:CREATORPILOT_STORAGE_ROOT "models\ollama"
+    $env:HF_HOME = Join-Path $env:CREATORPILOT_STORAGE_ROOT "cache\huggingface"
+    $env:HF_HUB_CACHE = Join-Path $env:HF_HOME "hub"
+    $env:TORCH_HOME = Join-Path $env:CREATORPILOT_STORAGE_ROOT "cache\torch"
+  }
+}
 
 Write-Host "Checking PostgreSQL..."
 $pg = Get-Service -Name "postgresql*" -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Running" }

@@ -2,6 +2,7 @@ import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { HttpError } from "@/lib/api";
 import { getMediaRoot, type MediaEnv } from "./storage";
+import { remapStoredMediaPath } from "@/lib/storage/remap";
 
 function isDescendant(root: string, target: string) {
   const relative = path.relative(root, target);
@@ -12,7 +13,7 @@ function isDescendant(root: string, target: string) {
 // containment alone is insufficient when a directory or file is a symlink.
 export async function resolveExistingMediaFile(filePath: string, env: MediaEnv = process.env) {
   const root = getMediaRoot(env);
-  const candidate = path.resolve(filePath);
+  const candidate = path.resolve(remapStoredMediaPath(filePath, env));
   if (!isDescendant(root, candidate)) {
     throw new HttpError("Media asset path is outside MEDIA_ROOT.", 403);
   }

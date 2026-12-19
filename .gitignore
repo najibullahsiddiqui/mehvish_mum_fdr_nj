@@ -10,5 +10,16 @@ dist
 coverage
 outputs
 local-backups
+.creatorpilot
+CreatorPilot-Storage
+*.gguf
+*.safetensors
+*.ckpt
+*.pt
+*.bin
+*.onnx
+/models
+/cache
 *.log
 !.env.example
+tsconfig.tsbuildinfo

@@ -5,6 +5,8 @@ import { buildStoredZip } from "@/lib/export/zip";
 import { resolveMediaPath } from "@/lib/media/storage";
 import { prisma } from "@/lib/prisma";
 import { approveVerifiedRevision } from "@/lib/quality/verify-media";
+import { remapStoredMediaPath } from "@/lib/storage/remap";
+import { resolveLLMProviderId } from "@/lib/providers/config";
 
 const PLACEMENTS = ["instagram_reels", "youtube_shorts", "youtube_longform"] as const;
 export type ExportPlacement = (typeof PLACEMENTS)[number];
@@ -49,14 +51,18 @@ export async function createExportHandoff(input: {
     revisionId: render.revisionId,
     checksum: render.checksum,
     published: false,
+    llmProvider: resolveLLMProviderId(process.env),
+    llmModel: process.env.OLLAMA_MODEL || process.env.CLAUDE_MODEL || "creatorpilot-mock",
+    qualityProfile: process.env.CONTENT_QUALITY_PROFILE || "lightweight_local",
+    voiceSource: render.voiceSource,
     note: "Export only. This package is not a publication.",
   };
 
   const files: Array<{ name: string; source: string | null; data?: Buffer }> = [
-    { name: "video.mp4", source: render.outputPath },
-    { name: "thumbnail.jpg", source: render.thumbnailPath },
-    { name: "captions.srt", source: render.captionsPath },
-    { name: "manifest.json", source: render.manifestPath },
+    { name: "video.mp4", source: render.outputPath ? remapStoredMediaPath(render.outputPath) : null },
+    { name: "thumbnail.jpg", source: render.thumbnailPath ? remapStoredMediaPath(render.thumbnailPath) : null },
+    { name: "captions.srt", source: render.captionsPath ? remapStoredMediaPath(render.captionsPath) : null },
+    { name: "manifest.json", source: render.manifestPath ? remapStoredMediaPath(render.manifestPath) : null },
   ];
   const zipFiles: Array<{ name: string; data: Buffer }> = [];
   for (const file of files) {

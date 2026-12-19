@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import "@/lib/env/load-local-env";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;

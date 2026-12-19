@@ -2,8 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { renderStandardProject } from "@/lib/production/standard-render";
 import { verifyProjectMedia } from "@/lib/quality/verify-media";
 import { createExportHandoff } from "@/lib/export/handoff";
-import { runLoggedJsonGeneration } from "@/lib/ai/generation-runner";
+import { runLoggedRoleJsonGeneration } from "@/lib/ai/generation-runner";
 import { runRetentionScriptPipeline } from "@/lib/script/pipeline";
+import { checkTopicOriginality } from "@/lib/brain/originality";
+import { retrieveApprovedLessons, retrieveSimilarScripts } from "@/lib/brain/retrieval";
+import { buildHookTitleThumbnailVariants } from "@/lib/script/variants";
+import { critiqueRubricSchema } from "@/lib/script/critic";
 import { CREATOR_SYSTEM_PROMPT, buildResearchPrompt, buildScriptPrompt, buildUploadPackPrompt } from "@/lib/ai/prompts";
 import { researchOutputSchema, scriptOutputSchema, uploadPackOutputSchema, type ScriptOutput } from "@/lib/ai/schemas";
 import { loadChannelPromptContext } from "@/lib/channels/policy-store";
@@ -11,6 +15,10 @@ import { serializeChannel, serializeProject } from "@/lib/serializers";
 import { getProjectOrThrow } from "@/lib/project-query";
 import type { Prisma } from "@/generated/prisma/client";
 import { claimWorkflow, completeWorkflow, beginWorkflowExecution, renewWorkflowLease } from "@/lib/workflow/store";
+import { acquireResource, releaseResource } from "@/lib/resources/manager";
+import { assertStorageWritable } from "@/lib/storage/guard";
+import { resolveLLMProviderId } from "@/lib/providers/config";
+import { assertGenuineTextGeneration, resolveChannelQualityProfile } from "@/lib/ai/quality-profiles";
 
 export const PRODUCE_STEPS = ["research", "script", "render", "quality", "upload_pack", "export"] as const;
 export type ProduceStep = (typeof PRODUCE_STEPS)[number];
@@ -55,11 +63,21 @@ async function markStep(runId: string, name: string, status: string, error?: str
 async function runResearch(projectId: string, channelId: string) {
   const projectRecord = await getProjectOrThrow(projectId, channelId);
   if (projectRecord.researchBriefs.length > 0) return { reused: true, id: projectRecord.researchBriefs[0].id };
+  const originality = await checkTopicOriginality({
+    channelId,
+    topic: projectRecord.topic,
+    templateId: projectRecord.videoType.toLowerCase().includes("long") ? "explainer-long" : "educational-short",
+    overrideReason: projectRecord.notes?.includes("originality-override:") ? projectRecord.notes : null,
+  });
+  if (originality.decision === "block") {
+    throw new Error(originality.message);
+  }
   const channelRecord = await prisma.channelProfile.findUnique({ where: { id: channelId } });
   const project = serializeProject(projectRecord);
   const channel = channelRecord ? serializeChannel(channelRecord) : null;
-  const result = await runLoggedJsonGeneration({
+  const result = await runLoggedRoleJsonGeneration({
     featureName: "research_desk",
+    role: "draft",
     projectId,
     system: CREATOR_SYSTEM_PROMPT,
     prompt: buildResearchPrompt({
@@ -99,8 +117,11 @@ async function runScript(projectId: string, channelId: string) {
   const project = serializeProject(projectRecord);
   const channel = channelRecord ? serializeChannel(channelRecord) : null;
   const scriptType = project.videoType.toLowerCase().includes("short") ? "shorts" : "long_form";
-  const result = await runLoggedJsonGeneration({
+  const lessons = await retrieveApprovedLessons(channelId, project.topic);
+  const similar = await retrieveSimilarScripts(channelId, project.topic);
+  const result = await runLoggedRoleJsonGeneration({
     featureName: "script_studio",
+    role: "draft",
     projectId,
     system: CREATOR_SYSTEM_PROMPT,
     prompt: buildScriptPrompt({
@@ -108,11 +129,30 @@ async function runScript(projectId: string, channelId: string) {
       channel,
       policyContext: await loadChannelPromptContext(channelId),
       scriptType,
+      lessons: lessons.map((item) => item.lesson),
+      avoidRepeating: similar.map((row) => row.script.hook),
     }),
     schema: scriptOutputSchema,
     maxTokens: 5000,
   });
   const output = result.data;
+  let criticLabel: "llm" | "heuristic" = "heuristic";
+  if (!result.isMock) {
+    try {
+      await runLoggedRoleJsonGeneration({
+        featureName: "script_studio",
+        role: "critic",
+        projectId,
+        system: CREATOR_SYSTEM_PROMPT,
+        prompt: `Score this script with the retention rubric. Return JSON only.\n${JSON.stringify({ hook: output.hook, intro: output.intro, sections: output.sections })}`,
+        schema: critiqueRubricSchema,
+        maxTokens: 800,
+      });
+      criticLabel = "llm";
+    } catch {
+      criticLabel = "heuristic";
+    }
+  }
   const retention = await runRetentionScriptPipeline({
     projectId,
     templateId: scriptType === "shorts" ? "educational-short" : "explainer-long",
@@ -127,20 +167,44 @@ async function runScript(projectId: string, channelId: string) {
     ],
     persist: true,
   });
+  const variants = buildHookTitleThumbnailVariants({ topic: project.topic, hook: retention.hook });
+  const finalPass = await runLoggedRoleJsonGeneration({
+    featureName: "script_studio",
+    role: "final",
+    projectId,
+    system: CREATOR_SYSTEM_PROMPT,
+    prompt: buildScriptPrompt({
+      project,
+      channel,
+      policyContext: await loadChannelPromptContext(channelId),
+      scriptType,
+      notes: `Keep this hook unless it is weaker than the draft: ${retention.hook}`,
+      lessons: lessons.map((item) => item.lesson),
+      avoidRepeating: similar.map((row) => row.script.hook),
+    }),
+    schema: scriptOutputSchema,
+    maxTokens: 5000,
+  });
+  const finalOutput = finalPass.data;
   const script = await prisma.scriptVersion.create({
     data: {
       projectId,
       scriptType,
-      versionName: "Workflow draft",
+      versionName: result.isMock ? "Workflow draft (MOCK OUTPUT)" : "Workflow draft",
       hook: retention.hook,
-      intro: output.intro,
-      body: sectionsToBody(output),
-      cta: output.cta,
-      outro: output.outro,
-      visualNotes: output.visualNotes,
-      onScreenText: output.onScreenText,
-      contentMarkdown: output.markdown,
-      structuredOutput: output as Prisma.InputJsonValue,
+      intro: finalOutput.intro || output.intro,
+      body: sectionsToBody(finalOutput.sections?.length ? finalOutput : output),
+      cta: finalOutput.cta || output.cta,
+      outro: finalOutput.outro || output.outro,
+      visualNotes: finalOutput.visualNotes || output.visualNotes,
+      onScreenText: finalOutput.onScreenText || output.onScreenText,
+      contentMarkdown: finalOutput.markdown || output.markdown,
+      structuredOutput: {
+        ...(finalOutput as object),
+        variants,
+        llmLabel: result.isMock ? "mock" : "genuine",
+        criticLabel,
+      } as Prisma.InputJsonValue,
       beatsJson: retention.beats,
       templateId: retention.templateId,
       critiqueSummary: retention.finalRubric,
@@ -156,8 +220,9 @@ async function runUploadPack(projectId: string, channelId: string) {
   const channelRecord = await prisma.channelProfile.findUnique({ where: { id: channelId } });
   const project = serializeProject(projectRecord);
   const channel = channelRecord ? serializeChannel(channelRecord) : null;
-  const result = await runLoggedJsonGeneration({
+  const result = await runLoggedRoleJsonGeneration({
     featureName: "upload_pack",
+    role: "final",
     projectId,
     system: CREATOR_SYSTEM_PROMPT,
     prompt: buildUploadPackPrompt({
@@ -193,6 +258,7 @@ export async function executeProduceRun(run: { id: string; channelId: string; pr
   if (!run.projectId) throw new Error("A produce workflow needs a project.");
   const steps = await ensureSteps(run.id);
   const project = await prisma.videoProject.findUnique({ where: { id: run.projectId }, select: { videoType: true } });
+  const channel = await prisma.channelProfile.findUnique({ where: { id: run.channelId }, select: { defaultQualityProfile: true } });
   const format = project?.videoType.toLowerCase().includes("long") ? "long" : "short";
 
   for (const step of steps) {
@@ -208,10 +274,23 @@ export async function executeProduceRun(run: { id: string; channelId: string; pr
 
     await markStep(run.id, step.name, "RUNNING");
     try {
+      await assertStorageWritable();
       let checkpoint: Prisma.InputJsonValue = {};
+      if (step.name === "research" || step.name === "script") {
+        assertGenuineTextGeneration({
+          providerId: resolveLLMProviderId(process.env),
+          profile: resolveChannelQualityProfile(channel?.defaultQualityProfile),
+        });
+        await acquireResource({
+          kind: "llm",
+          modelId: process.env.OLLAMA_MODEL?.trim() || resolveLLMProviderId(process.env),
+          estimatedRamGb: resolveLLMProviderId(process.env) === "mock" ? 0 : 2.5,
+        });
+      }
       if (step.name === "research") checkpoint = await runResearch(run.projectId, run.channelId);
       else if (step.name === "script") checkpoint = await runScript(run.projectId, run.channelId);
       else if (step.name === "render") {
+        await releaseResource("llm");
         const existing = await prisma.projectRender.findFirst({ where: { projectId: run.projectId }, orderBy: { createdAt: "desc" } });
         checkpoint = existing
           ? { reused: true, id: existing.id }
@@ -221,7 +300,15 @@ export async function executeProduceRun(run: { id: string; channelId: string; pr
         if (!verified.evaluation.pass) {
           throw new Error(verified.evaluation.failures.map((failure) => failure.message).join(" "));
         }
-        checkpoint = { reportId: verified.report.id, passed: true };
+        if (verified.measured && !verified.measured.passed) {
+          throw new Error(
+            verified.measured.checks
+              .filter((check) => !check.pass)
+              .map((check) => `${check.code} failed`)
+              .join(" "),
+          );
+        }
+        checkpoint = { reportId: verified.report.id, passed: true, measuredPassed: verified.measured?.passed ?? null };
       } else if (step.name === "upload_pack") checkpoint = await runUploadPack(run.projectId, run.channelId);
       else if (step.name === "export") {
         const placement = format === "long" ? "youtube_longform" : "youtube_shorts";

@@ -6,7 +6,7 @@ import { ChannelAccounts } from "@/components/ChannelAccounts";
 import { ChannelBrain } from "@/components/ChannelBrain";
 import { ChannelWorkflows } from "@/components/ChannelWorkflows";
 import { CreatorDashboard } from "@/components/CreatorDashboard";
-import { ChannelAnalyticsPanel, ChannelDiscoveryPanel, CreativeDirectorPanel, LocalHealthPanel } from "@/components/LocalStudioPanels";
+import { ChannelAnalyticsPanel, ChannelDiscoveryPanel, ChannelExperimentPanel, CreativeDirectorPanel, LocalHealthPanel, StorageHardwarePanel } from "@/components/LocalStudioPanels";
 import { RandomRoomsStudio } from "@/components/random-rooms/RandomRoomsStudio";
 import type { ApiResponse, DashboardData, RandomRoomsEpisode } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -98,9 +98,11 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
                 <ChannelBrain key={dashboard.channel?.id || "sample"} channelId={dashboard.channel?.id || null} />
                 <ChannelWorkflows key={`wf-${dashboard.channel?.id || "sample"}`} channelId={dashboard.channel?.id || null} projects={dashboard.projects.map((project) => ({ id: project.id, topic: project.topic }))} />
                 <LocalHealthPanel />
+                <StorageHardwarePanel />
                 <CreativeDirectorPanel channelId={dashboard.channel?.id || null} />
                 <ChannelDiscoveryPanel channelId={dashboard.channel?.id || null} />
                 <ChannelAnalyticsPanel channelId={dashboard.channel?.id || null} />
+                <ChannelExperimentPanel channelId={dashboard.channel?.id || null} />
 
                 <section className="grid gap-4 md:grid-cols-4">
                   {[{ label: "Episodes", value: episodes.length, icon: Clapperboard }, { label: "Characters", value: series?.characters.length || 0, icon: Bot }, { label: "Rooms", value: series?.rooms.length || 0, icon: Home }, { label: "Creator Ideas", value: dashboard.ideas.length, icon: Lightbulb }].map((metric) => { const Icon = metric.icon; return <div key={metric.label} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><div className="text-xs font-black uppercase tracking-wider text-stone-400">{metric.label}</div><Icon className="h-4 w-4 text-stone-400" /></div><div className="mt-3 text-3xl font-black">{metric.value}</div></div>; })}

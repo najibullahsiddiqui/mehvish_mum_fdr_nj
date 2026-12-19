@@ -75,9 +75,13 @@ export class OllamaLLMProvider implements LLMProvider {
           prompt: options.prompt,
           stream: false,
           format: "json",
+          keep_alive: process.env.OLLAMA_KEEP_ALIVE?.trim() || "5m",
           options: {
             temperature: options.temperature ?? 0.4,
             num_predict: options.maxTokens,
+            ...(process.env.CREATORPILOT_OLLAMA_NUM_GPU?.trim()
+              ? { num_gpu: Number(process.env.CREATORPILOT_OLLAMA_NUM_GPU) }
+              : {}),
           },
         }),
       });
