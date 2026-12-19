@@ -13,7 +13,9 @@ npx prisma migrate deploy
 npm run local:start
 ```
 
-`npm run local:start` loads `.env`, checks PostgreSQL, FFmpeg, and Windows speech, then starts the app and worker at `http://localhost:3132` with `npm.cmd`. It does not apply migrations. If `LLM_PROVIDER` is still unset after loading `.env`, the launcher sets it to `mock`. Stop the printed process IDs when finished.
+`npm run local:start` loads `.env` and `.creatorpilot/machine.json`, checks PostgreSQL, FFmpeg, and Windows speech, then starts the app and worker at `http://localhost:3132` with `npm.cmd`. It does not apply migrations. If `LLM_PROVIDER` is still unset after loading `.env`, the launcher sets it to `mock`. Stop the printed process IDs when finished.
+
+New workstation: `npm run local:setup`. Hardware: `npm run local:hardware`. Storage init/validate: `npm run local:storage:init`, `npm run local:storage:validate`. Model discovery: `npm run local:models`. See [docs/WORKSTATION_MIGRATION_GUIDE.md](../WORKSTATION_MIGRATION_GUIDE.md).
 
 Manual alternative:
 

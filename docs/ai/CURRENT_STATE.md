@@ -1,42 +1,38 @@
 # Current state
 
-Verified 2026-12-19 on this workstation. Git HEAD remains `23e515d8225904235b0ad1186d97b7d71674b17d`. The working tree also contains uncommitted knowledge, documentation, and local-ops fixes from this reconciliation. No phase is owner-accepted by this verification.
+Verified 2026-12-20 on this workstation after the portable storage and hardware pass. Previous creative-intelligence work remains in the tree. No phase is owner-accepted by this verification.
 
-## Verified 2026-12-19
+## Verified 2026-12-20
 
 - Typecheck PASS. Lint PASS with 7 warnings. Prisma schema valid.
-- `npm test`: 278 passed, 11 skipped. Isolated `cp2_sql` tests: 9 passed.
-- Production build PASS, with 4 Turbopack filesystem-tracing warnings.
-- Local start, after the `npm.cmd` launcher fix: database, FFmpeg, Windows speech, mock LLM.
-- Produce workflow `cmxuop8cp0001xktkenukt55e` completed. Short render used Windows speech. Export ZIP was written with `published: false`.
-- Backup dumped `creatorpilot`. Restore wrote disposable `cp2_local_restore` with matching counts `projects=12, episodes=2, renders=12` and 432 media files. `creatorpilot` was preserved.
-- Disk free on `C:` was about 19.1 GB.
+- `npm test`: 296 passed, 11 skipped. Isolated `cp2_sql` tests: 9 passed.
+- Dashboard storage panel showed media root `outputs`, 9.8 GB free, profile `integrated_gpu`. Windows speech capability benchmark returned verified. Mock LLM stayed labeled.
+- Production build PASS. Turbopack tracing warnings increased after local env and machine-config reads.
+- Migration `20261220010000_portable_storage_models` applied to `creatorpilot` and `cp2_sql`.
+- Hardware assessment: i5-1135G7, 4 cores / 8 threads, 15.7 GB RAM, about 1.6 GB free RAM, Intel Iris Xe, 0 dedicated VRAM, profile `integrated_gpu`, `C:` about 9.8 GB free.
+- Node v24.13.1, Python 3.14.3, FFmpeg/FFprobe present. Ollama, Kokoro, Piper, and ComfyUI unavailable. Windows speech available.
+- Storage validate: no `CREATORPILOT_STORAGE_ROOT` configured. Media remains `outputs`. Usage about 1.35 GB.
+- Model registry synced. `sd-1.5` and image-to-video marked incompatible on this machine. No model is marked operational.
 
 ## Working locally
 
-- Channel dashboard, discovery, analytics persistence, workflow queue, and manual export.
-- Windows speech narration and FFmpeg renders for a standard short.
-- Random Rooms planning and a local episode render path remain in the tree. Characters include Glitch and Rex.
-- Creative-layer code is present: script roles, retention pipeline, ASS captions, EDL compiler, voice router, measured probes, rights records, CSV import, originality checks, and Creative Director UI.
-- Quality profiles refuse to call mock text genuine AI.
-- `tsx` workers and database scripts load `.env` when a key is unset. `local:start` copies `.env` into the launcher process before starting the app and worker.
+- Existing creative studio path: dashboard, Creative Director, EDL renders, measured QC, CSV import, experiments, manual export.
+- Portable storage manager, marker detection, path remap, disconnect warnings, hardware assessment, model registry, and sequential resource manager.
+- Daily start remains `npm run local:start`.
 
 ## Not complete
 
-- Default text generation is mock. `.env` sets `LLM_PROVIDER=mock`.
-- Caption word timing is approximate unless a local alignment service is enabled.
-- Standard and Random Rooms renders still use `buildRenderTimeline`. The EDL compiler is not the default path.
-- The 2026-12-19 short passed server quality, but measured silence and freeze probes failed.
-- P1 features are partial. P2 and P3 premium adapters are off by default.
-- Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. CP2-00 is conditionally accepted. CP2-01 and CP2-02 are marked DONE in the tracker. None of this verification is owner acceptance.
+- Genuine LLM generation is still unverified. Default provider is mock.
+- Caption timing remains approximate without a local aligner.
+- Random Rooms still concatenates clips.
+- No external drive was connected during this pass.
+- GitHub remote is public. Private commits must not be pushed.
 
 ## Blockers
 
-- Genuine AI script generation needs an installed local model or an explicitly approved paid provider.
-- Hindi speech needs an installed Hindi voice. The 2026-12-19 voice list was English only.
-- Ollama, Kokoro, Piper, and ComfyUI were unavailable on 2026-12-19.
-- Image-to-video and lip sync are not verified on this machine.
+- Model install remains unauthorized. Disk and free RAM are tight.
+- Image-to-video and lip sync are not feasible on this Iris Xe machine.
 
 ## Priority
 
-Keep the local studio usable. Do not download models or enable paid providers without owner approval. Do not treat mock scripts or color-plate renders as genuine AI production.
+Keep the local studio usable. Prepare a Git bundle for offline workstation transfer. Do not push to the public repository.

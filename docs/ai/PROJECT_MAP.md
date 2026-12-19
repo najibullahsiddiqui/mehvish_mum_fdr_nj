@@ -28,7 +28,8 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/providers/` | Mock, Claude, Ollama, Qwen registry and guards |
 | `src/lib/script/` | Beats, critic, rewrite, lints, variants |
 | `src/lib/captions/` | ASS captions and optional alignment |
-| `src/lib/edit/` | EDL schema and FFmpeg compiler |
+| `src/lib/edit/` | EDL schema, FFmpeg compiler, and EDL encoder |
+| `src/lib/research/` | Optional Wikipedia pageview signals |
 | `src/lib/voice/` and `src/lib/tts/` | Voice router and Windows / Kokoro speech |
 | `src/lib/production/` | Standard short and long render |
 | `src/lib/render/` | FFmpeg plan, encode, probe, Random Rooms render |
@@ -38,11 +39,15 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/discovery/` | Manual, import, history, fixture, optional RSS |
 | `src/lib/analytics/` | Snapshots, learning, CSV import, experiments |
 | `src/lib/brain/` | Originality, embeddings, lesson retrieval |
-| `src/lib/director/` | Creative Director plan |
+| `src/lib/director/` | Creative Director plan, topic extraction, produce queue, series calendar drafts |
 | `src/lib/scoring/` | Opportunity scoring |
 | `src/lib/assets/` | License gate and motion cards |
 | `src/lib/random-rooms/` | Series, episodes, generation safety, consistency audit |
 | `src/lib/media/` | Media root, containment, atomic writes |
+| `src/lib/storage/` | Portable storage root, marker, remap, health, runtime cache paths |
+| `src/lib/hardware/` | Hardware assessment and profile classification |
+| `src/lib/models/` | Model catalog and persistent registry |
+| `src/lib/resources/` | Sequential resource manager and Ollama unload |
 | `src/lib/channels/` | Channel policy and memory |
 | `src/lib/premium/` | Premium adapter registry, off by default |
 
@@ -58,4 +63,4 @@ Use this to find code. Do not treat it as a full file list.
 
 ## Scripts worth knowing
 
-Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`.
+Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts` and `npm run local:hardware`. Storage admin: `scripts/storage-admin.ts`. Workstation setup: `npm run local:setup`. Migration guide: `docs/WORKSTATION_MIGRATION_GUIDE.md`.

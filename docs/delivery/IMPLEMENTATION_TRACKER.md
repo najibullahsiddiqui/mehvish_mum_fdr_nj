@@ -1,5 +1,16 @@
 # Implementation tracker
 Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
+
+## Portable workstation architecture · 20 December 2026 (not owner-accepted)
+
+Evidence is from this workstation after adding storage, hardware, model registry, and resource-manager code. No phase is marked owner-accepted. No model was downloaded. No push was made.
+
+- Hardware profile `integrated_gpu`. Iris Xe, 0 dedicated VRAM, 15.7 GB RAM, about 9.8 GB free on `C:`.
+- Storage validate kept existing `outputs` media. No external root configured.
+- `npm test`: 296 passed, 11 skipped. `cp2_sql`: 9 passed. Typecheck PASS. Lint 7 warnings. Build PASS.
+- Dashboard storage panel loaded. Windows speech capability benchmark verified. Mock LLM stayed labeled.
+- Transfer path: local commits plus a Git bundle. Public GitHub push is not authorized.
+
 | Phase | Status | Evidence / next action |
 |---|---|---|
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
@@ -12,6 +23,31 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-07 | IN_PROGRESS | Reels, Shorts, and long-form ZIP packages were written for the spoken renders. Random Rooms `RR-LOCAL-2` has a local export ZIP. Nothing was published. |
 | CP2-08 | IN_PROGRESS | Analytics snapshots and approvals persist in PostgreSQL. Missing metrics stay unavailable. Policy still changes only after human approval. |
 | CP2-09 | IN_PROGRESS | `npm run local:start` checks PostgreSQL, FFmpeg, and Windows speech. Backup of `creatorpilot` restored into disposable `cp2_local_restore` with matching counts `projects=11, episodes=2, renders=9` and 321 media checksums. `creatorpilot` was not dropped. |
+
+## Creative-intelligence implementation · 19 December 2026 evening (not owner-accepted)
+
+Evidence is from this workstation after wiring the EDL render path, measured QC, Creative Director produce, and labeled local benchmarks. HEAD remains `f268e43`. No phase is marked owner-accepted. Mock LLM was not presented as genuine AI.
+
+| ID | Status | Evidence |
+|---|---|---|
+| P0-1 Real LLM roles | PARTIAL | Produce uses draft/critic/final role logging. `.env` remains `LLM_PROVIDER=mock`. Ollama was unavailable. Genuine generation stays blocked. |
+| P0-2 Retention script engine | DONE (local) | Existing beat/critic/rewrite/lint pipeline remains; workflow persists drafts and critiques. Heuristic critic is used when the provider is mock. |
+| P0-3 Word-timed captions | PARTIAL | Standard renders write ASS karaoke files labeled `approximate`. Measured alignment still needs `LOCAL_ALIGN_URL`. |
+| P0-4 EDL compiler | DONE (local, standard path) | `standard-render.ts` persists `EditDecisionList` and encodes through `encode-edl.ts`. Random Rooms still concatenates clips, then loudness-normalizes. |
+| P0-5 Voice router | DONE (local) | Windows speech remains the fallback. Kokoro/Piper were unavailable. Hindi still fails closed. |
+| P0-6 Measured QC | DONE (local, benchmark files) | Educational short measured -14.5 LUFS, peak -1.2 dBTP, silence/freeze/black passed. Produce now fails if measured checks fail. |
+| P0-7 Rights + motion cards | PARTIAL | Original motion-card PNGs/SVGs are rendered locally. Pexels stays disabled. |
+| P0-8 Analytics CSV | DONE (local) | Dashboard CSV import added on top of existing persistent importer. |
+| P0-9 Originality guard | PARTIAL | Produce checks topic originality. Embeddings still fall back to bag-of-words without Ollama. |
+| P1-1 Viral intelligence | PARTIAL | Director scoring uses Wikipedia pageviews when fetch succeeds; missing demand stays unavailable. Dashboard plan on 2026-12-19 showed measured demand 75 after resolving `Procrastination`. No virality claim. |
+| P1-2 Channel brain | PARTIAL | Approved lessons and similar scripts are injected into script prompts. |
+| P1-3 Creative Director UI | PARTIAL | Plan and Produce locally actions, modes, mock banner. Local UI plan extracted `why humans procrastinate` and stayed labeled mock. |
+| P1-4 RR consistency | PARTIAL | `RR-LOCAL-2` now has local reference plates, locked seeds, and typed Windows voice profiles. Not a generated character model. |
+| P1-5 Experiments | PARTIAL | Dashboard save verified locally: `Hook pattern test · draft`. |
+| P1-6 Hook/title/thumb variants | PARTIAL | Variants stored on director plans and benchmark scripts. |
+| P2/P3 premium | BLOCKED / optional | Iris Xe, no NVIDIA, ~10.0 GB free. Ken Burns remains the local motion path. Paid adapters stay off. |
+
+Benchmark files: `outputs/verification/creative-benchmark-2026-12-19.json`. Checks after the topic-extraction fix: typecheck PASS; lint 7 warnings; `npm test` 286 passed / 11 skipped; `cp2_sql` 9 passed; build PASS.
 
 ## Local verification · 19 December 2026 (not owner-accepted)
 

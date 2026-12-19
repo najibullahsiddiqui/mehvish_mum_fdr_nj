@@ -14,7 +14,8 @@ Verified against the local tree on 2026-12-19. Declared versions in `package.jso
 | Vitest | 4.1.12. Tests are `src/**/*.test.ts`. |
 | Zod | 4.6.7 |
 | FFmpeg / FFprobe | Local binaries. Resolver is `src/lib/render/ffmpeg-bin.ts`. `scripts/start-local.ps1` also searches WinGet Packages. |
-| Media root | `MEDIA_ROOT`, default `outputs`. See `src/lib/media/storage.ts`. Gitignored with `.env` and `local-backups`. |
+| Media root | `MEDIA_ROOT`, default `outputs`. Optional `CREATORPILOT_STORAGE_ROOT` plus marker `.creatorpilot-storage`. See `src/lib/storage/` and `src/lib/media/storage.ts`. Gitignored with `.env`, `.creatorpilot`, and `local-backups`. |
+| Hardware and models | `src/lib/hardware/assess.ts`, `src/lib/models/registry.ts`, `src/lib/resources/manager.ts`. External disk space is not RAM or VRAM. |
 
 ## Components
 
@@ -23,9 +24,10 @@ Verified against the local tree on 2026-12-19. Declared versions in `package.jso
 - **Generation.** `src/lib/ai/generation-runner.ts` and `src/lib/ai/llm-roles.ts` call the LLM registry in `src/lib/providers/`. Retention script flow is `src/lib/script/pipeline.ts`.
 - **Workflow.** Durable runs are `WorkflowRun` / `WorkflowStep`. The worker is `scripts/workflow-runner.ts` calling `src/lib/workflow/executor.ts`. Produce steps are research, script, render, quality, upload_pack, export.
 - **Voice.** `src/lib/tts/synthesize.ts` calls `src/lib/voice/router.ts`. English tries Kokoro, Piper, then Windows speech. Hindi tries Indic Parler, Piper, then Windows speech and fails closed if no Hindi voice exists.
-- **Render.** Standard projects use `src/lib/production/standard-render.ts`. Random Rooms uses `src/lib/render/service.ts`. Both call `buildRenderTimeline` in `src/lib/render/plan.ts`. `compileEdlToFfmpeg` exists only in `src/lib/edit/`.
+- **Render.** Standard projects use `src/lib/production/standard-render.ts`, which builds a version 1 EDL, persists `EditDecisionList`, and encodes through `src/lib/edit/encode-edl.ts`. Random Rooms still concatenates shot clips in `src/lib/render/service.ts`, then applies loudness normalization. `compileEdlToFfmpeg` lives in `src/lib/edit/compile.ts` and never emits shell commands.
 - **Quality and export.** Server verification is `src/lib/quality/verify-media.ts`. Manual ZIP export is `src/lib/export/handoff.ts`. Export metadata records `published: false`. Schema field is `ExportHandoff.publishedUrl`.
 - **Random Rooms.** Planning and production stay under `src/lib/random-rooms/` and `src/components/random-rooms/`.
+- **Portable storage.** `src/lib/storage/` resolves media, model, cache, backup, and temp roots. A missing marked drive blocks generation and rendering and does not fall back to writing large files on `C:`.
 
 ## Data flow
 
@@ -43,4 +45,4 @@ Verified against the local tree on 2026-12-19. Declared versions in `package.jso
 
 `CONTENT_QUALITY_PROFILE` defaults to `lightweight_local`. `high_quality_story` and `cinematic_random_rooms` refuse mock text. ComfyUI and RunPod stay optional. Premium adapters in `src/lib/premium/adapters.ts` are off by default. `lip_sync` and `kling` can enable only with paid flags and extra config.
 
-Database design notes that predate this tree are in `docs/architecture/DATABASE_DESIGN.md`. Prefer `prisma/schema.prisma` when they disagree. Current schema has 18 migrations through `20261218130000_cp2_creative_layer`.
+Database design notes that predate this tree are in `docs/architecture/DATABASE_DESIGN.md`. Prefer `prisma/schema.prisma` when they disagree. Current schema has 19 migrations through `20261220010000_portable_storage_models`.
