@@ -10,7 +10,7 @@ Evidence is from this workstation after adding storage, hardware, model registry
 - `npm test`: 296 passed, 11 skipped. `cp2_sql`: 9 passed. Typecheck PASS. Lint 7 warnings. Build PASS.
 - Dashboard storage panel loaded. Windows speech capability benchmark verified. Mock LLM stayed labeled.
 - Transfer path: local commits plus a Git bundle. Public GitHub push is not authorized.
-- HEAD `3d71ac02d3ee7fc564d0e8eb85988212c9b35b4b`. Bundle `local-backups/transfer/creatorpilot-main.bundle` verified.
+- Confirm HEAD with `git rev-parse HEAD`. Recreate and verify `local-backups/transfer/creatorpilot-main.bundle` after the latest local commit.
 
 | Phase | Status | Evidence / next action |
 |---|---|---|

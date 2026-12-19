@@ -13,8 +13,8 @@ Verified 2026-12-20 on this workstation after the portable storage and hardware 
 - Node v24.13.1, Python 3.14.3, FFmpeg/FFprobe present. Ollama, Kokoro, Piper, and ComfyUI unavailable. Windows speech available.
 - Storage validate: no `CREATORPILOT_STORAGE_ROOT` configured. Media remains `outputs`. Usage about 1.35 GB.
 - Model registry synced. `sd-1.5`, image-to-video, text-to-video, and lip sync marked incompatible on this machine. Windows speech capability benchmark is verified. No downloaded LLM, image, or video model is marked operational.
-- Local commits: `4c598e5` creative intelligence, `5a59775` portable architecture, `3d71ac0` docs. HEAD `3d71ac02d3ee7fc564d0e8eb85988212c9b35b4b`.
-- Git bundle verified at `local-backups/transfer/creatorpilot-main.bundle`. Not pushed.
+- Local commits: `4c598e5` creative intelligence, `5a59775` portable architecture, then documentation commits on `main`. Confirm the current HEAD with `git rev-parse HEAD`.
+- Git bundle path: `local-backups/transfer/creatorpilot-main.bundle`. Recreate and verify the bundle after the latest local commit. Not pushed.
 
 ## Working locally
 
