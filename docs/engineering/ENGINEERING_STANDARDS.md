@@ -1,4 +1,9 @@
 # Engineering standards
+
+Current local operating rules follow CP2-D14. Work stays on `main`. Local lint, typecheck, tests, and build are the verification path. GitHub push, remote CI, public deployment, login, and automatic publishing are not mandatory before local use. Owner phase acceptance remains required and is not recorded by the implementing agent.
+
+The remainder of this file is the earlier CP2-SCOPE-1.0 / CP2-D11 standard. Push-CI and independent-review-before-local-use language below is historical where it conflicts with CP2-D14.
+
 Version CP2-SCOPE-1.0. Mandatory for every phase.
 - CP2-D11 requires atomic direct commits on main only; no unrelated refactors; keep package lockfile and reviewed migrations. Existing working features cannot be removed silently.
 - TypeScript strict contracts; Zod at inputs/provider outputs; deterministic formatting/transitions; isolate network providers from business logic.

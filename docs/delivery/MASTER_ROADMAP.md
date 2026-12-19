@@ -1,6 +1,8 @@
 # CreatorPilot V2 — Locked master roadmap
 CP2-SCOPE-1.0 | 2026-12-12. This ten-phase numbering supersedes earlier nine-phase proposal, without removing requirements or audit findings. Existing audit roadmap provides detailed risk/architecture background. Product scope is Instagram Reels + YouTube Shorts + YouTube long-form.
 
+Current local operating scope is CP2-D14. The phase table below is preserved for traceability. For local use, owner auth, automatic publishing, public deployment, mandatory GitHub push, remote CI, and a production pilot are deferred. Manual export is the supported delivery path. Live phase status is [IMPLEMENTATION_TRACKER.md](IMPLEMENTATION_TRACKER.md).
+
 | Phase | Deliverables | Exit gate | Dependency |
 |---|---|---|---|
 | CP2-00 Engineering Foundation | Scope, requirements, governance, baseline lint/CI, migrations, security boundary and current feature verification | green full CI, clean migration plus synthetic representative validation (CP2-D12), local checkpoint reconciliation or documented limitation, separate review report | none |
@@ -15,7 +17,9 @@ CP2-SCOPE-1.0 | 2026-12-12. This ten-phase numbering supersedes earlier nine-pha
 | CP2-09 Production Operations & Pilot | deployment, backup/restore, monitoring, load/security, kill switch, two-platform pilot plus long-form track | all blockers closed, real measured pilot and owner acceptance | 00–08 |
 
 ## Execution protocol
-Requirement definition → technical design → implementation directly on main (CP2-D11) → testing (unit/integration/E2E/regression and push CI) → independent audit by a separate reviewer → remediation and retest → owner phase acceptance. CP2-D12 allows conditional owner acceptance when the SHA, outstanding risks and deferred gates are explicit, and it allows synthetic representative validation for CP2-00. Production backup/restore stays on CP2-09. Each phase requires updated register, exact commit and test artifacts. Do not advance on red CI or open critical/high gate risks. No production change, paid call or public publish without explicit approval. Earlier estimates indicative only; phase dates after baseline measurement. External approvals and actual pilot observation excluded from coding estimates.
+Historical execution protocol: Requirement definition → technical design → implementation directly on main (CP2-D11) → testing (unit/integration/E2E/regression and push CI) → independent audit by a separate reviewer → remediation and retest → owner phase acceptance. CP2-D12 allows conditional owner acceptance when the SHA, outstanding risks and deferred gates are explicit, and it allows synthetic representative validation for CP2-00. Production backup/restore stays on CP2-09. Each phase requires updated register, exact commit and test artifacts. Do not advance on red CI or open critical/high gate risks. No production change, paid call or public publish without explicit approval. Earlier estimates indicative only; phase dates after baseline measurement. External approvals and actual pilot observation excluded from coding estimates.
+
+Current local protocol under CP2-D14: implement on `main`, verify locally, keep owner acceptance separate, and do not treat GitHub push, remote CI, or an external reviewer as mandatory before local use.
 
 ## Pilot
-One Instagram + one YouTube channel, two original shorts/day, up to 120 placements per 30 days. Long-form independently validated before release; owner sets cadence/budget. No virality or revenue promise. See PRODUCT_SCOPE for pass targets.
+Historical kickoff pilot, deferred by CP2-D14. One Instagram + one YouTube channel, two original shorts/day, up to 120 placements per 30 days. Long-form independently validated before release; owner sets cadence/budget. No virality or revenue promise. See PRODUCT_SCOPE for pass targets. Current local delivery is manual export.

@@ -1,3 +1,4 @@
+import "../src/lib/env/load-local-env";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";

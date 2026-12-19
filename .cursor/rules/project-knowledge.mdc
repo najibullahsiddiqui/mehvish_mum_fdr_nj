@@ -1,0 +1,17 @@
+---
+description: Keep the docs/ai knowledge base aligned with real repository changes
+alwaysApply: true
+---
+
+# Project knowledge maintenance
+
+Update only the matching file, and only when the change is real:
+
+- Architecture, stack, or integration boundary: `docs/ai/ARCHITECTURE.md`
+- Module location or responsibility: `docs/ai/PROJECT_MAP.md`
+- Newly approved decision: `docs/ai/DECISIONS.md` and `docs/delivery/DECISION_REGISTER.md`
+- Verified milestone or blocker: `docs/ai/CURRENT_STATE.md`
+- Verified bug or limitation: `docs/ai/KNOWN_ISSUES.md`
+- Added or changed command: `docs/ai/ENGINEERING_COMMANDS.md`
+
+Do not regenerate these files for unrelated edits. Do not copy secrets into them. `AGENTS.md` stays the short entry point.

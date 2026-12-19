@@ -1,4 +1,9 @@
 # CreatorPilot V2 — System Architecture
+
+Current local architecture is [docs/ai/ARCHITECTURE.md](../ai/ARCHITECTURE.md). CP2-D14 is the current operating scope: private single-user local use, no login, no OAuth, no automatic publishing, no public deployment. Manual export is the delivery path.
+
+The remainder of this file is the earlier CP2-SCOPE-1.0 proposed architecture. It is kept for traceability. Auth, TLS reverse-proxy deployment, official publishing adapters, and public endpoints are deferred. They are not current local acceptance gates.
+
 Baseline CP2-SCOPE-1.0; proposed architecture locked for phased design, not implemented.
 Retain Next.js App Router/TypeScript/Tailwind, Prisma/PostgreSQL, existing provider interfaces and Random Rooms. Modular monolith plus independent worker; no Redis/vector DB/new microservice without measured need and decision record.
 

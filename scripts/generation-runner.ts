@@ -1,3 +1,4 @@
+import "../src/lib/env/load-local-env";
 import { runGenerationSweep } from "../src/lib/random-rooms/job-runner";
 
 const intervalMs = Number(process.env.GENERATION_RUNNER_INTERVAL_MS || 5000);

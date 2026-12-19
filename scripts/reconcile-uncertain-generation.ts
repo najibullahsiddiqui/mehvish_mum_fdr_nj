@@ -1,3 +1,4 @@
+import "../src/lib/env/load-local-env";
 import { prisma } from "../src/lib/prisma";
 import {
   CONFIRM_PROVIDER_HAS_NO_ACCEPTED_JOB,

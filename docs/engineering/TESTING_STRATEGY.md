@@ -1,4 +1,9 @@
 # Testing strategy
+
+Current local gates under CP2-D14: `npm run lint`, `npm run typecheck`, `npm test`, isolated `cp2_sql` database tests, `npm run build`, local startup, produce/render, manual export, and backup/restore onto a disposable database. Remote CI, GitHub push, OAuth, and an external reviewer are not mandatory before local use. Owner phase acceptance remains separate from technical verification.
+
+The remainder of this file is the earlier CP2-SCOPE-1.0 / CP2-D11 testing record. Historical CI runs stay in place. They are not current local acceptance gates.
+
 Layered: unit (schemas, hashes, ranking, transitions, costs), DB integration (constraints, migrations, concurrent claims and reservations), contract (mock providers, retry/unknown result, OAuth failure), browser E2E (channel setup through review, existing Random Rooms), security negatives and operational recovery (restart, backup restore). Fixture renders for vertical and long-form; FFprobe assertions; actual provider smoke separate, owner-authorized and budgeted. 
 Baseline commands: npm ci; npm run prisma:generate; npx prisma validate; npx prisma migrate deploy; npm run lint; npm run typecheck; npm test; npm run build. Use PostgreSQL 16 and locked Node environment; test upgrade of backed-up DB before deployment. CI mocks and explicit safe-off flags. Add tests for safe-off defaults, auth/isolation, browser-independent worker, two-worker contention, unknown publication and budget reconciliation, media restrictions and revision invalidation. Record exact SHA, run URL, counts, failures, skips and limitations; no historical pass count reused as fresh evidence. Phase acceptance requires full applicable green gates and independent review; real upload and paid GPU only with explicit consent.
 

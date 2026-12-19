@@ -1,3 +1,4 @@
+import "../src/lib/env/load-local-env";
 import { sweepWorkflowWorker } from "../src/lib/workflow/executor";
 
 const intervalMs = Number(process.env.WORKFLOW_RUNNER_INTERVAL_MS || 4000);

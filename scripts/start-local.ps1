@@ -6,10 +6,27 @@ function Fail($message) {
   exit 1
 }
 
+function Import-LocalEnv($path) {
+  Get-Content $path | ForEach-Object {
+    $line = $_.Trim()
+    if (-not $line -or $line.StartsWith("#")) { return }
+    $eq = $line.IndexOf("=")
+    if ($eq -lt 1) { return }
+    $key = $line.Substring(0, $eq).Trim()
+    if (-not $key) { return }
+    if (Test-Path "Env:$key") { return }
+    $value = $line.Substring($eq + 1).Trim()
+    if (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'"))) {
+      $value = $value.Substring(1, $value.Length - 2)
+    }
+    Set-Item -Path "Env:$key" -Value $value
+  }
+}
+
 if (-not (Test-Path ".env")) { Fail ".env is missing. Copy .env.example and set DATABASE_URL for the local creatorpilot database." }
 
-$envFile = Get-Content ".env"
-if (-not ($envFile | Where-Object { $_ -match "^DATABASE_URL=" })) { Fail "DATABASE_URL is not set in .env." }
+Import-LocalEnv ".env"
+if (-not $env:DATABASE_URL) { Fail "DATABASE_URL is not set in .env." }
 
 Write-Host "Checking PostgreSQL..."
 $pg = Get-Service -Name "postgresql*" -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Running" }
@@ -33,8 +50,10 @@ $env:RENDER_ENABLED = "true"
 if (-not $env:LLM_PROVIDER) { $env:LLM_PROVIDER = "mock" }
 
 Write-Host "Starting CreatorPilot and the workflow worker..."
-$app = Start-Process -FilePath "npm" -ArgumentList "run","dev","--","-p","3132" -PassThru -NoNewWindow
-$worker = Start-Process -FilePath "npm" -ArgumentList "run","workflow:run" -PassThru -NoNewWindow
+$npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
+if (-not $npm) { Fail "npm.cmd was not found." }
+$app = Start-Process -FilePath $npm -ArgumentList "run","dev","--","-p","3132" -PassThru -NoNewWindow
+$worker = Start-Process -FilePath $npm -ArgumentList "run","workflow:run" -PassThru -NoNewWindow
 
 Start-Sleep -Seconds 8
 try {

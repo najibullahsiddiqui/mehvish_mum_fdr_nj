@@ -5,6 +5,7 @@
  * then compares counts, publication state, checksum and unique constraints.
  * This does not restore an authorized or production backup.
  */
+import "../src/lib/env/load-local-env";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";

@@ -1,3 +1,4 @@
+import "../src/lib/env/load-local-env";
 import { spawnSync } from "node:child_process";
 
 const url = new URL(process.env.DATABASE_URL || "");

@@ -1,3 +1,4 @@
+import "../src/lib/env/load-local-env";
 import { prisma } from "@/lib/prisma";
 import { ACTIVE_GENERATION_STATUSES } from "@/lib/random-rooms/generation-safety";
 import { getMediaRoot } from "@/lib/media/storage";

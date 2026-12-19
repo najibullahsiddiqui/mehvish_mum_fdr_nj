@@ -6,12 +6,28 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
 | CP2-03 | IN_PROGRESS | Produce worker ran research, script, Windows speech render, quality, upload pack, and export. Run `cmxs3e62n0001estkbkwbacnu` was interrupted during render, restarted, retried, and completed with one script, one render, one brief, one pack, and one handoff. Pause, resume, cancel, and retry were recorded in `outputs/verification/workflow-recovery.json`. |
-| CP2-04 | IN_PROGRESS | Manual, import, history, fixture, and optional allowlisted RSS discovery are implemented. Quality profiles now refuse to treat mock text as high-quality or cinematic AI. This PC has no Ollama, Kokoro, ComfyUI, or discrete GPU, and about 4.7 GB of disk free, so a genuine AI short is blocked pending an owner model decision. |
+| CP2-04 | IN_PROGRESS | Manual, import, history, fixture, and optional allowlisted RSS discovery are implemented. Quality profiles now refuse to treat mock text as high-quality or cinematic AI. A 2026-12-19 check found Ollama, Kokoro, Piper, and ComfyUI unavailable, `LLM_PROVIDER=mock`, and about 19.1 GB free on `C:`. A genuine AI short remains blocked pending an owner model decision. |
 | CP2-05 | IN_PROGRESS | Spoken short `cmxs3hzy70000dktk6olvf3r4` is 40s, 720x1280, mean audio -19.7 dB. Spoken long `cmxs3hzyf0001dktk6j27ryf5` is 159s, 1280x720. Random Rooms `RR-LOCAL-2` is 24s, 1080x1920, approved, with characters Glitch and Rex. Hindi speech is unavailable because no Hindi voice is installed. |
 | CP2-06 | IN_PROGRESS | Server quality passed the spoken short and long renders. A `local-tone` render is rejected. Uploaded status still requires the stored server report. |
 | CP2-07 | IN_PROGRESS | Reels, Shorts, and long-form ZIP packages were written for the spoken renders. Random Rooms `RR-LOCAL-2` has a local export ZIP. Nothing was published. |
 | CP2-08 | IN_PROGRESS | Analytics snapshots and approvals persist in PostgreSQL. Missing metrics stay unavailable. Policy still changes only after human approval. |
 | CP2-09 | IN_PROGRESS | `npm run local:start` checks PostgreSQL, FFmpeg, and Windows speech. Backup of `creatorpilot` restored into disposable `cp2_local_restore` with matching counts `projects=11, episodes=2, renders=9` and 321 media checksums. `creatorpilot` was not dropped. |
+
+## Local verification · 19 December 2026 (not owner-accepted)
+
+Evidence is from this workstation on 2026-12-19 against the working tree after the knowledge-reconciliation changes. Historical 18 December counts below are unchanged. No phase is marked owner-accepted.
+
+- `npm run typecheck` PASS
+- `npm run lint` PASS with 7 warnings and 0 errors
+- `npx prisma validate` PASS
+- `npm test`: 278 passed, 11 skipped
+- Isolated `cp2_sql` tests: 9 passed
+- `npm run build` PASS, with 4 Turbopack filesystem-tracing warnings
+- `npm run local:start` first failed because `Start-Process npm` is not a Win32 application. After switching the launcher to `npm.cmd`, health reported database, FFmpeg, Windows speech, and mock LLM.
+- Produce workflow `cmxuop8cp0001xktkenukt55e` completed for project `cmxuop7vl0000xktkiml3mk90`. Render was 720x1280 H.264, 65s, `windows-speech`. Server quality `passed=true`. Measured probes reported silence and freeze failures.
+- Manual export ZIP existed, 2,271,281 bytes, metadata `published: false`.
+- `npm run local:backup` dumped `creatorpilot`. `npm run local:restore` restored disposable `cp2_local_restore` with `projects=12, episodes=2, renders=12` and 432 media files. `creatorpilot` was preserved.
+- Phases CP2-03 through CP2-09 stay `IN_PROGRESS`. Technical verification is not owner acceptance.
 
 ## Independent review traceability · 18 December 2026 (local working tree, not owner-accepted)
 

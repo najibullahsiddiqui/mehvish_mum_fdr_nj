@@ -1,5 +1,5 @@
 > **CreatorPilot 2.0** · [Locked scope](product/PRODUCT_SCOPE.md) · [Master roadmap](delivery/MASTER_ROADMAP.md) · [Current tracker](delivery/IMPLEMENTATION_TRACKER.md)
-> The legacy notes below describe CreatorPilot Personal. CP2-00 is under review. Keep the app private and all paid, GPU and publishing operations off.
+> Current local operating scope is CP2-D14. Live status is [docs/ai/CURRENT_STATE.md](ai/CURRENT_STATE.md) and the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). The notes below are a historical 2026-08-29 CreatorPilot Personal baseline. They are not the current product state. Keep the app private. Paid, GPU, login, public deploy, and automatic publishing stay off.
 
 # CreatorPilot Personal Current State
 

@@ -1,3 +1,4 @@
+import "../src/lib/env/load-local-env";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { renderStandardProject } from "../src/lib/production/standard-render";
