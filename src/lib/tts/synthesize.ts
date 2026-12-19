@@ -10,7 +10,7 @@ export type SpeechResult = {
   mimeType: string;
   model: string;
   voice: string;
-  provider: "windows-speech" | "local-tts";
+  provider: "windows-speech" | "local-tts" | "piper" | "indic-parler";
 };
 
 function mapVoice(requested: string | null | undefined, voices: Array<{ name: string; language: string }>) {
@@ -53,6 +53,13 @@ export async function synthesizeLocalSpeech(input: {
     mimeType: routed.mimeType,
     model: routed.model,
     voice: routed.voice,
-    provider: routed.provider === "kokoro" ? "local-tts" : routed.provider === "windows-speech" ? "windows-speech" : "windows-speech",
+    provider:
+      routed.provider === "kokoro"
+        ? "local-tts"
+        : routed.provider === "piper"
+          ? "piper"
+          : routed.provider === "indic-parler"
+            ? "indic-parler"
+            : "windows-speech",
   };
 }

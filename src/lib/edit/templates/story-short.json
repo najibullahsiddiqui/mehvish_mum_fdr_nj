@@ -1,0 +1,8 @@
+{
+  "id": "story-short",
+  "label": "Story short",
+  "durationSec": 55,
+  "captionStyle": "karaoke",
+  "musicDuckDb": 10,
+  "loudness": { "targetLUFS": -14, "truePeakDb": -1 }
+}

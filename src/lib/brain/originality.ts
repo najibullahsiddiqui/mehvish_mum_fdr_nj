@@ -15,6 +15,7 @@ export async function checkTopicOriginality(input: {
   hookPattern?: string | null;
   templateId?: string | null;
   overrideReason?: string | null;
+  record?: boolean;
 }) {
   const ledger = await prisma.topicLedgerEntry.findMany({
     where: { channelId: input.channelId },
@@ -55,16 +56,18 @@ export async function checkTopicOriginality(input: {
     recent.hookPattern === input.hookPattern;
 
   if (decision === "block" && !input.overrideReason) {
-    await prisma.topicLedgerEntry.create({
-      data: {
-        channelId: input.channelId,
-        topic: input.topic,
-        hookPattern: input.hookPattern,
-        templateId: input.templateId,
-        blockedReason: `Similarity ${maxCosine.toFixed(3)} to prior work.`,
-        embedding: await embedText(input.topic),
-      },
-    });
+    if (input.record !== false) {
+      await prisma.topicLedgerEntry.create({
+        data: {
+          channelId: input.channelId,
+          topic: input.topic,
+          hookPattern: input.hookPattern,
+          templateId: input.templateId,
+          blockedReason: `Similarity ${maxCosine.toFixed(3)} to prior work.`,
+          embedding: await embedText(input.topic),
+        },
+      });
+    }
     return {
       decision: "block" as const,
       maxCosine,
@@ -74,16 +77,18 @@ export async function checkTopicOriginality(input: {
     };
   }
 
-  await prisma.topicLedgerEntry.create({
-    data: {
-      channelId: input.channelId,
-      topic: input.topic,
-      hookPattern: input.hookPattern,
-      templateId: input.templateId,
-      embedding: await embedText(input.topic),
-      blockedReason: input.overrideReason || null,
-    },
-  });
+  if (input.record !== false) {
+    await prisma.topicLedgerEntry.create({
+      data: {
+        channelId: input.channelId,
+        topic: input.topic,
+        hookPattern: input.hookPattern,
+        templateId: input.templateId,
+        embedding: await embedText(input.topic),
+        blockedReason: input.overrideReason || null,
+      },
+    });
+  }
 
   return {
     decision,

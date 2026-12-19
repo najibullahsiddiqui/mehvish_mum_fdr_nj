@@ -70,7 +70,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (!line.words.length) return "";
       const start = line.words[0]!.startMs;
       const end = line.words[line.words.length - 1]!.endMs;
-      if (charsPerSecond(line.words, start, end) > 17) {
+      if (charsPerSecond(line.words, start, end) > 17 && line.words.length > 1) {
         throw new Error("Caption reading speed exceeds 17 characters per second.");
       }
       const karaoke = line.words
@@ -85,6 +85,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     .filter(Boolean)
     .join("\n");
   return `${header}${events}\n`;
+}
+
+export function splitWordsForCps(words: WordTiming[], maxCps = 17): Array<{ words: WordTiming[] }> {
+  if (!words.length) return [];
+  const lines: Array<{ words: WordTiming[] }> = [];
+  let current: WordTiming[] = [];
+  for (const word of words) {
+    const next = [...current, word];
+    const start = next[0]!.startMs;
+    const end = next[next.length - 1]!.endMs;
+    if (current.length && (charsPerSecond(next, start, end) > maxCps || current.length >= 6)) {
+      lines.push({ words: current });
+      current = [word];
+    } else {
+      current = next;
+    }
+  }
+  if (current.length) lines.push({ words: current });
+  return lines;
 }
 
 export function assertNoOverlaps(lines: Array<{ words: WordTiming[] }>) {

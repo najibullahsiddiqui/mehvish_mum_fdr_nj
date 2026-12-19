@@ -20,7 +20,9 @@ describe("EDL compiler", () => {
     });
     const plan = compileEdlToFfmpeg(edl);
     expect(plan.filterComplex).toContain("concat");
+    expect(plan.filterComplex).toContain("1080x1920");
     expect(estimateMusicDuckDb(edl)).toBe(10);
     expect(plan.notes.some((n) => n.includes("music_duck"))).toBe(true);
+    expect(plan.notes).toContain("deterministic_compiler_no_shell");
   });
 });
