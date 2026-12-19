@@ -43,7 +43,13 @@ External disk capacity is storage. It is not RAM or VRAM.
 ## New laptop setup
 
 1. Install Node.js, PostgreSQL 18, FFmpeg, and Git.
-2. Clone or restore the Git bundle onto `main`.
+2. Restore the Git bundle onto `main`:
+
+```powershell
+git clone <path-to-creatorpilot-main.bundle> creatorpilot
+Set-Location creatorpilot
+git checkout main
+```
 3. Copy `.env.example` to `.env` and set the new local `DATABASE_URL`. Do not reuse another machine's secrets blindly; create a local database user.
 4. Connect the external drive and note its current path.
 5. Run:
@@ -58,7 +64,7 @@ npm run local:setup
 npm run local:restore
 ```
 
-`local:restore` writes only to disposable `cp2_local_restore`. It never drops `creatorpilot`. Restoring into a new empty `creatorpilot` on the destination laptop requires a separate explicit owner decision.
+`local:restore` writes only to disposable `cp2_local_restore`. It never drops `creatorpilot`. Restoring into a new empty `creatorpilot` on the destination laptop requires a separate explicit owner decision. Copy `local-backups/current` from the external drive into the new clone before restore. Keep PostgreSQL's live data directory on the new laptop's local disk.
 
 7. Initialize or reconnect storage. The current drive letter can be anything. CreatorPilot looks for `.creatorpilot-storage`.
 
