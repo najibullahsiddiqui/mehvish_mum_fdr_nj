@@ -81,6 +81,13 @@ export async function setWorkflowStatus(channelId: string, workflowId: string, s
   return saved;
 }
 
+export async function renewWorkflowLease(runId: string, workerId: string, now = new Date()) {
+  await prisma.workflowRun.updateMany({
+    where: { id: runId, leaseOwner: workerId, status: "RUNNING" },
+    data: { leaseUntil: new Date(now.getTime() + LEASE_MS) },
+  });
+}
+
 export async function beginWorkflowExecution(runId: string, fence: number, workerId: string) {
   const nextFence = fence + 1;
   const updated = await prisma.workflowRun.updateMany({

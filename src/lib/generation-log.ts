@@ -16,6 +16,8 @@ export function sanitizeGenerationError(error: unknown) {
 
 async function safeCreateLog(input: {
   featureName: string;
+  role?: string | null;
+  promptHash?: string | null;
   provider: string;
   providerId?: string | null;
   providerKind?: string | null;
@@ -34,6 +36,8 @@ async function safeCreateLog(input: {
     const log = await prisma.generationLog.create({
       data: {
         featureName: input.featureName,
+        role: input.role ?? null,
+        promptHash: input.promptHash ?? null,
         provider: input.provider,
         providerId: input.providerId ?? null,
         providerKind: input.providerKind ?? null,
@@ -62,6 +66,8 @@ async function safeUpdateLog(
   id: string | null,
   input: {
     featureName: string;
+    role?: string | null;
+    promptHash?: string | null;
     provider: string;
     providerId?: string | null;
     providerKind?: string | null;
@@ -85,6 +91,8 @@ async function safeUpdateLog(
     await prisma.generationLog.update({
       where: { id },
       data: {
+        role: input.role ?? null,
+        promptHash: input.promptHash ?? null,
         provider: input.provider,
         providerId: input.providerId ?? null,
         providerKind: input.providerKind ?? null,
@@ -114,10 +122,14 @@ export async function startGenerationLog(input: {
   providerId?: string | null;
   providerKind?: string | null;
   model?: string;
+  role?: string | null;
+  promptHash?: string | null;
 }) {
   const startedAt = Date.now();
   const id = await safeCreateLog({
     featureName: input.featureName,
+    role: input.role,
+    promptHash: input.promptHash,
     provider: input.provider || FALLBACK_PROVIDER,
     providerId: input.providerId,
     providerKind: input.providerKind,
@@ -143,6 +155,8 @@ export async function completeGenerationLog(
     costEstimate?: number | null;
     attemptCount?: number | null;
     projectId?: string | null;
+    role?: string | null;
+    promptHash?: string | null;
   },
 ) {
   return safeUpdateLog(attempt.id, {
@@ -158,6 +172,8 @@ export async function completeGenerationLog(
     costEstimate: input.costEstimate ?? null,
     durationMs: durationMs(attempt.startedAt),
     projectId: input.projectId,
+    role: input.role,
+    promptHash: input.promptHash,
   });
 }
 
@@ -173,6 +189,8 @@ export async function failGenerationLog(
     errorCode?: string | null;
     attemptCount?: number | null;
     projectId?: string | null;
+    role?: string | null;
+    promptHash?: string | null;
   },
 ) {
   const normalized = normalizeProviderError(input.error);
@@ -189,6 +207,8 @@ export async function failGenerationLog(
     errorMessage: sanitizeGenerationError(normalized),
     durationMs: durationMs(attempt.startedAt),
     projectId: input.projectId,
+    role: input.role,
+    promptHash: input.promptHash,
   });
 }
 

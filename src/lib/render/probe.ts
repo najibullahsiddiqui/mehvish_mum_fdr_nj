@@ -12,6 +12,17 @@ export type PlayableProbe = {
   playable: boolean;
 };
 
+export async function probeAudioDuration(filePath: string, ffmpegPath: string) {
+  const ffprobePath = process.env.FFPROBE_PATH?.trim() || siblingFfprobe(ffmpegPath);
+  const result = await execFileAsync(
+    ffprobePath,
+    ["-v", "error", "-show_entries", "format=duration", "-of", "json", filePath],
+    { timeout: 15_000, windowsHide: true, maxBuffer: 1024 * 1024 },
+  );
+  const parsed = JSON.parse(result.stdout) as { format?: { duration?: string } };
+  return Number(parsed.format?.duration || 0);
+}
+
 export async function probePlayableVideo(filePath: string, ffmpegPath: string): Promise<PlayableProbe> {
   const ffprobePath = process.env.FFPROBE_PATH?.trim() || siblingFfprobe(ffmpegPath);
   const result = await execFileAsync(

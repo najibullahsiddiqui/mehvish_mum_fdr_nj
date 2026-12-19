@@ -1,0 +1,50 @@
+$ErrorActionPreference = "Stop"
+Set-Location (Split-Path -Parent $PSScriptRoot)
+
+function Fail($message) {
+  Write-Host "STARTUP FAILED: $message" -ForegroundColor Red
+  exit 1
+}
+
+if (-not (Test-Path ".env")) { Fail ".env is missing. Copy .env.example and set DATABASE_URL for the local creatorpilot database." }
+
+$envFile = Get-Content ".env"
+if (-not ($envFile | Where-Object { $_ -match "^DATABASE_URL=" })) { Fail "DATABASE_URL is not set in .env." }
+
+Write-Host "Checking PostgreSQL..."
+$pg = Get-Service -Name "postgresql*" -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Running" }
+if (-not $pg) { Fail "PostgreSQL is not running." }
+
+Write-Host "Checking FFmpeg and FFprobe..."
+$ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
+$ffprobe = Get-Command ffprobe -ErrorAction SilentlyContinue
+if (-not $ffmpeg -or -not $ffprobe) {
+  $wingetRoot = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
+  $found = Get-ChildItem $wingetRoot -Recurse -Filter "ffmpeg.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+  $probe = Get-ChildItem $wingetRoot -Recurse -Filter "ffprobe.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $found -or -not $probe) { Fail "FFmpeg or FFprobe was not found on PATH or in WinGet Packages." }
+}
+
+Write-Host "Checking Windows speech voices..."
+$voices = & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\windows-speech.ps1" -Action list
+if (-not $voices) { Fail "No Windows speech voices were found." }
+
+$env:RENDER_ENABLED = "true"
+if (-not $env:LLM_PROVIDER) { $env:LLM_PROVIDER = "mock" }
+
+Write-Host "Starting CreatorPilot and the workflow worker..."
+$app = Start-Process -FilePath "npm" -ArgumentList "run","dev","--","-p","3132" -PassThru -NoNewWindow
+$worker = Start-Process -FilePath "npm" -ArgumentList "run","workflow:run" -PassThru -NoNewWindow
+
+Start-Sleep -Seconds 8
+try {
+  $health = Invoke-RestMethod -Uri "http://localhost:3132/api/local/health" -TimeoutSec 20
+  Write-Host ("Health: database={0} ffmpeg={1} speech={2} llm={3}" -f $health.data.database, $health.data.ffmpeg, $health.data.speech, $health.data.llmProvider)
+} catch {
+  Write-Host "Health endpoint is not ready yet. Open http://localhost:3132 after the Next.js server finishes starting."
+}
+
+Write-Host "CreatorPilot is starting at http://localhost:3132"
+Write-Host "App PID $($app.Id). Worker PID $($worker.Id)."
+Write-Host "To stop: close this window, or run Stop-Process -Id $($app.Id),$($worker.Id)"
+Wait-Process -Id $app.Id

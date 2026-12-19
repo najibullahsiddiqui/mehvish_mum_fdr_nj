@@ -22,8 +22,7 @@ import {
 import { RunPodClient } from "@/lib/runpod/client";
 import { assertRunPodConfigured, getRunPodConfig } from "@/lib/runpod/config";
 import type { RunPodStatusResponse, RunPodStatusSnapshot } from "@/lib/runpod/types";
-import { LocalTtsClient } from "@/lib/tts/client";
-import { getLocalTtsConfig } from "@/lib/tts/config";
+import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
 
 // Only typed, definitive rejections can release the active-job constraint.
 function submissionCouldHaveSucceeded(error: unknown) {
@@ -545,7 +544,6 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
   });
   if (!line) throw new HttpError("Dialogue line not found.", 404);
 
-  const config = getLocalTtsConfig();
   if (!options.regenerate) {
     const existingAsset = await prisma.mediaAsset.findFirst({
       where: { dialogueLineId: line.id, assetType: "VOICE_AUDIO", status: { in: ["READY", "APPROVED"] } },
@@ -567,8 +565,8 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
       dialogueLineId: line.id,
       characterId: line.characterId,
       jobType: "VOICE",
-      provider: "local-tts",
-      model: config.model,
+      provider: "local-speech",
+      model: "windows-speech",
       status: "RUNNING",
       idempotencyKey: generationIdempotencyKey({ jobType: "VOICE", targetId: line.id, payload: voiceInput, attempt }),
       attempt,
@@ -584,12 +582,15 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
   }
 
   try {
-    const result = await new LocalTtsClient(config).synthesize({ text: line.text, voice: voiceIdFromProfile(line.character.voiceProfile) });
     const directory = episodeMediaDirectory(line.scene.episode.series.slug, line.scene.episode.code, "voice");
     await mkdir(directory, { recursive: true });
-    const extension = result.mimeType.includes("mpeg") ? ".mp3" : ".wav";
-    const filename = `${safeMediaSegment(`line-${line.lineNumber}-${line.character.code}-${job.id}`)}${extension}`;
+    const filename = `${safeMediaSegment(`line-${line.lineNumber}-${line.character.code}-${job.id}`)}.wav`;
     const localPath = path.join(directory, filename);
+    const result = await synthesizeLocalSpeech({
+      text: line.text,
+      voice: voiceIdFromProfile(line.character.voiceProfile),
+      outputPath: localPath,
+    });
     await writeMediaFileAtomically(localPath, result.bytes);
     options.afterAudioWritten?.();
     const checksum = createHash("sha256").update(result.bytes).digest("hex");
@@ -605,7 +606,7 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
           characterId: line.characterId,
           assetType: "VOICE_AUDIO",
           status: "READY",
-          provider: "local-tts",
+          provider: result.provider,
           model: result.model,
           localPath,
           mimeType: result.mimeType,

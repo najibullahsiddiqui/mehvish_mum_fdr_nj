@@ -55,11 +55,15 @@ export function resolveLLMProviderId(env: ProviderEnv = process.env): LLMProvide
     return "mock";
   }
 
+  if (env.OLLAMA_MODEL?.trim()) {
+    return "ollama";
+  }
+
   if (env.CLAUDE_API_KEY?.trim()) {
     return "claude";
   }
 
-  throw new ProviderConfigurationError("LLM_PROVIDER is not configured. Set LLM_PROVIDER=mock, claude, ollama, or qwen.");
+  return "mock";
 }
 
 export function getAIProviderConfig(env: ProviderEnv = process.env): AIProviderConfig {

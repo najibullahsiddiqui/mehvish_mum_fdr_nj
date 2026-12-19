@@ -8,6 +8,10 @@ describe("provider config", () => {
     expect(resolveLLMProviderId({ NODE_ENV: "test" })).toBe("mock");
   });
 
+  it("defaults to ollama when OLLAMA_MODEL is set outside tests", () => {
+    expect(resolveLLMProviderId({ NODE_ENV: "development", OLLAMA_MODEL: "qwen3:4b" })).toBe("ollama");
+  });
+
   it("keeps legacy Claude inference when an API key exists", () => {
     const config = getAIProviderConfig({ CLAUDE_API_KEY: "test-key" });
 

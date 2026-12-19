@@ -27,6 +27,12 @@ vi.mock("@/lib/comfyui/provider", () => ({
 }));
 vi.mock("@/lib/media/atomic-write", () => ({ writeMediaFileAtomically: mocks.atomicWrite }));
 vi.mock("@/lib/tts/client", () => ({ LocalTtsClient: class { synthesize = mocks.tts; } }));
+vi.mock("@/lib/tts/synthesize", () => ({
+  synthesizeLocalSpeech: async (input: { text: string; outputPath: string }) => {
+    mocks.tts(input);
+    return { bytes: Buffer.from("RIFF"), mimeType: "audio/wav", model: "windows-speech", voice: "Microsoft Zira", provider: "windows-speech" };
+  },
+}));
 vi.mock("@/lib/runpod/client", () => ({
   RunPodClient: class { submit = mocks.run; },
 }));

@@ -2,6 +2,7 @@ import { access } from "node:fs/promises";
 import { HttpError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { evaluateQuality, type QualityReport } from "@/lib/quality/gates";
+import { runFfmpegMeasurement } from "@/lib/quality/measure";
 import { sha256File } from "@/lib/render/encode";
 import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
 import { probePlayableVideo } from "@/lib/render/probe";
@@ -46,6 +47,9 @@ export async function verifyProjectMedia(projectId: string, channelId: string) {
   }
 
   const captionsPresent = await fileExists(render?.captionsPath);
+  if (render?.voiceSource === "local-tone") {
+    throw new HttpError("This render used a test tone instead of spoken narration. Render again with local speech.", 422);
+  }
   const checksumMatches = Boolean(render && checksum && checksum === render.checksum);
   const report: QualityReport = {
     mediaMissing: !outputExists,
@@ -63,6 +67,16 @@ export async function verifyProjectMedia(projectId: string, channelId: string) {
   };
 
   const result = evaluateQuality(report);
+  let measured = null;
+  const ffprobePath = await resolveFfmpegBinary("ffprobe");
+  if (render && outputExists && ffmpegPath && ffprobePath) {
+    measured = await runFfmpegMeasurement({
+      ffmpegPath,
+      ffprobePath,
+      mediaPath: render.outputPath,
+      plannedDurationSec: probe.durationSec || undefined,
+    });
+  }
   const saved = await prisma.qualityReportRecord.create({
     data: {
       projectId,
@@ -76,6 +90,8 @@ export async function verifyProjectMedia(projectId: string, channelId: string) {
         ffmpegAvailable: Boolean(ffmpegPath),
         voiceSource: render?.voiceSource ?? null,
         failures: result.pass ? [] : result.failures,
+        measuredChecks: measured?.checks ?? [],
+        measuredPassed: measured?.passed ?? null,
       },
     },
   });

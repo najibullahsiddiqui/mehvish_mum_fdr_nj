@@ -958,6 +958,12 @@ function AIProvidersPanel(props: { providerStatus: DashboardData["providerStatus
         </div>
       </div>
 
+      {active.providerId === "mock" ? (
+        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-black text-amber-900">
+          MOCK OUTPUT — scripts and research from the mock provider are fixtures, not genuine AI generation.
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div className="rounded-lg border border-stone-200 bg-stone-50 p-3">
           <p className="text-xs font-black uppercase tracking-normal text-stone-500">Active LLM</p>

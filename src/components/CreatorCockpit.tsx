@@ -6,7 +6,7 @@ import { ChannelAccounts } from "@/components/ChannelAccounts";
 import { ChannelBrain } from "@/components/ChannelBrain";
 import { ChannelWorkflows } from "@/components/ChannelWorkflows";
 import { CreatorDashboard } from "@/components/CreatorDashboard";
-import { ChannelAnalyticsPanel, ChannelDiscoveryPanel, LocalHealthPanel } from "@/components/LocalStudioPanels";
+import { ChannelAnalyticsPanel, ChannelDiscoveryPanel, CreativeDirectorPanel, LocalHealthPanel } from "@/components/LocalStudioPanels";
 import { RandomRoomsStudio } from "@/components/random-rooms/RandomRoomsStudio";
 import type { ApiResponse, DashboardData, RandomRoomsEpisode } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -96,8 +96,9 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
 
                 <ChannelAccounts channelId={dashboard.channel?.id || null} accounts={dashboard.accounts} onRefresh={refresh} />
                 <ChannelBrain key={dashboard.channel?.id || "sample"} channelId={dashboard.channel?.id || null} />
-                <ChannelWorkflows key={`wf-${dashboard.channel?.id || "sample"}`} channelId={dashboard.channel?.id || null} />
+                <ChannelWorkflows key={`wf-${dashboard.channel?.id || "sample"}`} channelId={dashboard.channel?.id || null} projects={dashboard.projects.map((project) => ({ id: project.id, topic: project.topic }))} />
                 <LocalHealthPanel />
+                <CreativeDirectorPanel channelId={dashboard.channel?.id || null} />
                 <ChannelDiscoveryPanel channelId={dashboard.channel?.id || null} />
                 <ChannelAnalyticsPanel channelId={dashboard.channel?.id || null} />
 

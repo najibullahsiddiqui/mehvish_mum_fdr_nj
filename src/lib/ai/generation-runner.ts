@@ -1,5 +1,6 @@
 import { ZodError, type ZodType } from "zod";
 import { assertLLMGenerationFeature } from "@/lib/ai/generation-policy";
+import { assertGenuineTextGeneration } from "@/lib/ai/quality-profiles";
 import { getAIProviderConfig } from "@/lib/providers/config";
 import { LLM_PROVIDER_CATALOG } from "@/lib/providers/catalog";
 import { normalizeProviderError, ProviderResponseError } from "@/lib/providers/errors";
@@ -7,6 +8,8 @@ import { getLLMProvider } from "@/lib/providers/registry";
 import { getAttemptCount, retryProviderOperation } from "@/lib/providers/retry";
 import { withTimeout } from "@/lib/providers/timeout";
 import { completeGenerationLog, failGenerationLog, startGenerationLog } from "@/lib/generation-log";
+
+export { runLoggedRoleJsonGeneration } from "@/lib/ai/llm-roles";
 
 export async function runLoggedJsonGeneration<T>(input: {
   featureName: string;
@@ -38,6 +41,7 @@ export async function runLoggedJsonGeneration<T>(input: {
     modelName = descriptor.defaultModel || undefined;
 
     const provider = getLLMProvider({ config });
+    assertGenuineTextGeneration({ providerId: provider.id });
     providerName = provider.name;
     providerId = provider.id;
     providerKind = provider.capability.kind;

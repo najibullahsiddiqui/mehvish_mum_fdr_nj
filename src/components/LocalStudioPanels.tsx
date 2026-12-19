@@ -36,6 +36,14 @@ export function LocalHealthPanel() {
           <li>FFmpeg: {health.ffmpeg ? "found" : "missing"}</li>
           <li>FFprobe: {health.ffprobe ? "found" : "missing"}</li>
           <li>Queued workflows: {String(health.queuedWorkflows ?? 0)}</li>
+          <li>Speech: {String(health.speech ?? "unknown")}</li>
+          <li>Voices: {Array.isArray(health.voices) ? health.voices.join(", ") : "none"}</li>
+          <li>Hindi voice: {health.hindiSupported ? "installed" : "not installed"}</li>
+          <li>LLM: {String(health.llmProvider ?? "mock")}{health.llmProvider === "mock" ? " (mock, not genuine AI)" : ""}</li>
+          <li>Quality profile: {String(health.qualityProfile ?? "lightweight_local")}</li>
+          <li>Genuine AI short: {health.genuineShortReady ? "ready" : "blocked until a real model is installed"}</li>
+          {Array.isArray(health.blockers) && health.blockers.length ? <li>Blockers: {health.blockers.join(" ")}</li> : null}
+          {health.ownerDecision ? <li>{String(health.ownerDecision)}</li> : null}
           <li>Publishing: disabled. Export only.</li>
           <li>Paid providers: {String(health.paidProviders)}</li>
         </ul>
@@ -99,6 +107,39 @@ export function ChannelDiscoveryPanel({ channelId }: { channelId: string | null 
       <ul className="mt-3 space-y-1 text-sm">
         {sources.slice(0, 8).map((source) => <li key={source.id}>{source.title} · {source.adapter}</li>)}
       </ul>
+    </section>
+  );
+}
+
+export function CreativeDirectorPanel({ channelId }: { channelId: string | null }) {
+  const [prompt, setPrompt] = useState("Make a 45-second Short on why airline seats got narrower, curious tone.");
+  const [plan, setPlan] = useState<Record<string, unknown> | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function generate() {
+    if (!channelId) return;
+    try {
+      const data = await request<{ plan: Record<string, unknown>; mockLlmBanner: string | null }>(`/api/channels/${channelId}/director`, {
+        method: "POST",
+        body: JSON.stringify({ prompt, mode: "approval" }),
+      });
+      setPlan(data.plan);
+      setNotice(data.mockLlmBanner || "Plan uses available local providers only. Export stops before publish.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Creative Director failed.");
+    }
+  }
+
+  return (
+    <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+      <h3 className="font-black">Creative Director</h3>
+      <p className="mt-1 text-xs font-bold text-stone-500">One prompt → plan with evidence, gates, and ₹0 local defaults. Stops at export.</p>
+      <textarea className="mt-3 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm" rows={3} value={prompt} onChange={(event) => setPrompt(event.target.value)} />
+      <button className="mt-2 rounded-lg bg-stone-950 px-3 py-2 text-xs font-black text-white" onClick={() => void generate()}>Build production plan</button>
+      {notice ? <p className="mt-2 text-xs font-bold text-amber-800">{notice}</p> : null}
+      {plan ? (
+        <pre className="mt-3 max-h-64 overflow-auto rounded-lg bg-stone-950 p-3 text-xs text-stone-100">{JSON.stringify(plan, null, 2)}</pre>
+      ) : null}
     </section>
   );
 }

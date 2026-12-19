@@ -9,7 +9,8 @@ import { encodeTimeline, sha256File } from "@/lib/render/encode";
 import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
 import { buildRenderManifest } from "@/lib/render/manifest";
 import { buildRenderTimeline } from "@/lib/render/plan";
-import { probePlayableVideo } from "@/lib/render/probe";
+import { probeAudioDuration, probePlayableVideo } from "@/lib/render/probe";
+import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
 
 const execFileAsync = promisify(execFile);
 
@@ -28,7 +29,7 @@ function sceneTexts(project: { topic: string; scripts: Array<{ hook: string; int
     .split(/\n{2,}/)
     .map((part) => part.replace(/^#+\s*/, "").trim())
     .filter(Boolean)
-    .slice(0, 6);
+    .slice(0, 16);
   return [script.hook, script.intro, ...bodyParts, script.cta || script.outro].filter(Boolean);
 }
 
@@ -44,7 +45,7 @@ async function makeSlide(ffmpegPath: string, outputPath: string, width: number, 
       "-y",
       "-f", "lavfi",
       "-i", `color=c=${color}:s=${width}x${height}:d=${durationSec}:r=30`,
-      "-vf", `drawtext=fontfile=${font}:text='${escapeDrawtext(text)}':fontcolor=white:fontsize=36:x=(w-text_w)/2:y=(h-text_h)/2`,
+      "-vf", `drawtext=fontfile=${font}:text='${escapeDrawtext(text)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80`,
       "-c:v", "libx264",
       "-pix_fmt", "yuv420p",
       "-an",
@@ -54,12 +55,19 @@ async function makeSlide(ffmpegPath: string, outputPath: string, width: number, 
   );
 }
 
-async function makeTone(ffmpegPath: string, outputPath: string, durationSec: number, frequency: number) {
-  await execFileAsync(
-    ffmpegPath,
-    ["-y", "-f", "lavfi", "-i", `sine=frequency=${frequency}:duration=${durationSec}`, "-c:a", "pcm_s16le", outputPath],
-    { timeout: 30_000, windowsHide: true },
-  );
+function spokenNarration(text: string) {
+  return text.replace(/^#+\s*/, "").replace(/\s+/g, " ").trim();
+}
+
+function slideTitle(text: string) {
+  const words = spokenNarration(text).replace(/['"\\:]/g, "").split(" ");
+  let line = "";
+  for (const word of words) {
+    const next = `${line} ${word}`.trim();
+    if (next.length > 42) break;
+    line = next;
+  }
+  return line || "Scene";
 }
 
 export async function renderStandardProject(input: {
@@ -67,6 +75,8 @@ export async function renderStandardProject(input: {
   channelId: string;
   format: "short" | "long";
   durationSec?: number;
+  voice?: string | null;
+  speed?: number;
 }) {
   const project = await prisma.videoProject.findUnique({
     where: { id: input.projectId },
@@ -79,19 +89,41 @@ export async function renderStandardProject(input: {
 
   const format = input.format;
   const size = dimensions(format);
-  const durationSec = Math.max(input.durationSec ?? (format === "long" ? 120 : 30), format === "long" ? 8 : 4);
   const texts = sceneTexts(project);
-  const sceneDuration = Math.max(2, Math.floor(durationSec / texts.length));
   const revisionId = project.scripts[0]?.id ?? `topic-${project.id}`;
   const directory = resolveMediaPath(["projects", project.id, "renders", revisionId, format]);
   await mkdir(directory, { recursive: true });
 
-  const scenes = [];
+  const scenes: Array<{
+    id: string;
+    durationSec: number;
+    shots: Array<{ id: string; sceneId: string; durationSec: number; localVideoPath: string }>;
+    dialogue: Array<{
+      id: string;
+      sceneId: string;
+      shotId: string;
+      captionText: string;
+      startOffsetMs: number;
+      durationEstimateMs: number;
+      localVoicePath: string;
+    }>;
+  }> = [];
+  let voiceSource = "windows-speech";
   for (const [index, text] of texts.entries()) {
     const clip = path.join(directory, `scene-${index + 1}.mp4`);
     const voice = path.join(directory, `voice-${index + 1}.wav`);
-    await makeSlide(ffmpegPath, clip, size.width, size.height, text, sceneDuration, index % 2 === 0 ? "0x1e3a8a" : "0x7c2d12");
-    await makeTone(ffmpegPath, voice, sceneDuration, 220 + index * 30);
+    const narration = spokenNarration(text);
+    const speech = await synthesizeLocalSpeech({
+      text: narration,
+      voice: input.voice,
+      speed: input.speed,
+      outputPath: voice,
+    });
+    voiceSource = speech.provider;
+    const spokenSec = await probeAudioDuration(voice, ffmpegPath);
+    if (!(spokenSec > 0.2)) throw new HttpError("Spoken narration did not produce a usable audio duration.", 422);
+    const sceneDuration = Math.max(2, Math.ceil(spokenSec + 0.35));
+    await makeSlide(ffmpegPath, clip, size.width, size.height, slideTitle(text), sceneDuration, index % 2 === 0 ? "0x1e3a8a" : "0x7c2d12");
     scenes.push({
       id: `scene-${index + 1}`,
       durationSec: sceneDuration,
@@ -100,14 +132,13 @@ export async function renderStandardProject(input: {
         id: `line-${index + 1}`,
         sceneId: `scene-${index + 1}`,
         shotId: `shot-${index + 1}`,
-        captionText: text.slice(0, 120),
+        captionText: narration.slice(0, 180),
         startOffsetMs: 0,
-        durationEstimateMs: sceneDuration * 1000,
+        durationEstimateMs: Math.round(spokenSec * 1000),
         localVoicePath: voice,
       }],
     });
   }
-
   const timeline = buildRenderTimeline(scenes);
   const outputPath = path.join(directory, "final.mp4");
   const thumbnailPath = path.join(directory, "thumbnail.jpg");
@@ -143,7 +174,10 @@ export async function renderStandardProject(input: {
     provider: "local-ffmpeg",
     output: { path: outputPath, checksum, mimeType: "video/mp4" },
     thumbnail: { path: thumbnailPath, checksum: await sha256File(thumbnailPath), mimeType: "image/jpeg" },
-    chapters: scenes.map((scene, index) => ({ startMs: index * sceneDuration * 1000, title: texts[index]?.slice(0, 40) || `Scene ${index + 1}` })),
+    chapters: scenes.map((scene, index) => ({
+      startMs: scenes.slice(0, index).reduce((total, item) => total + item.durationSec, 0) * 1000,
+      title: texts[index]?.slice(0, 40) || `Scene ${index + 1}`,
+    })),
     provenance: {
       rights: "original",
       generatedAt: new Date().toISOString(),
@@ -171,9 +205,9 @@ export async function renderStandardProject(input: {
       width: probe.width,
       height: probe.height,
       durationMs: Math.round(probe.durationSec * 1000),
-      voiceSource: "local-tone",
+      voiceSource,
     },
   });
 
-  return { render: saved, probe, manifest, voiceSource: "local-tone" as const };
+  return { render: saved, probe, manifest, voiceSource };
 }

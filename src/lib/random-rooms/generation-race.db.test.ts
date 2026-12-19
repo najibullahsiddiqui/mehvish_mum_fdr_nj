@@ -6,8 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { submitShotImageJob, submitShotVideoJob, syncGenerationJob } from "./production-service";
 
-const isolated = process.env.GITHUB_ACTIONS === "true" &&
-  process.env.DATABASE_URL === "postgresql://postgres:postgres@localhost:5432/creatorpilot?schema=public";
+function isolatedDatabase(url: string | undefined) {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    const database = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
+    return (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") && (database === "cp2_sql" || (process.env.GITHUB_ACTIONS === "true" && database === "creatorpilot"));
+  } catch {
+    return false;
+  }
+}
+const isolated = isolatedDatabase(process.env.DATABASE_URL);
 const mock = vi.hoisted(() => ({ image: vi.fn(), video: vi.fn(), poll: vi.fn(), download: vi.fn() }));
 vi.mock("@/lib/comfyui/provider", () => ({
   ComfyUiProvider: class {

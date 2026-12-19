@@ -32,6 +32,12 @@ describe("media file containment", () => {
     await expect(resolveExistingMediaFile(join(root, "directory"), env)).rejects.toMatchObject({ status: 404 });
     await expect(resolveExistingMediaFile(join(root, "missing"), env)).rejects.toMatchObject({ status: 404 });
   });
+  it("rejects a Windows junction that escapes MEDIA_ROOT", async () => {
+    if (process.platform !== "win32") return;
+    const env = { MEDIA_ROOT: root };
+    await symlink(outside, join(root, "dir-junction"), "junction");
+    await expect(resolveExistingMediaFile(join(root, "dir-junction", "private.txt"), env)).rejects.toMatchObject({ status: 403 });
+  });
   it.skipIf(process.platform === "win32")("rejects symlink escapes and permits a configured symlink root", async () => {
     const env = { MEDIA_ROOT: root };
     await symlink(join(outside, "private.txt"), join(root, "file-link"));

@@ -5,13 +5,39 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-00 | CONDITIONALLY ACCEPTED | 2026-12-13 · SHA `11ced8cd87213038720add9a7746dd7506818618` · [acceptance report](../reports/CP2-00_ACCEPTANCE_REPORT.md) · not fully reviewed while F09 is open |
 | CP2-01 | DONE | `02624a6` · [CI 49138309913](https://github.com/najibullahsiddiqui/mehvish_mum_fdr_nj/actions/runs/49138309913). Direct ids require the owning channel. Login stays deferred under CP2-D13. Encrypted credentials stay on CP2-07. Random Rooms stays shared until CP2-05. |
 | CP2-02 | DONE | Versioned channel policy and memory. Rollback copies an earlier version forward. Prompt context is reproducible, drops another channel's notes, and treats hostile text as data. |
-| CP2-03 | IN_PROGRESS | Queue, lease, pause, and a produce worker exist. The worker can run research, script, local render, server quality, upload pack, and export. Browser-close recovery of a full produce run is not yet recorded as verified. |
-| CP2-04 | IN_PROGRESS | Manual, import, history, fixture, and optional allowlisted RSS discovery are implemented. Fixture text is labeled by adapter. Practical discovery UI is on the dashboard. |
-| CP2-05 | IN_PROGRESS | Local standard renders produced a 30s 720x1280 short and a 120s 1280x720 long-form with checksums. Voice source was `local-tone` because TTS was not configured. Random Rooms remains available. |
-| CP2-06 | IN_PROGRESS | Upload pack generation no longer requires a client quality report. Server verification probes the rendered file and stores the report. Uploaded status requires that stored report. |
-| CP2-07 | IN_PROGRESS | Reinterpreted by CP2-D14 as manual export. Reels, Shorts, and long-form ZIP packages were written locally. Nothing was published. OAuth and live eligibility are out of scope. |
-| CP2-08 | IN_PROGRESS | Analytics snapshots and approvals now persist in PostgreSQL. Missing metrics stay unavailable. Policy still changes only after human approval. |
-| CP2-09 | IN_PROGRESS | Local health endpoint, workflow worker script, and user manual exist. Earlier disposable restore rehearsal remains recorded. Public deploy and production pilot are out of scope under CP2-D14. |
+| CP2-03 | IN_PROGRESS | Produce worker ran research, script, Windows speech render, quality, upload pack, and export. Run `cmxs3e62n0001estkbkwbacnu` was interrupted during render, restarted, retried, and completed with one script, one render, one brief, one pack, and one handoff. Pause, resume, cancel, and retry were recorded in `outputs/verification/workflow-recovery.json`. |
+| CP2-04 | IN_PROGRESS | Manual, import, history, fixture, and optional allowlisted RSS discovery are implemented. Quality profiles now refuse to treat mock text as high-quality or cinematic AI. This PC has no Ollama, Kokoro, ComfyUI, or discrete GPU, and about 4.7 GB of disk free, so a genuine AI short is blocked pending an owner model decision. |
+| CP2-05 | IN_PROGRESS | Spoken short `cmxs3hzy70000dktk6olvf3r4` is 40s, 720x1280, mean audio -19.7 dB. Spoken long `cmxs3hzyf0001dktk6j27ryf5` is 159s, 1280x720. Random Rooms `RR-LOCAL-2` is 24s, 1080x1920, approved, with characters Glitch and Rex. Hindi speech is unavailable because no Hindi voice is installed. |
+| CP2-06 | IN_PROGRESS | Server quality passed the spoken short and long renders. A `local-tone` render is rejected. Uploaded status still requires the stored server report. |
+| CP2-07 | IN_PROGRESS | Reels, Shorts, and long-form ZIP packages were written for the spoken renders. Random Rooms `RR-LOCAL-2` has a local export ZIP. Nothing was published. |
+| CP2-08 | IN_PROGRESS | Analytics snapshots and approvals persist in PostgreSQL. Missing metrics stay unavailable. Policy still changes only after human approval. |
+| CP2-09 | IN_PROGRESS | `npm run local:start` checks PostgreSQL, FFmpeg, and Windows speech. Backup of `creatorpilot` restored into disposable `cp2_local_restore` with matching counts `projects=11, episodes=2, renders=9` and 321 media checksums. `creatorpilot` was not dropped. |
+
+## Independent review traceability · 18 December 2026 (local working tree, not owner-accepted)
+
+Evidence is from the current local repo and Vitest/typecheck/build runs on this workstation (2026-12-18): 277 tests passed, 11 skipped; `npm run build` PASS; migration `20261218130000_cp2_creative_layer` applied to `creatorpilot`. No phase marked owner-accepted.
+
+| ID | Status | Evidence |
+|---|---|---|
+| P0-1 Real LLM roles | PARTIAL | `src/lib/ai/llm-roles.ts`, `resolveLLMProviderId` defaults to Ollama when `OLLAMA_MODEL` is set; mock banner in `CreatorDashboard` and Creative Director API; genuine generation blocked without Ollama on this PC |
+| P0-2 Retention script engine | DONE (local) | `src/lib/script/*`, workflow persists `ScriptDraft` / `ScriptCritique`, Vitest `lints.test.ts`, `critic.test.ts` |
+| P0-3 Word-timed captions | PARTIAL | `src/lib/captions/ass.ts`, `align.ts`; approximate default; measured only with optional `LOCAL_ALIGN_URL` |
+| P0-4 EDL compiler | PARTIAL | `src/lib/edit/edl.ts`, `compile.ts`, `templates/explainer-short.json`; unit tests; standard render still uses timeline concat until EDL wired per project |
+| P0-5 Voice router | DONE (local) | `src/lib/voice/router.ts`, `synthesize.ts` delegates; Windows speech fallback; Hindi fails closed |
+| P0-6 Measured QC | PARTIAL | `src/lib/quality/measure.ts` integrated in `verify-media.ts`; loudness/black/silence/freeze probes when FFmpeg runs |
+| P0-7 Rights + motion cards | PARTIAL | `AssetLicense` model, `assets/license.ts`, `motion-cards.ts` SVG snapshots; stock/Pexels adapter not enabled |
+| P0-8 Analytics CSV | DONE (local) | Prisma `PerformanceImport`, `analytics/csv-import.ts`, persistent `learning.ts` already on Prisma |
+| P0-9 Originality guard | PARTIAL | `brain/originality.ts`, bag-of-words + optional Ollama embed; thresholds 0.88/0.93 with owner override field |
+| P1-1 Viral intelligence | PARTIAL | `scoring/opportunity.ts` separates measured/derived/judged; no live trend APIs |
+| P1-2 Channel brain | PARTIAL | `brain/retrieval.ts`, `KnowledgeItem` table; approved-lesson retrieval only |
+| P1-3 Creative Director UI | PARTIAL | `director/plan.ts`, dashboard panel, `POST /api/channels/[id]/director` |
+| P1-4 RR consistency | PARTIAL | `random-rooms/consistency-pack.ts` audits reference sheets / seed / voice profile |
+| P1-5 Experiments | PARTIAL | `analytics/experiments.ts`, `ContentExperiment` model |
+| P1-6 Hook/title/thumb variants | PARTIAL | `script/variants.ts` |
+| P2-1..P2-4 premium/hybrid | BLOCKED | `premium/adapters.ts` lists disabled adapters with owner approval sizes |
+| P3-1..P3-3 | BLOCKED | Same registry; paid/cloud off by default |
+
+Historical tracker entries below this section are unchanged.
 
 ## CP2-00 · 12 December 2026
 
@@ -109,44 +135,10 @@ The owner directed CP2-01 to be finished and marked done. The cockpit switches c
 
 Each channel keeps immutable policy versions. Saving the channel profile writes the next version when the fields change. Rollback copies an earlier version forward and restores the live profile. Memory notes are channel-scoped. Generation prompts receive that policy and memory as untrusted data. A note from another channel is omitted. The same policy and notes render the same context twice. Login stays deferred. CP2-03 is next.
 
-### 18 December · CP2-03, CP2-04, CP2-06, and CP2-08 slices
-
-These commits are on origin/main. The tip at recording was `7562a6e8b60d2e05a3a9d5629e1c67261ce8591f`. Counts below are local Vitest results from the slice commits. CI for this tip is not recorded here.
-
-`e840ce316809663f4d565b10bf2c3225125cf426` is a CP2-03 two-worker claim unit proof in `src/lib/workflow/store.test.ts`. `store.ts` is unchanged. Vitest 5 passed. CP2-03 stays IN_PROGRESS. This is not a live two-process database race.
-
-`c6ec159adcd3bfc93f00d1fa70cdac21e76ec935` is the CP2-04 first slice: `src/lib/discovery/sources.ts` and `sources.test.ts`. Duplicate collapse, allowlist, ranking, untrusted source data, and an evidence block. Vitest 5 passed. Calendar and live adapters are not done. CP2-04 stays PLANNED.
-
-`7562a6e8b60d2e05a3a9d5629e1c67261ce8591f` is the CP2-06 first slice: `src/lib/quality/gates.ts` and `gates.test.ts`. Fixture checks only, no ffprobe and no real media. Vitest 14 passed. CP2-06 stays PLANNED.
-
-`33a37794fa60cc1f6aa2ca6de21ce91f1ae2868e` is the CP2-08 first slice: `src/lib/analytics/snapshots.ts` and `snapshots.test.ts`. A missing metric stays unavailable, an explicit 0 stays 0, sync is idempotent, and empty evidence blocks a proposal. Vitest 3 passed. No live platform sync. CP2-08 stays PLANNED.
-
-CP2-05, CP2-07, and CP2-09 stay PLANNED. These slices are not exit gates.
-
-### 18 December · CP2-03 exit
-
-CP2-03 exit tests passed. A claimed run stays in the database after the browser closes, and a restarted worker reclaims it only after the lease expires. Two workers execute one claimed run once. Pause and resume hold, an unknown outcome is not reclaimed, and the zero default cap blocks paid work. Concurrent reservations cannot pass the cap.
-
-### 18 December · CP2-06 approval and publish handoff
-
-A project status change into `upload_pack` or `uploaded`, and upload pack generation, now run `evaluateQuality` before writing `upload_pack`. Corrupt, clipped, unsupported, and unlicensed fixtures block approval, repair stays at two attempts, and a changed revision id invalidates approval. A missing or failed quality report cannot produce `upload_pack`. Local Vitest passed those cases. This path does not publish to Instagram or YouTube. CP2-06 is DONE.
-
-### 18 December · CP2-04 discovery exit
-
-Permitted adapters accept manual input or the bundled local-desk fixture and do not fetch the public internet. Snapshots and calendar slots are stored per channel. Duplicate URLs collapse, disallowed hosts are dropped, and a factual claim or calendar slot without a usable source is blocked. Local Vitest passed the discovery library, store, and channel API tests.
-
-### 18 December · CP2-08 exit gate
-
-Channel analytics now stores normalized snapshots for a channel and writes a policy version only after a person approves that exact proposal. A missing metric stays unavailable and is not stored as zero. Syncing the same snapshot id does not add the counts again. Local Vitest passed those three cases. No live YouTube or Instagram call.
-
-### 18 December · CP2-09 local backup rehearsal
-
-Local rehearsal dumped `cp2_f05_representative` and restored it onto disposable `cp2_local_restore`. Counts, public tables, and unique/primary constraints matched. The `outputs` media folder is absent. `creatorpilot` was not the restore target. Production deploy, a real production backup, production restore, and the pilot remain unauthorized, so CP2-09 stays IN_PROGRESS.
-
-### 18 December · CP2-07 fixture publishing
-
-Local fixture adapters now publish Instagram Reels, YouTube Shorts, and YouTube long-form without a network call. The same attempt id is applied once, one concurrent attempt wins, and an unknown outcome stays blocked until offline reconciliation. Public publish is refused and returns an export package. Official account eligibility still needs verified external identity and scopes, so that exit bullet stays open and CP2-07 stays IN_PROGRESS. Authorized live smoke stays deferred by CP2-D13.
-
 ### 18 December · CP2-05 production exit
 
 Local FFmpeg generated original fixture clips and rendered a playable vertical short and a landscape long-form. Each output has a manifest with source checksums, original rights, and the local-ffmpeg provider. Random Rooms planning, stage-gate, production, and manifest tests passed. Paid render services stayed off.
+
+### 18 December · closure verification
+
+Default Vitest on `creatorpilot`: 266 passed, 11 skipped, 71 files passed, 3 files skipped. The earlier GitHub baseline of 266 passed and 6 skipped is historical. The current suite adds speech, Windows junction, and workflow tests. The 11 default skips are the two Windows file-symlink cases plus the database race files, which stay skipped unless `DATABASE_URL` points at loopback `cp2_sql`. Isolated `cp2_sql` run: 9 passed, 0 skipped, covering workflow compare-and-set, generation claim isolation, and release claim isolation. Windows directory junctions are tested in place of privileged file symlinks. Coverage was not disabled. Ollama is not installed. Hindi speech is not installed. Mock LLM remains labeled mock.

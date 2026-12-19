@@ -2,13 +2,18 @@ import { HttpError, jsonOk, parseBody, routeError } from "@/lib/api";
 import { setWorkflowStatus } from "@/lib/workflow/store";
 import { z } from "zod";
 
-const actionSchema = z.object({ action: z.enum(["pause", "resume", "cancel"]) }).strict();
+const actionSchema = z.object({ action: z.enum(["pause", "resume", "cancel", "retry"]) }).strict();
 type RouteContext = { params: Promise<{ id: string; workflowId: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
     const { id, workflowId } = await context.params;
     const data = await parseBody(request, actionSchema);
+    if (data.action === "retry") {
+      const { retryProduceWorkflow } = await import("@/lib/workflow/executor");
+      const run = await retryProduceWorkflow(id, workflowId);
+      return jsonOk(run, "Workflow retried.");
+    }
     if (data.action === "cancel") {
       const { prisma } = await import("@/lib/prisma");
       const updated = await prisma.workflowRun.updateMany({

@@ -64,6 +64,13 @@ model ChannelProfile {
   analyticsSnapshots AnalyticsSnapshotRecord[]
   analyticsState     AnalyticsLearningState?
   exportHandoffs     ExportHandoff[]
+  trendSignals       TrendSignal[]
+  opportunities      Opportunity[]
+  performanceImports PerformanceImport[]
+  topicLedger        TopicLedgerEntry[]
+  knowledgeItems     KnowledgeItem[]
+  hookPatterns       HookPattern[]
+  experiments        ContentExperiment[]
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 }
@@ -631,7 +638,12 @@ model VideoProject {
   language           String
   status             ProjectStatus      @default(planning)
   notes              String?
+  productionStage    String              @default("brief")
+  productionPlan     Json?
   researchBriefs     ResearchBrief[]
+  contentBriefs      ContentBrief[]
+  scriptDrafts       ScriptDraft[]
+  editDecisionLists  EditDecisionList[]
   scripts            ScriptVersion[]
   thumbnailPacks     ThumbnailPack[]
   uploadPacks        UploadPack[]
@@ -684,6 +696,11 @@ model ScriptVersion {
   onScreenText     String[]
   contentMarkdown  String
   structuredOutput Json?
+  beatsJson        Json?
+  critiqueSummary  Json?
+  embedding        Float[]           @default([])
+  hookPatternId    String?
+  templateId       String?
   createdAt        DateTime     @default(now())
 
   @@index([projectId])
@@ -751,6 +768,8 @@ model PerformanceEntry {
 model GenerationLog {
   id           String        @id @default(cuid())
   featureName  String
+  role         String?
+  promptHash   String?
   provider     String
   providerId   String?
   providerKind String?
@@ -868,4 +887,179 @@ model AnalyticsLearningState {
   approvalProposalId  String?
   appliedProposalIds  String[]       @default([])
   updatedAt           DateTime       @updatedAt
+}
+
+model ContentBrief {
+  id             String       @id @default(cuid())
+  projectId      String
+  project        VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  objective      String
+  format         String
+  durationSec    Int
+  language       String
+  evidencePack   Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([projectId])
+}
+
+model ScriptDraft {
+  id           String          @id @default(cuid())
+  projectId    String
+  project      VideoProject    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  templateId   String
+  round        Int             @default(1)
+  providerRole String
+  beatsJson    Json
+  scriptJson   Json
+  createdAt    DateTime        @default(now())
+  critiques    ScriptCritique[]
+
+  @@index([projectId, round])
+}
+
+model ScriptCritique {
+  id           String      @id @default(cuid())
+  scriptDraftId String
+  scriptDraft  ScriptDraft @relation(fields: [scriptDraftId], references: [id], onDelete: Cascade)
+  round        Int
+  rubric       Json
+  weakestLine  String?
+  passed       Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+
+  @@index([scriptDraftId])
+}
+
+model EditDecisionList {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     VideoProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  revisionId  String
+  version     Int          @default(1)
+  templateId  String
+  timeline    Json
+  validatedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  @@unique([projectId, revisionId, version])
+  @@index([projectId])
+}
+
+model AssetLicense {
+  id          String   @id @default(cuid())
+  source      String
+  licenseName String
+  url         String?
+  attribution String?
+  retrievedAt DateTime @default(now())
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([source])
+}
+
+model PerformanceImport {
+  id         String         @id @default(cuid())
+  channelId  String
+  channel    ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  fileHash   String
+  platform   String
+  fileName   String
+  rawColumns Json
+  rowCount   Int            @default(0)
+  boundary   String?
+  createdAt  DateTime       @default(now())
+
+  @@unique([channelId, fileHash])
+  @@index([channelId])
+}
+
+model TrendSignal {
+  id         String         @id @default(cuid())
+  channelId  String
+  channel    ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  source     String
+  entity     String
+  metric     String
+  value      Float
+  window     String
+  fetchedAt  DateTime
+  termsNote  String?
+  createdAt  DateTime       @default(now())
+
+  @@index([channelId, fetchedAt])
+}
+
+model Opportunity {
+  id               String            @id @default(cuid())
+  channelId        String
+  channel          ChannelProfile    @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  title            String
+  coveragePercent  Float
+  score            Float?
+  status           String            @default("hypothesis")
+  evidenceIds      String[]          @default([])
+  dimensions       Json
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([channelId, status])
+}
+
+model TopicLedgerEntry {
+  id            String         @id @default(cuid())
+  channelId     String
+  channel       ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  topic         String
+  hookPattern   String?
+  templateId    String?
+  projectId     String?
+  embedding     Float[]        @default([])
+  blockedReason String?
+  createdAt     DateTime       @default(now())
+
+  @@index([channelId, createdAt])
+}
+
+model KnowledgeItem {
+  id          String         @id @default(cuid())
+  channelId   String
+  channel     ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  lesson      String
+  evidenceIds String[]       @default([])
+  status      String         @default("proposed")
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([channelId, status])
+}
+
+model HookPattern {
+  id        String         @id @default(cuid())
+  channelId String
+  channel   ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  pattern   String
+  example   String
+  pillar    String?
+  outcome   String?
+  createdAt DateTime       @default(now())
+
+  @@index([channelId, pillar])
+}
+
+model ContentExperiment {
+  id          String         @id @default(cuid())
+  channelId   String
+  channel     ChannelProfile @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  name        String
+  variable    String
+  hypothesis  String
+  status      String         @default("draft")
+  assignments Json?
+  result      Json?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([channelId, status])
 }

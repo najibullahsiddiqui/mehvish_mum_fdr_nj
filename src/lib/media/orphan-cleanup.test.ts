@@ -72,6 +72,28 @@ it("deletes only dry-run candidates after explicit apply and preserves database 
   }
 });
 
+it("never follows a Windows junction in the generated media tree", async () => {
+  if (process.platform !== "win32") return;
+  const f = await fixture();
+  const outside = join(f.workspace, "outside-dir");
+  const link = join(f.generated, "outside-junction");
+  try {
+    await mkdir(outside);
+    await writeFile(join(outside, "clip.mp4"), "outside fixture");
+    await symlink(outside, link, "junction");
+    const result = await pruneOrphanMediaFiles({
+      mediaRoot: f.root,
+      referencedPaths: [],
+      olderThan: f.cutoff,
+      apply: true,
+    });
+    expect(result.candidates.some(candidate => candidate.path === link || candidate.path.startsWith(link))).toBe(false);
+    await expect(writeFile(join(outside, "clip.mp4"), "still outside")).resolves.toBeUndefined();
+  } finally {
+    await rm(f.workspace, { recursive: true, force: true });
+  }
+});
+
 it.skipIf(process.platform === "win32")("never follows symlinks in the generated media tree", async () => {
   const f = await fixture();
   const outside = join(f.workspace, "outside.mp4");

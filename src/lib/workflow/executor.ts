@@ -3,13 +3,14 @@ import { renderStandardProject } from "@/lib/production/standard-render";
 import { verifyProjectMedia } from "@/lib/quality/verify-media";
 import { createExportHandoff } from "@/lib/export/handoff";
 import { runLoggedJsonGeneration } from "@/lib/ai/generation-runner";
+import { runRetentionScriptPipeline } from "@/lib/script/pipeline";
 import { CREATOR_SYSTEM_PROMPT, buildResearchPrompt, buildScriptPrompt, buildUploadPackPrompt } from "@/lib/ai/prompts";
 import { researchOutputSchema, scriptOutputSchema, uploadPackOutputSchema, type ScriptOutput } from "@/lib/ai/schemas";
 import { loadChannelPromptContext } from "@/lib/channels/policy-store";
 import { serializeChannel, serializeProject } from "@/lib/serializers";
 import { getProjectOrThrow } from "@/lib/project-query";
 import type { Prisma } from "@/generated/prisma/client";
-import { claimWorkflow, completeWorkflow, beginWorkflowExecution } from "@/lib/workflow/store";
+import { claimWorkflow, completeWorkflow, beginWorkflowExecution, renewWorkflowLease } from "@/lib/workflow/store";
 
 export const PRODUCE_STEPS = ["research", "script", "render", "quality", "upload_pack", "export"] as const;
 export type ProduceStep = (typeof PRODUCE_STEPS)[number];
@@ -112,12 +113,26 @@ async function runScript(projectId: string, channelId: string) {
     maxTokens: 5000,
   });
   const output = result.data;
+  const retention = await runRetentionScriptPipeline({
+    projectId,
+    templateId: scriptType === "shorts" ? "educational-short" : "explainer-long",
+    hook: output.hook,
+    beats: [
+      { name: "intro", text: output.intro },
+      ...output.sections.map((section) => ({
+        name: section.heading.toLowerCase().replace(/\s+/g, "-").slice(0, 24),
+        text: section.narration,
+      })),
+      { name: "cta", text: output.cta || output.outro },
+    ],
+    persist: true,
+  });
   const script = await prisma.scriptVersion.create({
     data: {
       projectId,
       scriptType,
       versionName: "Workflow draft",
-      hook: output.hook,
+      hook: retention.hook,
       intro: output.intro,
       body: sectionsToBody(output),
       cta: output.cta,
@@ -126,6 +141,9 @@ async function runScript(projectId: string, channelId: string) {
       onScreenText: output.onScreenText,
       contentMarkdown: output.markdown,
       structuredOutput: output as Prisma.InputJsonValue,
+      beatsJson: retention.beats,
+      templateId: retention.templateId,
+      critiqueSummary: retention.finalRubric,
     },
   });
   await prisma.videoProject.update({ where: { id: projectId }, data: { status: "scripting" } });
@@ -179,13 +197,13 @@ export async function executeProduceRun(run: { id: string; channelId: string; pr
 
   for (const step of steps) {
     const fresh = await prisma.workflowRun.findUnique({ where: { id: run.id } });
-    if (!fresh || fresh.cancelRequested || fresh.status === "PAUSED") {
-      return "known" as const;
-    }
+    if (!fresh) return "cancelled" as const;
+    if (fresh.cancelRequested) return "cancelled" as const;
+    if (fresh.status === "PAUSED") return "paused" as const;
     if (step.status === "COMPLETED") continue;
     if (step.name === "export" && run.mode === "approval") {
       await markStep(run.id, step.name, "WAITING_REVIEW");
-      return "known" as const;
+      return "review" as const;
     }
 
     await markStep(run.id, step.name, "RUNNING");
@@ -221,14 +239,49 @@ export async function executeProduceRun(run: { id: string; channelId: string; pr
   return "known" as const;
 }
 
+export async function retryProduceWorkflow(channelId: string, workflowId: string) {
+  const run = await prisma.workflowRun.findFirst({ where: { id: workflowId, channelId } });
+  if (!run) throw new Error("Not found.");
+  if (run.status !== "FAILED") throw new Error("Only a failed workflow can be retried.");
+  if (run.cancelRequested && run.failureReason === "Cancelled by owner.") {
+    // Retry is allowed after an explicit owner retry request.
+  }
+  await prisma.workflowStep.updateMany({
+    where: { runId: run.id, status: { in: ["FAILED", "RUNNING"] } },
+    data: { status: "PENDING", error: null, finishedAt: null },
+  });
+  return prisma.workflowRun.update({
+    where: { id: run.id },
+    data: { status: "QUEUED", cancelRequested: false, failureReason: null, leaseOwner: null, leaseUntil: null },
+  });
+}
+
 export async function sweepWorkflowWorker(workerId: string) {
   const claimed = await claimWorkflow(workerId);
   if (!claimed) return null;
   const fence = await beginWorkflowExecution(claimed.id, claimed.fence, workerId);
   if (fence === null) return null;
+  const heartbeat = setInterval(() => {
+    void renewWorkflowLease(claimed.id, workerId);
+  }, 8_000);
   try {
+    let outcome: "known" | "paused" | "cancelled" | "review" = "known";
     if (claimed.kind === "produce") {
-      await executeProduceRun(claimed);
+      outcome = await executeProduceRun(claimed);
+    }
+    if (outcome === "paused" || outcome === "review") {
+      await prisma.workflowRun.updateMany({
+        where: { id: claimed.id, fence, leaseOwner: workerId },
+        data: { status: "PAUSED", leaseOwner: null, leaseUntil: null },
+      });
+      return prisma.workflowRun.findUnique({ where: { id: claimed.id } });
+    }
+    if (outcome === "cancelled") {
+      await prisma.workflowRun.updateMany({
+        where: { id: claimed.id, fence, leaseOwner: workerId },
+        data: { status: "FAILED", failureReason: "Cancelled by owner.", leaseOwner: null, leaseUntil: null },
+      });
+      return prisma.workflowRun.findUnique({ where: { id: claimed.id } });
     }
     return completeWorkflow(claimed.id, fence, workerId, "known");
   } catch {
@@ -237,6 +290,8 @@ export async function sweepWorkflowWorker(workerId: string) {
       data: { status: "FAILED", leaseOwner: null, leaseUntil: null },
     });
     return prisma.workflowRun.findUnique({ where: { id: claimed.id } });
+  } finally {
+    clearInterval(heartbeat);
   }
 }
 

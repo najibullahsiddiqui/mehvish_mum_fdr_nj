@@ -49,13 +49,12 @@ describe("provider registry", () => {
     expect(JSON.stringify(status)).not.toContain("secret-key");
   });
 
-  it("reports no active provider when configuration cannot be inferred", async () => {
+  it("falls back to mock when no explicit provider is configured", async () => {
     const status = await getProviderStatusSnapshot({ env: {} });
 
-    expect(status.activeLLMProvider).toBeNull();
-    expect(status.llmProvider.providerId).toBe("none");
-    expect(status.llmProvider.allowed).toBe(false);
-    expect(status.providers.every((provider) => !provider.active)).toBe(true);
+    expect(status.activeLLMProvider).toBe("mock");
+    expect(status.llmProvider.providerId).toBe("mock");
+    expect(status.llmProvider.allowed).toBe(true);
   });
 
   it("health-checks Ollama without requiring it to be installed", async () => {

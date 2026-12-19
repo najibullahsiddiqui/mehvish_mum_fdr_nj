@@ -15,6 +15,7 @@ import {
   nextGenerationAttempt,
 } from "@/lib/random-rooms/generation-safety";
 import { assertRenderConfigured, getRenderConfig } from "@/lib/render/config";
+import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
 import { encodeTimeline, sha256File } from "@/lib/render/encode";
 import { dimensionsForAspect } from "@/lib/render/format";
 import { buildRenderManifest } from "@/lib/render/manifest";
@@ -40,7 +41,8 @@ export async function getRenderStatus() {
   let available = false;
   let version: string | null = null;
   try {
-    const result = await execFileAsync(config.ffmpegPath, ["-version"], { timeout: 5000, windowsHide: true });
+    const ffmpegPath = (await resolveFfmpegBinary("ffmpeg")) || config.ffmpegPath;
+    const result = await execFileAsync(ffmpegPath, ["-version"], { timeout: 5000, windowsHide: true });
     version = result.stdout.split(/\r?\n/)[0] || null;
     available = true;
   } catch {
@@ -61,6 +63,7 @@ async function ensureFile(filePath: string, label: string) {
 export async function renderEpisode(episodeId: string, options: { regenerate?: boolean } = {}) {
   const config = getRenderConfig();
   assertRenderConfigured(config);
+  const ffmpegPath = (await resolveFfmpegBinary("ffmpeg")) || config.ffmpegPath;
 
   const episode = await prisma.episode.findUnique({
     where: { id: episodeId },
@@ -162,7 +165,7 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
 
   try {
     const encoded = await encodeTimeline({
-      ffmpegPath: config.ffmpegPath,
+      ffmpegPath,
       videoPaths: timeline.videoPaths,
       voices: timeline.voices,
       captions: timeline.captions,
@@ -176,11 +179,11 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
       preset: config.preset,
       videoCrf: config.videoCrf,
     });
-    await execFileAsync(config.ffmpegPath, ["-y", "-i", outputPath, "-frames:v", "1", thumbnailPath], {
+    await execFileAsync(ffmpegPath, ["-y", "-i", outputPath, "-frames:v", "1", thumbnailPath], {
       timeout: 30_000,
       windowsHide: true,
     });
-    const ffmpegVersion = (await execFileAsync(config.ffmpegPath, ["-version"], { timeout: 5000, windowsHide: true })).stdout.split(/\r?\n/)[0] || "ffmpeg";
+    const ffmpegVersion = (await execFileAsync(ffmpegPath, ["-version"], { timeout: 5000, windowsHide: true })).stdout.split(/\r?\n/)[0] || "ffmpeg";
     const sourceEntries = await Promise.all(
       [
         ...timeline.videoPaths.map((sourcePath) => ({ role: "video" as const, path: sourcePath })),
