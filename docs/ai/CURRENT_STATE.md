@@ -12,7 +12,9 @@ Verified 2026-12-20 on this workstation after the portable storage and hardware 
 - Hardware assessment: i5-1135G7, 4 cores / 8 threads, 15.7 GB RAM, about 1.6 GB free RAM, Intel Iris Xe, 0 dedicated VRAM, profile `integrated_gpu`, `C:` about 9.8 GB free.
 - Node v24.13.1, Python 3.14.3, FFmpeg/FFprobe present. Ollama, Kokoro, Piper, and ComfyUI unavailable. Windows speech available.
 - Storage validate: no `CREATORPILOT_STORAGE_ROOT` configured. Media remains `outputs`. Usage about 1.35 GB.
-- Model registry synced. `sd-1.5` and image-to-video marked incompatible on this machine. No model is marked operational.
+- Model registry synced. `sd-1.5`, image-to-video, text-to-video, and lip sync marked incompatible on this machine. Windows speech capability benchmark is verified. No downloaded LLM, image, or video model is marked operational.
+- Local commits: `4c598e5` creative intelligence, `5a59775` portable architecture, `3d71ac0` docs. HEAD `3d71ac02d3ee7fc564d0e8eb85988212c9b35b4b`.
+- Git bundle verified at `local-backups/transfer/creatorpilot-main.bundle`. Not pushed.
 
 ## Working locally
 
@@ -35,4 +37,4 @@ Verified 2026-12-20 on this workstation after the portable storage and hardware 
 
 ## Priority
 
-Keep the local studio usable. Prepare a Git bundle for offline workstation transfer. Do not push to the public repository.
+Keep the local studio usable. Copy the verified Git bundle and a fresh backup onto the external drive. Do not push to the public repository.
