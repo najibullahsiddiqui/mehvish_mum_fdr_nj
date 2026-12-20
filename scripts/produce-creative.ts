@@ -57,10 +57,16 @@ async function randomRoomsCast(): Promise<CastMember[]> {
     const value = (metadata as { lookMatch?: { margin?: number } | null } | null)?.lookMatch?.margin;
     return typeof value === "number" ? value : -1;
   };
+  // RR_DRAFT_LOOKS="Rex=REX-candidate-9,Glitch=GLITCH-candidate-9" names the candidate a review draft uses
+  // when no primary exists (brief-match margins from different prompt versions are not comparable).
+  // It never sets isPrimary or approves anything.
+  const draftLooks = new Map((process.env.RR_DRAFT_LOOKS ?? "").split(",").map((pair) => pair.split("=").map((part) => part.trim())).filter((pair) => pair.length === 2 && pair[0] && pair[1]) as Array<[string, string]>);
   for (const character of characters) {
-    character.mediaAssets.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || margin(b.metadata) - margin(a.metadata) || b.createdAt.getTime() - a.createdAt.getTime());
+    const wanted = draftLooks.get(character.name);
+    const named = (asset: { localPath: string | null }) => Boolean(wanted && asset.localPath?.includes(wanted));
+    character.mediaAssets.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || Number(named(b)) - Number(named(a)) || margin(b.metadata) - margin(a.metadata) || b.createdAt.getTime() - a.createdAt.getTime());
     const used = character.mediaAssets[0];
-    console.log(JSON.stringify({ step: "cast-look", character: character.name, assetId: used?.id ?? null, primary: used?.isPrimary ?? false, lookMatch: margin(used?.metadata) }));
+    console.log(JSON.stringify({ step: "cast-look", character: character.name, assetId: used?.id ?? null, path: used?.localPath ?? null, primary: used?.isPrimary ?? false, chosenForDraft: used ? named(used) : false, lookMatch: margin(used?.metadata) }));
   }
   return characters.map((character) => ({
     name: character.name,

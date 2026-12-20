@@ -21,7 +21,8 @@ type SheetCharacter = { name: string; characterType: string; visualDescription: 
 export function silhouetteWords(character: SheetCharacter) {
   const text = `${character.characterType} ${character.visualDescription} ${character.signatureTraits.join(" ")}`.toLowerCase();
   if (/non-robot|hologram|digital (entity|personality)|\bai (assistant|personality)/.test(text)) {
-    return { kind: "a floating holographic sprite", shape: "floating glowing holographic sprite made of light, soft rounded teardrop silhouette, translucent glowing body, tiny pixel sparkles, small friendly face" };
+    // A round creature, not a body: "glowing body" and "silhouette" drew adult humanoid figures (2026-12-20).
+    return { kind: "a tiny floating holographic orb creature", shape: "round glowing ball of light with big round cartoon eyes and a wispy comet tail, cute mascot creature the size of a cat, tiny pixel sparkles" };
   }
   if (/compact|rounded|round|small|chubby|stubby/.test(text)) {
     return { kind: `a small round toy ${character.characterType.split(/[\s/]/)[0]}`, shape: "chibi proportions, small round chubby body, oversized round head, short stubby arms and legs, cute toy mascot figure, about two heads tall" };
@@ -32,7 +33,8 @@ export function silhouetteWords(character: SheetCharacter) {
 /** What CLIP should see in a good candidate, and the drift it should not look like. */
 export function lookLabels(character: SheetCharacter) {
   const { kind } = silhouetteWords(character);
-  return { wanted: `${kind}, ${character.signatureTraits.slice(0, 3).join(", ")}`, drift: "a tall humanoid robot with long arms and legs" };
+  const drift = /orb creature/.test(kind) ? "a glowing humanoid figure with a human body" : "a tall humanoid robot with long arms and legs";
+  return { wanted: `${kind}, ${character.signatureTraits.slice(0, 3).join(", ")}`, drift };
 }
 
 /** "non-robot silhouette" reads as "robot" to the text encoder: drop negated words, keep the rest. */
@@ -43,11 +45,12 @@ export function positiveDescription(text: string) {
 export function characterSheetPrompt(character: SheetCharacter) {
   const silhouette = silhouetteWords(character);
   return [
-    `full body character design of ${character.name}, ${silhouette.kind}`,
+    // The image model reads only about 77 tokens: the single-figure instruction must come first.
+    `one single ${silhouette.kind.replace(/^an? /, "")} alone in the center`,
     silhouette.shape,
     positiveDescription(character.visualDescription),
     ...character.signatureTraits.map(positiveDescription),
-    "facing the viewer, whole body visible, centered, single character",
+    "facing the viewer, whole figure visible",
     "stylized 3d animated sitcom character, soft studio lighting, clean silhouette",
     REFERENCE_BACKGROUND,
     "one character alone, plain backdrop",

@@ -10,7 +10,7 @@ describe("character reference sheets", () => {
       visualDescription: "Compact rounded robot with expressive LED eyes, a red hoodie.",
       signatureTraits: ["red hoodie", "**LED eyes**"],
     });
-    expect(prompt).toContain("full body character design of Rex");
+    expect(prompt.startsWith("one single ")).toBe(true);
     expect(prompt).toContain("red hoodie");
     expect(prompt).toContain(REFERENCE_BACKGROUND);
     expect(prompt).toContain("one character alone");
@@ -22,7 +22,8 @@ describe("character reference sheets", () => {
     const rex = { name: "Rex", characterType: "robot", visualDescription: "Compact rounded robot with expressive LED eyes, a red hoodie.", signatureTraits: ["red hoodie", "compact rounded body"] };
     const glitch = { name: "Glitch", characterType: "AI assistant / digital entity", visualDescription: "Recognizable digital AI personality with a distinct non-robot silhouette.", signatureTraits: ["flickering cyan/magenta accents"] };
     expect(characterSheetPrompt(rex)).toMatch(/small round toy robot.*chibi proportions.*short stubby arms and legs/);
-    expect(silhouetteWords(glitch).kind).toBe("a floating holographic sprite");
+    expect(silhouetteWords(glitch).kind).toBe("a tiny floating holographic orb creature");
+    expect(silhouetteWords(glitch).shape).not.toMatch(/body/);
     expect(characterSheetPrompt(glitch)).not.toMatch(/\brobot\b(?!-)/);
     expect(lookLabels(rex).drift).toMatch(/tall humanoid robot/);
   });
