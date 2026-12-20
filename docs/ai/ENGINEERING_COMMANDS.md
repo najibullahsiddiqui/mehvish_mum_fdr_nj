@@ -55,7 +55,28 @@ Measured QC on a real render. This clones the project and its latest genuine scr
 ```powershell
 npx tsx scripts/qc-verify-render.ts <projectId> short
 npx tsx scripts/qc-verify-render.ts --measure <path-to-final.mp4>
+npx tsx scripts/qc-verify-render.ts --in-place <projectId> short   # renders the project itself for owner review, as the Render button does
 ```
+
+Live EDL smoke test on existing pictures and voices (no database writes):
+
+```powershell
+npx tsx scripts/verify-live-edl.ts <folder with image-N.png and voice-N.wav> <scratchDir>
+```
+
+Random Rooms review draft (reference candidates, reference-guided keyframes, re-voiced lines, then a watermarked keyframe animatic in the episode `review` folder). It approves nothing and creates no clip or final asset. `--skip-generation` only re-cuts the animatic:
+
+```powershell
+npx tsx scripts/produce-random-rooms-review.ts RR_EP_0002
+```
+
+While the `D:` volume needs repair (see `docs/ai/KNOWN_ISSUES.md`), point new media at the internal staging root for these commands only. In Git Bash:
+
+```bash
+MEDIA_ROOT="C:/CreatorPilot-Staging/media" CREATORPILOT_STORAGE_ROOT="C:/CreatorPilot-Staging" npx tsx scripts/qc-verify-render.ts --in-place <projectId> short
+```
+
+The image sidecar must then run with `CREATORPILOT_STORAGE_ROOT=C:/CreatorPilot-Staging`, `LOCAL_IMAGE_MODEL_DIR=D:/CreatorPilot-Storage/models/image/lcm-dreamshaper-v7-int8-ov` (read only) and `LOCAL_IMAGE_CACHE_DIR=C:/CreatorPilot-Staging/cache/openvino`, or it refuses input paths outside its storage root.
 
 Local Random Rooms keyframe check. This creates one real `READY` keyframe for a shot without one (or the given shot), and renders a motion clip into a scratch folder. It approves nothing:
 
@@ -63,7 +84,7 @@ Local Random Rooms keyframe check. This creates one real `READY` keyframe for a 
 npx tsx scripts/verify-local-keyframe.ts - <scratchDir>
 ```
 
-Run a test folder with `npm test -- src/lib/random-rooms`. On this machine `npx vitest run <folder>` can fail on startup.
+Run the suite with `npm test`. Vitest sometimes fails every file at startup on this machine; re-run plain `npm test` (see `docs/ai/KNOWN_ISSUES.md`).
 
 Embedding smoke:
 

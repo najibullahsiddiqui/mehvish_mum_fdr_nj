@@ -4,6 +4,9 @@
  *
  *   npx tsx scripts/qc-verify-render.ts <sourceProjectId> [short|long]
  *   npx tsx scripts/qc-verify-render.ts --measure <mediaPath>
+ *   npx tsx scripts/qc-verify-render.ts --in-place <projectId> [short|long]
+ *
+ * --in-place renders the project itself, as the Render button does, for owner review. It never publishes.
  */
 import "../src/lib/env/load-local-env";
 import { prisma } from "../src/lib/prisma";
@@ -24,6 +27,18 @@ async function main() {
   if (process.argv[2] === "--measure") {
     if (!process.argv[3]) throw new Error("Usage: qc-verify-render.ts --measure <mediaPath>");
     await measure(process.argv[3]);
+    return;
+  }
+  if (process.argv[2] === "--in-place") {
+    const projectId = process.argv[3];
+    if (!projectId) throw new Error("Usage: qc-verify-render.ts --in-place <projectId> [short|long]");
+    const project = await prisma.videoProject.findUnique({ where: { id: projectId }, include: { scripts: { orderBy: { createdAt: "desc" }, take: 1 } } });
+    if (!project?.scripts[0]) throw new Error("Project or script not found.");
+    if (/MOCK OUTPUT/i.test(project.scripts[0].contentMarkdown)) throw new Error("Script is mock output. Use a genuine script.");
+    const started = Date.now();
+    const result = await renderStandardProject({ projectId, channelId: project.channelId, format: process.argv[4] === "long" ? "long" : "short" });
+    console.log(JSON.stringify({ step: "render", projectId, renderId: result.render.id, edl: result.edl, voiceSource: result.voiceSource, durationSec: result.probe.durationSec, elapsedSec: Math.round((Date.now() - started) / 1000), output: result.render.outputPath }));
+    await measure(result.render.outputPath);
     return;
   }
   const sourceId = process.argv[2];

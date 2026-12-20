@@ -21,6 +21,8 @@ export const STORY_EDIT = {
   musicDuckDb: 10,
   whooshGainDb: -22,
   impactGainDb: -12,
+  /** Longest a single framing of a still holds before cutting to a tighter or wider one. */
+  maxShotSec: 6.5,
 } as const;
 
 /** Camera after the hook. Changing direction every scene keeps a run of stills from feeling static. */
@@ -32,7 +34,8 @@ export type StorySceneInput = {
   rights: "original" | "ai-generated" | "licensed";
   licenseId?: string;
   title?: string;
-  voicePath: string;
+  /** Leave out for a shot with no line; spokenSec is then how long the shot holds. */
+  voicePath?: string;
   spokenSec: number;
 };
 
@@ -56,13 +59,17 @@ export function buildStoryEdl(input: {
   captions: { assPath?: string; srtPath?: string; timing: "measured" | "approximate" };
   music?: "procedural" | null;
   fps?: number;
+  watermark?: string;
 }): StoryEdl {
   const fps = input.fps ?? 30;
   const xf = STORY_EDIT.crossfadeSec;
   const count = input.scenes.length;
   const timings: StoryEdl["scenes"] = [];
+  const video: EditDecisionList["video"] = [];
+  const transitions: EditDecisionList["transitions"] = [];
+  const sceneFirstClip: number[] = [];
   let cursor = 0;
-  const video = input.scenes.map((scene, index) => {
+  input.scenes.forEach((scene, index) => {
     const last = index === count - 1;
     const lead = index === 0 ? STORY_EDIT.hookVoiceLeadSec : STORY_EDIT.voiceLeadSec;
     const after = last ? STORY_EDIT.outroTailSec : xf;
@@ -71,32 +78,38 @@ export function buildStoryEdl(input: {
     timings.push({ clipStartSec: round(cursor), voiceStartSec: round(cursor + lead), durationSec });
     cursor += durationSec;
     const camera = index === 0 ? "push-in" : last ? "pull-out" : CAMERA_CYCLE[(index - 1) % CAMERA_CYCLE.length]!;
-    return {
-      id: `scene-${index + 1}`,
-      assetPath: scene.assetPath,
-      kind: scene.kind,
-      inSec: 0,
-      durationSec,
-      title: scene.title,
-      rights: scene.rights,
-      licenseId: scene.licenseId,
-      motion: {
-        kenBurns: { zoomFrom: 1, zoomTo: 1.1 },
-        camera,
-        ...(index === 0 ? { punchZoom: { atSec: 0, scale: STORY_EDIT.hookPunchScale } } : {}),
-      },
-    };
+    if (index > 0) {
+      transitions.push({ atClipIndex: video.length, kind: "crossfade", durationSec: xf, style: transitionStyleFor(index, count) });
+    }
+    sceneFirstClip.push(video.length);
+    // A long still is cut into wide and tight framings of the same picture, so no shot outstays its welcome.
+    const segments = scene.kind === "image" ? splitFrames(Math.round(durationSec * fps), Math.ceil(durationSec / STORY_EDIT.maxShotSec)) : [Math.round(durationSec * fps)];
+    segments.forEach((frames, segment) => {
+      if (segment > 0) transitions.push({ atClipIndex: video.length, kind: "cut", durationSec: 0 });
+      const tight = segment % 2 === 1;
+      video.push({
+        id: segments.length > 1 ? `scene-${index + 1}-${segment + 1}` : `scene-${index + 1}`,
+        assetPath: scene.assetPath,
+        kind: scene.kind,
+        inSec: 0,
+        durationSec: segments.length > 1 ? frames / fps : durationSec,
+        title: segment === 0 ? scene.title : undefined,
+        rights: scene.rights,
+        licenseId: scene.licenseId,
+        motion: {
+          kenBurns: tight ? { zoomFrom: 1.3, zoomTo: 1.38 } : { zoomFrom: 1, zoomTo: 1.1 },
+          // The tight framing pans against the wide one before it, so the cut reads as a new angle.
+          camera: segment === 0 ? camera : tight ? (camera === "pan-right" ? "pan-left" : "pan-right") : "push-in",
+          ...(index === 0 && segment === 0 ? { punchZoom: { atSec: 0, scale: STORY_EDIT.hookPunchScale } } : {}),
+        },
+      });
+    });
   });
-  const transitions = input.scenes.slice(1).map((_, offset) => ({
-    atClipIndex: offset + 1,
-    kind: "crossfade" as const,
-    durationSec: xf,
-    style: transitionStyleFor(offset + 1, count),
-  }));
   const sfx: EditDecisionList["sfx"] = [{ kind: "impact", atSec: 0, gainDb: STORY_EDIT.impactGainDb }];
   for (const transition of transitions) {
-    if (transition.style !== "dissolve") {
-      sfx.push({ kind: "whoosh", atSec: round(timings[transition.atClipIndex]!.clipStartSec + xf / 2), gainDb: STORY_EDIT.whooshGainDb });
+    if (transition.kind === "crossfade" && transition.style !== "dissolve") {
+      const sceneIndex = sceneFirstClip.indexOf(transition.atClipIndex);
+      sfx.push({ kind: "whoosh", atSec: round(timings[sceneIndex]!.clipStartSec + xf / 2), gainDb: STORY_EDIT.whooshGainDb });
     }
   }
   const edl = validateEdl({
@@ -107,10 +120,11 @@ export function buildStoryEdl(input: {
     fps,
     platform: input.platform,
     video,
-    voices: input.scenes.map((scene, index) => ({ path: scene.voicePath, startSec: timings[index]!.voiceStartSec })),
+    voices: input.scenes.flatMap((scene, index) => (scene.voicePath ? [{ path: scene.voicePath, startSec: timings[index]!.voiceStartSec }] : [])),
     music: input.music === null ? undefined : { source: "procedural", gainDb: STORY_EDIT.musicGainDb, duckUnderVoiceDb: STORY_EDIT.musicDuckDb },
     sfx,
     progressBar: input.platform !== "long",
+    watermark: input.watermark,
     captions: {
       assPath: input.captions.assPath,
       srtPath: input.captions.srtPath,
@@ -121,6 +135,13 @@ export function buildStoryEdl(input: {
     loudness: { targetLUFS: -14, truePeakDb: -1.5 },
   });
   return { edl, scenes: timings };
+}
+
+/** Splits a frame count into nearly equal whole-frame parts. */
+function splitFrames(frames: number, parts: number) {
+  const count = Math.max(1, parts);
+  const base = Math.floor(frames / count);
+  return Array.from({ length: count }, (_, index) => (index === count - 1 ? frames - base * (count - 1) : base));
 }
 
 function round(value: number) {

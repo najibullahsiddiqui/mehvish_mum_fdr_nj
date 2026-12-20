@@ -28,10 +28,10 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/ai/` | Generation runner, LLM roles, quality profiles, studio readiness |
 | `src/lib/providers/` | Mock, Claude, Ollama, Qwen registry and guards |
 | `src/lib/script/` | Beats, critic, rewrite, lints, variants |
-| `src/lib/image/` | Local OpenVINO image client, scene prompt builder, frame-size helper |
+| `src/lib/image/` | Local OpenVINO image client (text-to-image, img2img, composite), scene prompt builder with role-based shot language, frame-size helper |
 | `src/lib/captions/` | ASS karaoke captions, caption line chunking, optional alignment |
-| `src/lib/edit/` | EDL schema and FFmpeg compiler |
-| `src/lib/voice/` and `src/lib/tts/` | Voice router and Windows / Kokoro speech |
+| `src/lib/edit/` | EDL schema (`edl.ts`), live executor (`live.ts`), story edit decisions for standard renders (`story.ts`), episode edit decisions for Random Rooms (`episode.ts`), retired compiler (`compile.ts`, unwired) |
+| `src/lib/voice/` and `src/lib/tts/` | Voice router, Windows / Kokoro speech, adaptive narration pacing (`voice/pacing.ts`) |
 | `src/lib/production/` | Standard short and long render |
 | `src/lib/render/` | FFmpeg plan, encode (two-pass loudness to -14 LUFS), narration edge trim and pause compression (`audio-trim.ts`), probe, Random Rooms render |
 | `src/lib/quality/` | Gates, server media verification, measured probes (`measure.ts`: loudness, true peak, black, silence, freeze) |
@@ -43,7 +43,7 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/director/` | Creative Director plan |
 | `src/lib/scoring/` | Opportunity scoring |
 | `src/lib/assets/` | License gate and motion cards |
-| `src/lib/random-rooms/` | Series, episodes, generation safety, consistency audit |
+| `src/lib/random-rooms/` | Series, episodes, generation safety, consistency audit, local character reference candidates (`local-references.ts`) |
 | `src/lib/media/` | Media root, containment, atomic writes |
 | `src/lib/channels/` | Channel policy and memory |
 | `src/lib/premium/` | Premium adapter registry, off by default |
@@ -61,4 +61,4 @@ Use this to find code. Do not treat it as a full file list.
 
 ## Scripts worth knowing
 
-Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. PostgreSQL binaries: `scripts/pg-bin.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`. Embedding smoke: `scripts/verify-embeddings.ts`. Local Random Rooms produce helper: `scripts/produce-local-random-rooms.ts`. Measured QC check on a labeled project copy: `scripts/qc-verify-render.ts`. Local Random Rooms keyframe check: `scripts/verify-local-keyframe.ts`. Shared push-in motion: `src/lib/render/ken-burns.ts`.
+Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. PostgreSQL binaries: `scripts/pg-bin.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`. Embedding smoke: `scripts/verify-embeddings.ts`. Local Random Rooms produce helper: `scripts/produce-local-random-rooms.ts`. Measured QC check on a labeled project copy: `scripts/qc-verify-render.ts`. Local Random Rooms keyframe check: `scripts/verify-local-keyframe.ts`. Live EDL smoke test: `scripts/verify-live-edl.ts`. Random Rooms review draft (watermarked keyframe animatic): `scripts/produce-random-rooms-review.ts`. Shared push-in motion: `src/lib/render/ken-burns.ts`.

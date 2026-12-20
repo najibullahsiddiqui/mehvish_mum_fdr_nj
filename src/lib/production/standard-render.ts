@@ -29,7 +29,25 @@ function dimensions(format: "short" | "long") {
     : { width: 720, height: 1280, aspectRatio: "9:16" as const };
 }
 
-function sceneTexts(
+/** Spoken words a short can hold and still land near 45 to 60 seconds after the edit. */
+export const SHORT_WORD_BUDGET = 140;
+
+function wordCount(text: string) {
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+/** A body part as narration: headings are section labels, not lines to speak, and "Example:" style labels are dropped. */
+export function narrationPart(part: string) {
+  const trimmed = part.trim();
+  if (!trimmed || /^#+\s/.test(trimmed)) return "";
+  return trimmed.replace(/^(example|note|tip)\s*:\s*/i, "").trim();
+}
+
+/**
+ * Scene texts in story order. A short always keeps its hook, intro and call to action and takes body
+ * parts in order while the spoken total stays inside the word budget, so the story never skips ahead.
+ */
+export function sceneTexts(
   project: { topic: string; scripts: Array<{ hook: string; intro: string; body: string; cta: string; outro: string }> },
   format: "short" | "long",
 ) {
@@ -37,12 +55,18 @@ function sceneTexts(
   if (!script) {
     return [project.topic, "Explain the practical point.", "Close with one next action."];
   }
-  const bodyParts = script.body
-    .split(/\n{2,}/)
-    .map((part) => part.replace(/^#+\s*/, "").trim())
-    .filter(Boolean)
-    .slice(0, format === "short" ? 3 : 16);
-  return [script.hook, script.intro, ...bodyParts, script.cta || script.outro].filter(Boolean);
+  const close = script.cta || script.outro;
+  const bodyParts = script.body.split(/\n{2,}/).map(narrationPart).filter(Boolean);
+  if (format === "long") return [script.hook, script.intro, ...bodyParts.slice(0, 16), close].filter(Boolean);
+  let words = wordCount(script.hook) + wordCount(script.intro) + wordCount(close);
+  const chosen: string[] = [];
+  for (const part of bodyParts) {
+    if (chosen.length >= 4 || words + wordCount(part) > SHORT_WORD_BUDGET) break;
+    chosen.push(part);
+    words += wordCount(part);
+  }
+  if (!chosen.length && bodyParts[0]) chosen.push(bodyParts[0]);
+  return [script.hook, script.intro, ...chosen, close].filter(Boolean);
 }
 
 function escapeDrawtext(value: string) {
@@ -72,7 +96,7 @@ async function makeSlide(ffmpegPath: string, outputPath: string, width: number, 
   );
 }
 
-const TITLE_FONT = process.platform === "win32" ? "C\\:/Windows/Fonts/arialbd.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+const TITLE_FONT = process.platform === "win32" ? "C\\\\:/Windows/Fonts/arialbd.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
 
 /** Push-in over a generated picture with a boxed title. */
 export function imageSlideFilter(width: number, height: number, durationSec: number, title: string, font: string) {
@@ -307,7 +331,7 @@ export async function renderStandardProject(input: {
   await execFileAsync(ffmpegPath, ["-y", "-ss", "0.6", "-i", outputPath, "-frames:v", "1", thumbnailPath], { timeout: 15_000, windowsHide: true });
   const probe = await probePlayableVideo(outputPath, ffmpegPath);
   const checksum = encoded.checksum;
-  const starts = encoded.plan.clipStartsSec;
+  const starts = draft.scenes.map((scene) => scene.clipStartSec);
   const manifest = buildRenderManifest({
     kind: "render-manifest",
     format,

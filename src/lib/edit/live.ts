@@ -141,7 +141,8 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
       chain.push(`trim=start=${n(clip.inSec)}:end=${n(outSec)}`, "setpts=PTS-STARTPTS", `scale=${W}:${H}:force_original_aspect_ratio=increase`, `crop=${W}:${H}`, `tpad=stop_mode=clone:stop_duration=${n(clip.durationSec)}`);
       if (clip.inSec > 0 || clip.outSec !== undefined) applied.add("trim");
     }
-    chain.push(`fps=${fps}`, "format=yuv420p", "setsar=1", `trim=duration=${n(clip.durationSec)}`, "setpts=PTS-STARTPTS");
+    // One timebase everywhere: xfade refuses inputs whose timebases differ, and concat output changes it.
+    chain.push(`fps=${fps}`, "format=yuv420p", "setsar=1", `trim=duration=${n(clip.durationSec)}`, "setpts=PTS-STARTPTS", `settb=1/${fps}`);
     if (clip.title) {
       chain.push(
         `drawtext=fontfile=${options.fontFile}:text='${escapeDrawtext(clip.title)}':fontcolor=white:fontsize=${Math.round(H / 34)}:x=(w-text_w)/2:y=h*0.075:box=1:boxcolor=black@0.5:boxborderw=16:alpha='min(1,t/0.4)'`,
@@ -162,7 +163,7 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
       length += edl.video[index]!.durationSec - xf;
       applied.add(`crossfade:${style}`);
     } else {
-      graph.push(`[${current}][c${index}]concat=n=2:v=1:a=0[${label}]`);
+      graph.push(`[${current}][c${index}]concat=n=2:v=1:a=0,settb=1/${fps}[${label}]`);
       length += edl.video[index]!.durationSec;
       applied.add("cut");
     }
@@ -183,6 +184,10 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
     const marginV = Math.round(288 * (edl.captions.safeZone.marginBottomPercent / 100));
     finish.push(`subtitles='${filterPath(edl.captions.srtPath)}':force_style='Alignment=2,FontSize=18,Outline=2,Shadow=1,MarginV=${marginV}'`);
     applied.add(`captions:${edl.captions.timing}:srt`);
+  }
+  if (edl.watermark) {
+    finish.push(`drawtext=fontfile=${options.fontFile}:text='${escapeDrawtext(edl.watermark)}':fontcolor=white@0.85:fontsize=${Math.round(H / 48)}:x=(w-text_w)/2:y=h*0.035:box=1:boxcolor=red@0.55:boxborderw=8`);
+    applied.add("watermark");
   }
   finish.push("format=yuv420p");
   graph.push(`[${current}]${finish.join(",")}[vout]`);

@@ -73,7 +73,8 @@ describe("live EDL executor", () => {
       ]),
     );
     expect(graph).toContain("xfade=transition=slideup:duration=0.3:offset=2.7");
-    expect(graph).toContain("concat=n=2:v=1:a=0");
+    // A cut resets the timebase so a later crossfade accepts it.
+    expect(graph).toContain("concat=n=2:v=1:a=0,settb=1/30");
     expect(graph).toContain("sidechaincompress");
     expect(graph).toContain("ratio=10");
     expect(graph).toContain("loudnorm=I=-14:TP=-1.5");
@@ -149,10 +150,29 @@ describe("story editing decisions", () => {
     expect(story.edl.sfx[0]).toMatchObject({ kind: "impact", atSec: 0 });
     const cameras = story.edl.video.map((clip) => clip.motion?.camera);
     for (let index = 1; index < cameras.length; index += 1) expect(cameras[index]).not.toBe(cameras[index - 1]);
-    const slides = story.edl.transitions.filter((t) => t.style !== "dissolve").length;
+    const slides = story.edl.transitions.filter((t) => t.kind === "crossfade" && t.style !== "dissolve").length;
     expect(story.edl.sfx.filter((s) => s.kind === "whoosh")).toHaveLength(slides);
     expect(story.edl.progressBar).toBe(true);
     expect(story.edl.music).toMatchObject({ source: "procedural" });
+  });
+
+  it("cuts a long still into wide and tight framings without moving the voice", () => {
+    const long = buildStoryEdl({
+      templateId: "s",
+      width: 720,
+      height: 1280,
+      platform: "shorts",
+      scenes: [scenes[0]!, { ...scenes[1]!, spokenSec: 15 }, scenes[2]!],
+      captions: { timing: "measured" },
+    });
+    const ids = long.edl.video.map((clip) => clip.id);
+    expect(ids).toEqual(["scene-1", "scene-2-1", "scene-2-2", "scene-2-3", "scene-3"]);
+    expect(long.edl.transitions.map((t) => t.kind)).toEqual(["crossfade", "cut", "cut", "crossfade"]);
+    expect(long.edl.video[2]!.motion?.kenBurns?.zoomFrom).toBeGreaterThan(1.2);
+    const sceneTwo = long.edl.video.slice(1, 4).reduce((total, clip) => total + clip.durationSec, 0);
+    expect(sceneTwo).toBeCloseTo(long.scenes[1]!.durationSec, 5);
+    // The third scene's clip starts where the scene timing says it does.
+    expect(clipStartsSec(long.edl)[4]).toBeCloseTo(long.scenes[2]!.clipStartSec, 3);
   });
 
   it("chooses a slide after the hook and a dissolve into the close", () => {

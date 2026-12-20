@@ -77,10 +77,27 @@ function firstUrl(value: unknown): string | null {
   return null;
 }
 
-function voiceIdFromProfile(value: unknown) {
+/**
+ * Default casting for a character whose profile names no voice, chosen from its voice style so two
+ * characters do not share one voice. A voiceId in the profile always wins.
+ */
+const DEFAULT_CASTING: Array<{ match: RegExp; voice: string }> = [
+  { match: /theatrical|energetic|fast|loud|excited/i, voice: "am_puck" },
+  { match: /calm|precise|dry|deadpan|measured/i, voice: "bf_emma" },
+  { match: /warm|gentle|kind/i, voice: "af_heart" },
+  { match: /deep|serious|grave/i, voice: "am_onyx" },
+];
+
+export function castDefaultVoice(profile: unknown) {
+  const style = profile && typeof profile === "object" && !Array.isArray(profile) ? (profile as Record<string, unknown>).voiceStyle : null;
+  if (typeof style !== "string") return null;
+  return DEFAULT_CASTING.find((entry) => entry.match.test(style))?.voice ?? null;
+}
+
+export function voiceIdFromProfile(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const voiceId = (value as Record<string, unknown>).voiceId;
-  return typeof voiceId === "string" && voiceId.trim() ? voiceId.trim() : null;
+  return typeof voiceId === "string" && voiceId.trim() ? voiceId.trim() : castDefaultVoice(value);
 }
 
 export async function getRunPodStatusSnapshot(checkHealth = true): Promise<RunPodStatusSnapshot> {

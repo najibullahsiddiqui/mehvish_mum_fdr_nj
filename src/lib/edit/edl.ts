@@ -66,6 +66,8 @@ export const edlSchema = z.object({
     .optional(),
   sfx: z.array(sfxSchema).default([]),
   progressBar: z.boolean().default(false),
+  /** Small persistent label, for review drafts that must never pass as a final. */
+  watermark: z.string().max(60).optional(),
   captions: z.object({
     assPath: z.string().optional(),
     /** Plain subtitles burned when no styled captions could be built. */
