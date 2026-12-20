@@ -10,6 +10,8 @@ export type CaptionReport = {
   maxWordsPerLine: number;
   maxCps: number;
   linesOverCps: number;
+  /** Start (s) of each 1.5 s window read faster than the cap; used to pick the beat to slow down. */
+  fastAtSec: number[];
   minLineMs: number;
   emphasized: number;
   centerY: number;
@@ -125,6 +127,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   // per-line rate overstates how fast the viewer must read.
   maxCps = 0;
   linesOverCps = 0;
+  const fastAtSec: number[] = [];
   chunks.forEach((chunk, index) => {
     let end = index;
     while (end + 1 < chunks.length && chunks[end]!.endMs - chunk.startMs < 1500) end += 1;
@@ -132,7 +135,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const chars = span.reduce((sum, item) => sum + item.words.map((word) => word.word).join("").length, 0);
     const cps = chars / Math.max(0.001, (chunks[end]!.endMs - chunk.startMs) / 1000);
     maxCps = Math.max(maxCps, cps);
-    if (cps > STYLED_MAX_CPS) linesOverCps += 1;
+    if (cps > STYLED_MAX_CPS) {
+      linesOverCps += 1;
+      fastAtSec.push(Math.round(chunk.startMs / 100) / 10);
+    }
   });
   const report: CaptionReport = {
     lines: chunks.length,
@@ -140,6 +146,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     maxWordsPerLine: Math.max(0, ...chunks.map((chunk) => chunk.words.length)),
     maxCps: Math.round(maxCps * 10) / 10,
     linesOverCps,
+    fastAtSec,
     minLineMs: Number.isFinite(minLineMs) ? minLineMs : 0,
     emphasized,
     centerY: look.centerY,

@@ -75,7 +75,11 @@ export type GateEvidence = {
 
 const PASS = 3;
 /** Neighbouring pictures this alike (CLIP ViT-B/32 image cosine) read as the same shot again. */
-export const LOOKALIKE = 0.9;
+// Calibrated 2026-12-20 on the first story run: frames judged by eye as near repeats
+// (same frontal portrait, same tunnel) scored 0.80 to 0.89; the one clearly different
+// pair scored 0.62. Same-character consistency keeps neighbours fairly high anyway.
+export const LOOKALIKE = 0.87;
+export const LOOKALIKE_MEAN = 0.8;
 
 function cosineOf(a: number[], b: number[]) {
   let dot = 0;
@@ -192,6 +196,7 @@ export function evaluateCreativeGate(e: GateEvidence) {
     score += Math.min(1, types.size / 3);
     if (parallax > 0) score += 0.5;
     score -= Math.min(2.5, (lookAlike.length / Math.max(1, pairs.length)) * 5);
+    if (meanSim !== null && meanSim > LOOKALIKE_MEAN) score -= Math.min(1, (meanSim - LOOKALIKE_MEAN) * 10);
     results.push(result("pacingAndVariety", score, evidence, lookAlike.length ? { action: "vary-shots", shotIds: lookAlike.map((pair) => pair.id) } : { action: "recut", maxShotSec: Math.max(2.4, e.style.editing.maxShotSec - 0.8) }));
   }
 
@@ -209,7 +214,19 @@ export function evaluateCreativeGate(e: GateEvidence) {
     if (c.maxWordsPerLine > e.style.captions.maxWordsPerLine + 1) score -= 1;
     if (c.minLineMs < 350) score -= 1;
     if (e.captionTiming !== "measured") score -= 1;
-    results.push(result("captionReadability", score, evidence, { action: "rechunk-captions", maxWordsPerLine: Math.max(2, e.style.captions.maxWordsPerLine - 1) }));
+    // Reading speed over a window is set by how fast the words are spoken; shorter lines cannot fix it.
+    // Slow the beat holding most of the fast windows; rechunk only when lines are too long or too brief.
+    const fastBeats = new Map<GateBeat, number>();
+    for (const at of c.fastAtSec ?? []) {
+      const beat = e.beats.find((item) => at >= item.voiceStartSec - 0.2 && at <= item.voiceEndSec);
+      if (beat) fastBeats.set(beat, (fastBeats.get(beat) ?? 0) + 1);
+    }
+    const slowest = [...fastBeats.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (slowest) evidence.push(`fast windows by beat: ${[...fastBeats.entries()].map(([beat, count]) => `${beat.role} ${count}`).join(", ")}`);
+    const fix: CorrectionAction = slowest && slowest[0].speed > 0.86
+      ? { action: "revoice-beat", role: slowest[0].role, speed: Math.max(0.85, Math.round(slowest[0].speed * Math.min(0.95, 17 / Math.max(17.1, c.maxCps)) * 100) / 100) }
+      : { action: "rechunk-captions", maxWordsPerLine: Math.max(2, e.style.captions.maxWordsPerLine - 1) };
+    results.push(result("captionReadability", score, evidence, fix));
   }
 
   // 7. Narration.

@@ -75,6 +75,15 @@ function withoutNames(text: string, script: CreativeScript) {
   return out;
 }
 
+function timeWords(time: string | undefined) {
+  const value = (time ?? "").toLowerCase();
+  if (!value) return "";
+  if (/night|midnight|dark/.test(value)) return "at night, dark sky, artificial light only";
+  if (/dusk|sunset|evening/.test(value)) return "at dusk, low orange sun";
+  if (/dawn|sunrise/.test(value)) return "at dawn, pale early light";
+  return `in the ${value.replace(/[^a-z ]/g, "").trim()}`;
+}
+
 function hash(value: string) {
   let h = 2166136261;
   for (let index = 0; index < value.length; index += 1) {
@@ -122,11 +131,13 @@ export function planStoryboard(script: CreativeScript, style: ContentStyle, spok
       const setting = clean(plan.setting);
       const looks = characterLooks(script, `${plan.subject} ${beat.speaker ?? ""}`);
       const lighting = style.visual.lightingByEmotion[beat.emotion];
+      // The time of day goes into every picture (the image model defaults to daylight otherwise).
+      const time = timeWords(script.world.timeOfDay);
       // CLIP cannot know who "Eli" is: the text it compares with names people by how they look.
       const matchText = [`${SHOT_PHRASE[plan.type]} ${withoutNames(subject, script)}`, withoutNames(action, script), setting && `in ${setting}`].filter(Boolean).join(" ");
       const angle = ANGLES[(shots.length + shotIndex) % ANGLES.length]!;
-      const prompt = [style.visual.look, `${SHOT_PHRASE[plan.type]} ${subject}`, action, setting && `in ${setting}`, plan.type === "insert" || plan.type === "wide" ? "" : angle, looks.length ? looks.join(", ") : "", lighting, script.world.palette && `${clean(script.world.palette)} colour palette`, "one clear subject, full frame"].filter(Boolean).join(", ");
-      const simplePrompt = [style.visual.look, `${SHOT_PHRASE[plan.type]} ${subject}`, setting && `in ${setting}`, lighting].filter(Boolean).join(", ");
+      const prompt = [style.visual.look, `${SHOT_PHRASE[plan.type]} ${subject}`, action, setting && `in ${setting}`, time, plan.type === "insert" || plan.type === "wide" ? "" : angle, looks.length ? looks.join(", ") : "", lighting, script.world.palette && `${clean(script.world.palette)} colour palette`, "one clear subject, full frame"].filter(Boolean).join(", ");
+      const simplePrompt = [style.visual.look, `${SHOT_PHRASE[plan.type]} ${subject}`, setting && `in ${setting}`, time, lighting].filter(Boolean).join(", ");
       const options = style.editing.cameraByEmotion[beat.emotion];
       const camera = options[(cameraTurn += 1) % options.length]!;
       const sameSetting = words(setting.toLowerCase()).some((word) => settingWords.has(word));

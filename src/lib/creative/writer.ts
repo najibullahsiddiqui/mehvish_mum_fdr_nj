@@ -33,6 +33,7 @@ const conceptSchema = z.object({
   resolution: z.string().default(""),
   palette: z.string().default(""),
   protagonistLook: z.string().default(""),
+  timeOfDay: z.string().default(""),
 });
 type Concept = z.infer<typeof conceptSchema>;
 
@@ -75,14 +76,38 @@ function shotType(value: string, fallback: ShotType): ShotType {
 
 const DEFAULT_SHOT: Record<string, ShotType> = { hook: "close", setup: "wide", stakes: "medium", escalation: "medium", turn: "close", payoff: "wide", button: "reaction" };
 
-function beatProblems(narration: string, spec: BeatSpec) {
+const PLAN_STOP = new Set(["that", "this", "with", "from", "into", "their", "there", "they", "them", "when", "what", "which", "while", "will", "would", "about", "after", "before", "then", "than", "have", "been", "were", "your"]);
+
+function planWords(text: string) {
+  return words(text.toLowerCase().replace(/[^a-z0-9\s']/g, " ")).filter((word) => word.length > 3 && !PLAN_STOP.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, ""));
+}
+
+function beatProblems(narration: string, spec: BeatSpec, plan = "", concept?: Concept) {
   const problems: string[] = [];
+  if (plan) {
+    const names = new Set(planWords(concept?.protagonist.split(/[,(]/)[0] ?? ""));
+    const said = new Set(planWords(narration));
+    if (!planWords(plan).some((word) => said.has(word) && !names.has(word))) problems.push(`does not show the planned event (${plan.slice(0, 120)})`);
+  }
   const count = words(narration).length;
   if (count < spec.minWords) problems.push(`too short: ${count} words, needs ${spec.minWords} to ${spec.maxWords}`);
   if (count > spec.maxWords) problems.push(`too long: ${count} words, needs ${spec.minWords} to ${spec.maxWords}`);
   const incomplete = incompleteSentence(narration);
   if (incomplete) problems.push(`unfinished sentence: "${incomplete}"`);
   return problems;
+}
+
+/** The concept event each beat must show, so the story follows its plan instead of drifting into mood. */
+function plannedEvent(role: string, concept: Concept, fiction: boolean) {
+  if (!fiction) return "";
+  const plan: Record<string, string> = {
+    setup: concept.protagonist && concept.setting ? `${concept.protagonist} in ${concept.setting}` : "",
+    stakes: [concept.problem, concept.deadline && `deadline: ${concept.deadline}`].filter(Boolean).join("; "),
+    escalation: concept.failedAttempt,
+    turn: concept.twist,
+    payoff: concept.resolution,
+  };
+  return (plan[role] ?? "").trim();
 }
 
 function conceptBrief(concept: Concept) {
@@ -96,6 +121,7 @@ function conceptBrief(concept: Concept) {
     concept.failedAttempt && `First attempt that fails: ${concept.failedAttempt}`,
     concept.twist && `Turn: ${concept.twist}`,
     concept.resolution && `Resolution: ${concept.resolution}`,
+    concept.timeOfDay && `Time of day: ${concept.timeOfDay}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -130,8 +156,8 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
     factsBlock(facts),
     style.fiction ? "This is original fiction about invented people. Do not present it as real events." : "This is a true explainer. Use only the facts listed.",
     `Propose 3 different concepts for a ${style.label.toLowerCase()} of about 50 seconds.`,
-    "Each concept needs: title (max 7 words), logline (one sentence), protagonist, setting (one specific place), problem, deadline (when it must be solved), failedAttempt, twist (a surprising turn), resolution (a specific final image), palette (3 colours), protagonistLook (age, clothing, one distinctive feature).",
-    'JSON: {"concepts":[{"title":"","logline":"","protagonist":"","setting":"","problem":"","deadline":"","failedAttempt":"","twist":"","resolution":"","palette":"","protagonistLook":""}]}',
+    "Each concept needs: title (max 7 words), logline (one sentence), protagonist, setting (one specific place), problem, deadline (when it must be solved), failedAttempt, twist (a surprising turn), resolution (what the protagonist does that solves the problem, as a specific final image), palette (3 colours), protagonistLook (age, clothing, one distinctive feature), timeOfDay (night, dawn, morning, afternoon, dusk).",
+    'JSON: {"concepts":[{"title":"","logline":"","protagonist":"","setting":"","problem":"","deadline":"","failedAttempt":"","twist":"","resolution":"","palette":"","protagonistLook":"","timeOfDay":""}]}',
   ].filter(Boolean).join("\n");
   const concepts = await generate({ prompt: conceptPrompt, schema: z.object({ concepts: z.array(conceptSchema).min(1) }), temperature: 0.9, maxTokens: 1400 });
   log.model = concepts.model;
@@ -156,6 +182,7 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
       beats.push({ role: "hook", narration: hook, emotion: spec.emotion, visual: { subject: concept.protagonist || concept.title, action: concept.problem, setting: concept.setting, shot: "close" }, emphasis: [] });
       continue;
     }
+    const plan = plannedEvent(spec.role, concept, style.fiction);
     const sofar = beats.map((beat) => `${beat.role}${beat.speaker ? ` (${beat.speaker})` : ""}: ${beat.narration}`).join("\n");
     let feedback = "";
     let chosen: z.infer<typeof beatSchema> | null = null;
@@ -166,6 +193,7 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
         factsBlock(facts),
         `Script so far:\n${sofar}`,
         `Write the next beat: ${spec.role}. Purpose: ${spec.purpose}`,
+        plan ? `This beat must show this planned event, in concrete actions: ${plan}` : "",
         `Length: ${spec.minWords} to ${spec.maxWords} words of narration, complete sentences.`,
         input.cast?.length ? "Comedy: make it a line of dialogue spoken by one character; set speaker to that character's name. Keep it funny through character, not insults." : "",
         "Also give visual: one picture for this moment with ONE clear subject, what it is doing, and where (no text or signs, no crowds), and shot: wide, medium, close, insert or reaction. And emphasis: one or two important words from your narration.",
@@ -174,9 +202,9 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
       ].filter(Boolean).join("\n");
       const result = await generate({ prompt, schema: beatSchema, temperature: 0.75 });
       const narration = cleanNarration(result.data.narration);
-      const problems = beatProblems(narration, spec);
+      const problems = beatProblems(narration, spec, plan, concept);
       log.beatAttempts.push({ role: spec.role, attempt, narration, problems });
-      if (!chosen || problems.length === 0 || beatProblems(cleanNarration(chosen.narration), spec).length > problems.length) chosen = { ...result.data, narration };
+      if (!chosen || problems.length === 0 || beatProblems(cleanNarration(chosen.narration), spec, plan, concept).length > problems.length) chosen = { ...result.data, narration };
       if (!problems.length) break;
       feedback = `Your previous attempt was rejected: ${problems.join("; ")}. Previous attempt: "${narration}". Write it again.`;
     }
@@ -187,6 +215,7 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
       emotion: spec.emotion,
       speaker: input.cast?.find((member) => member.name.toLowerCase() === (picked.speaker ?? "").toLowerCase())?.name,
       visual: { subject: picked.visual.subject, action: picked.visual.action, setting: picked.visual.setting || concept.setting, shot: shotType(picked.visual.shot, DEFAULT_SHOT[spec.role] ?? "medium") },
+      ...(plan ? { plan } : {}),
       emphasis: picked.emphasis.filter((word) => word && picked.narration.toLowerCase().includes(word.toLowerCase())).slice(0, 2),
     });
   }
@@ -199,6 +228,7 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
     logline: concept.logline,
     world: {
       setting: concept.setting,
+      timeOfDay: concept.timeOfDay || undefined,
       palette: concept.palette,
       era: "",
       characters: input.cast?.length ? input.cast.map((c) => ({ name: c.name, look: c.look })) : concept.protagonistLook ? [{ name: concept.protagonist || "protagonist", look: concept.protagonistLook }] : [],

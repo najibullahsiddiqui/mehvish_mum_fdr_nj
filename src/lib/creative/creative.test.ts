@@ -180,7 +180,7 @@ describe("creative gate", () => {
         { id: "b1s1", beatRole: "hook", type: "close", camera: "push-in", startSec: 0, durationSec: 3, verdict: { accept: true, score: 4, reasons: [] }, promptSimilarity: 0.28, parallax: false, anchorSimilarity: null, kind: "image" },
         { id: "b2s1", beatRole: "setup", type: "wide", camera: "pan-right", startSec: 3, durationSec: 3, verdict: { accept: false, score: 0, reasons: ["looks like a poster"] }, promptSimilarity: 0.24, parallax: true, anchorSimilarity: 0.8, kind: "image" },
       ],
-      captions: { lines: 20, maxCharsPerLine: 17, maxWordsPerLine: 3, maxCps: 15, linesOverCps: 0, minLineMs: 600, emphasized: 4, centerY: 0.66, timing: "measured" },
+      captions: { lines: 20, maxCharsPerLine: 17, maxWordsPerLine: 3, maxCps: 15, linesOverCps: 0, fastAtSec: [], minLineMs: 600, emphasized: 4, centerY: 0.66, timing: "measured" },
       captionTiming: "measured",
       transitions: [{ atSec: 20, style: "dissolve" }],
       sfx: [{ kind: "boom", atSec: 12.1 }, { kind: "riser", atSec: 30.1 }],
@@ -195,5 +195,54 @@ describe("creative gate", () => {
     const visual = gate.results.find((item) => item.criterion === "visualDefectsAndConsistency")!;
     expect(visual.evidence.join(" ")).toMatch(/b2s1: looks like a poster/);
     expect(gate.corrections).toEqual(expect.arrayContaining([expect.objectContaining({ action: "regenerate-shots", shotIds: ["b2s1"] })]));
+  });
+
+  it("slows the beat that holds the fast caption windows instead of only rechunking", () => {
+    const s = script();
+    const gate = evaluateCreativeGate({
+      style: story,
+      script: s,
+      scriptIssues: [],
+      hook: scoreHook(s.beats[0]!.narration, { topicWords: ["lighthouse"] }),
+      beats: s.beats.map((beat, index) => ({ role: beat.role, emotion: beat.emotion, voiceStartSec: index * 6 + 0.15, voiceEndSec: index * 6 + 5, cps: 15, speed: 0.95 })),
+      shots: [],
+      captions: { lines: 40, maxCharsPerLine: 16, maxWordsPerLine: 2, maxCps: 18.7, linesOverCps: 6, fastAtSec: [6.4, 7.1, 8.0, 8.9, 9.6, 31.2], minLineMs: 400, emphasized: 4, centerY: 0.66, timing: "measured" },
+      captionTiming: "measured",
+      transitions: [],
+      sfx: [],
+      musicMoods: [],
+      totalSec: 37,
+      applied: [],
+    });
+    const captions = gate.results.find((item) => item.criterion === "captionReadability")!;
+    expect(captions.evidence.join(" ")).toMatch(new RegExp(`fast windows by beat: ${s.beats[1]!.role} 5`));
+    expect(gate.corrections).toEqual(expect.arrayContaining([expect.objectContaining({ action: "revoice-beat", role: s.beats[1]!.role })]));
+    const revoice = gate.corrections.find((item) => item.action === "revoice-beat" && item.role === s.beats[1]!.role) as { speed: number };
+    expect(revoice.speed).toBeLessThan(0.95);
+    expect(revoice.speed).toBeGreaterThanOrEqual(0.85);
+  });
+});
+
+describe("story plan adherence", () => {
+  it("flags a beat that drifts from its planned event, ignoring the character's name", () => {
+    const base = script();
+    const drifting: CreativeScript = {
+      ...base,
+      beats: base.beats.map((beat) => (beat.role === "payoff" ? { ...beat, plan: "Mara guides the cargo ship past the rocks with the mirror's beam" , narration: "Mara sat down and listened to the quiet sea for a long, long time until morning came." } : beat)),
+    };
+    const issue = checkCreativeScript(drifting, story).issues.find((item) => item.code === "off_plan");
+    expect(issue?.beat).toBe("payoff");
+    expect(issue?.fix).toMatch(/cargo ship/);
+    const following: CreativeScript = {
+      ...base,
+      beats: base.beats.map((beat) => (beat.role === "payoff" ? { ...beat, plan: "Mara guides the cargo ship past the rocks with the mirror's beam" } : beat)),
+    };
+    expect(checkCreativeScript(following, story).issues.some((item) => item.code === "off_plan")).toBe(false);
+  });
+
+  it("puts the time of day into every picture prompt", () => {
+    const s = { ...script(), world: { ...script().world, timeOfDay: "midnight" } };
+    const shots = planStoryboard(s, story, [3.2, 7, 5, 6.5, 5, 6]);
+    expect(shots.every((shot) => shot.prompt.includes("at night"))).toBe(true);
   });
 });

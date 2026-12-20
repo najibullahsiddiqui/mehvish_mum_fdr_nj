@@ -13,6 +13,25 @@
 import "../src/lib/env/load-local-env";
 import { prisma } from "../src/lib/prisma";
 import { produceCreativeVideo, type CastMember, type ProduceInput } from "../src/lib/creative/produce";
+import { synthesizeLocalSpeech } from "../src/lib/tts/synthesize";
+import { alignWordsToAudio } from "../src/lib/captions/align";
+import path from "node:path";
+
+/**
+ * Showcases must use the intended providers. A sidecar can answer /health while its model files
+ * are unreadable (seen after the D: drive locked during sleep), and the router would then quietly
+ * fall back to Piper and approximate timing. One real line through Kokoro and the aligner first.
+ */
+async function preflight() {
+  const root = process.env.CREATORPILOT_WRITE_ROOT || process.env.OUTPUT_ROOT || "C:/CreatorPilot-Staging";
+  const out = path.join(root, "cache", "preflight", `voice-${Date.now()}.wav`);
+  const text = "Preflight check for the voice and the timing.";
+  const voiced = await synthesizeLocalSpeech({ text, voice: "am_michael", outputPath: out });
+  if (voiced.provider !== "local-tts") throw new Error(`Preflight: Kokoro did not answer (fell back to ${voiced.provider}). Restart it: scripts/start-sidecars.ps1 -Restart kokoro`);
+  const aligned = await alignWordsToAudio({ text, audioPath: out });
+  if (aligned.timing !== "measured") throw new Error("Preflight: the aligner did not measure timing. Restart it: scripts/start-sidecars.ps1 -Restart align");
+  console.log(JSON.stringify({ step: "preflight", voice: voiced.provider, timing: aligned.timing }));
+}
 import type { FactSheetEntry } from "../src/lib/creative/writer";
 
 const SKY_FACTS: FactSheetEntry[] = [
@@ -56,6 +75,7 @@ async function randomRoomsCast(): Promise<CastMember[]> {
 
 async function main() {
   const preset = process.argv[2] ?? "story";
+  if (process.env.CREATIVE_SKIP_PREFLIGHT !== "true") await preflight();
   const channel = await prisma.channelProfile.findFirst({ orderBy: { createdAt: "asc" } });
   if (!channel) throw new Error("No channel profile exists.");
   let input: ProduceInput;

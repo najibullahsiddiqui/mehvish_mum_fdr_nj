@@ -10,6 +10,8 @@ export type CreativeBeat = {
   visual: { subject: string; action: string; setting: string; shot: ShotType };
   /** Words to emphasize in captions (must appear in the narration). */
   emphasis: string[];
+  /** The story event this beat was planned to show (from the chosen concept), when there is one. */
+  plan?: string;
 };
 
 /** A factual statement in the script and why it can be said. */
@@ -21,7 +23,7 @@ export type CreativeScript = {
   title: string;
   logline: string;
   /** Shared look of the world, so every picture belongs to the same place and characters. */
-  world: { setting: string; palette: string; era: string; characters: Array<{ name: string; look: string }> };
+  world: { setting: string; palette: string; era: string; characters: Array<{ name: string; look: string }>; timeOfDay?: string };
   beats: CreativeBeat[];
   claims: Claim[];
 };
@@ -197,6 +199,16 @@ export function checkCreativeScript(script: CreativeScript, style: ContentStyle)
   const resolving = script.beats.find((beat) => beat.role === "payoff");
   if (resolving && style.id !== "comedy-sketch" && !RESOLUTION.test(resolving.narration)) {
     add({ code: "no_resolution", severity: "fix", beat: "payoff", evidence: resolving.narration.slice(0, 80), fix: "Resolve the problem from the stakes beat in a concrete image." });
+  }
+  // Plan adherence: a beat must show the event the concept planned for it (the small writer drifts into mood).
+  // Character names do not count as overlap: "Emma fumbles" does not show "Emma guides the drivers out".
+  const names = new Set(script.world.characters.flatMap((character) => words(character.name.toLowerCase())));
+  for (const beat of script.beats) {
+    if (!beat.plan?.trim() || beat.role === "hook") continue;
+    const shared = overlap(beat.plan, beat.narration).filter((word) => word.length > 3 && !names.has(word));
+    if (!shared.length) {
+      add({ code: "off_plan", severity: "fix", beat: beat.role, evidence: beat.narration.slice(0, 80), fix: `Show the planned event in concrete words: ${beat.plan.slice(0, 160)}` });
+    }
   }
   const stakes = script.beats.find((beat) => beat.role === "stakes");
   if (stakes && !STAKES.test(stakes.narration)) {
