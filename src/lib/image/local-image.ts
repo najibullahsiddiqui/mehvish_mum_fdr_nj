@@ -53,7 +53,18 @@ export function cleanPromptText(value: string) {
  * Turns a scene's narration (and optional visual note) into a picture prompt.
  * Text inside the picture is avoided because captions and titles are drawn separately.
  */
-export function buildScenePrompt(input: { narration: string; visualNote?: string | null; topic?: string | null }) {
+/**
+ * Camera language by story role, so the pictures read as a sequence: a bold hook, an establishing
+ * shot, alternating medium and detail shots through the body, and a warm wide close.
+ */
+export function sceneShotLanguage(index: number, count: number) {
+  if (index === 0) return "dramatic close-up, bold centered composition, high contrast";
+  if (index === 1) return "establishing wide shot, sense of place";
+  if (index === count - 1) return "warm inviting wide shot, hopeful soft light";
+  return index % 2 === 0 ? "detail close-up, shallow depth of field" : "medium shot, clear subject";
+}
+
+export function buildScenePrompt(input: { narration: string; visualNote?: string | null; topic?: string | null; shot?: string | null }) {
   const subject = cleanPromptText(input.visualNote?.trim() || input.narration)
     .replace(/\s+/g, " ")
     .trim()
@@ -61,7 +72,7 @@ export function buildScenePrompt(input: { narration: string; visualNote?: string
     .slice(0, 40)
     .join(" ");
   const topic = input.topic ? cleanPromptText(input.topic).slice(0, 80) : "";
-  const parts = [subject, topic && !subject.toLowerCase().includes(topic.toLowerCase()) ? `theme: ${topic}` : "", STYLE, `no ${AVOID.join(", no ")}`];
+  const parts = [subject, input.shot?.trim() ?? "", topic && !subject.toLowerCase().includes(topic.toLowerCase()) ? `theme: ${topic}` : "", STYLE, `no ${AVOID.join(", no ")}`];
   return parts.filter(Boolean).join(", ").slice(0, 600);
 }
 
@@ -70,6 +81,50 @@ export function imageSizeForFrame(width: number, height: number) {
   const portrait = height >= width;
   const long = Math.min(896, Math.round((512 * Math.max(width, height)) / Math.min(width, height) / 8) * 8);
   return portrait ? { width: 512, height: long } : { width: long, height: 512 };
+}
+
+async function postForPng(url: string, body: unknown, timeoutMs: number) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Local image sidecar failed (${response.status}). ${detail.slice(0, 200)}`);
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.byteLength < 1024 || bytes.subarray(1, 4).toString("ascii") !== "PNG") {
+    throw new Error("Local image sidecar did not return a PNG.");
+  }
+  return { bytes, headers: response.headers };
+}
+
+async function writePngAtomically(outputPath: string, bytes: Buffer) {
+  await mkdir(path.dirname(outputPath), { recursive: true });
+  const partial = `${outputPath}.partial`;
+  try {
+    await writeFile(partial, bytes);
+    await rename(partial, outputPath);
+  } catch (error) {
+    await rm(partial, { force: true });
+    throw error;
+  }
+}
+
+function resultFromHeaders(headers: Headers, outputPath: string, prompt: string, fallbackSeed: number | undefined, fallbackSteps: number): LocalImageResult {
+  return {
+    path: outputPath,
+    provider: "openvino-local",
+    model: headers.get("x-image-model") || "unknown",
+    license: headers.get("x-image-license") || "unknown",
+    device: headers.get("x-image-device") || "unknown",
+    seed: Number(headers.get("x-image-seed") || fallbackSeed || 0),
+    steps: Number(headers.get("x-image-steps") || fallbackSteps),
+    elapsedMs: Number(headers.get("x-image-elapsed-ms") || 0),
+    prompt,
+  };
 }
 
 export async function generateLocalImage(input: {
@@ -82,40 +137,91 @@ export async function generateLocalImage(input: {
 }): Promise<LocalImageResult> {
   const config = localImageConfig(input.env);
   if (!config.enabled) throw new Error("Local image generation is disabled.");
-  const response = await fetch(`${config.baseUrl}/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: input.prompt, width: input.width, height: input.height, steps: config.steps, seed: input.seed }),
-    signal: AbortSignal.timeout(config.timeoutMs),
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`Local image generation failed (${response.status}). ${detail.slice(0, 200)}`);
+  const { bytes, headers } = await postForPng(
+    `${config.baseUrl}/generate`,
+    { prompt: input.prompt, width: input.width, height: input.height, steps: config.steps, seed: input.seed },
+    config.timeoutMs,
+  );
+  await writePngAtomically(input.outputPath, bytes);
+  return resultFromHeaders(headers, input.outputPath, input.prompt, input.seed, config.steps);
+}
+
+/**
+ * Re-renders an existing picture toward a prompt. Lower strength keeps more of the init image,
+ * which is how reference identity carries into a keyframe.
+ */
+export async function img2imgLocal(input: {
+  prompt: string;
+  initImagePath: string;
+  strength: number;
+  width: number;
+  height: number;
+  seed?: number;
+  steps?: number;
+  outputPath: string;
+  env?: Record<string, string | undefined>;
+}): Promise<LocalImageResult & { strength: number }> {
+  const config = localImageConfig(input.env);
+  if (!config.enabled) throw new Error("Local image generation is disabled.");
+  const steps = input.steps ?? 8;
+  const { bytes, headers } = await postForPng(
+    `${config.baseUrl}/img2img`,
+    { prompt: input.prompt, init_image_path: input.initImagePath, strength: input.strength, width: input.width, height: input.height, steps, seed: input.seed },
+    config.timeoutMs,
+  );
+  await writePngAtomically(input.outputPath, bytes);
+  return { ...resultFromHeaders(headers, input.outputPath, input.prompt, input.seed, steps), strength: Number(headers.get("x-image-strength") || input.strength) };
+}
+
+export type CompositeLayer = { imagePath: string; centerX: number; bottomY: number; heightFrac: number; flip?: boolean };
+
+/** Places character cutouts from reference sheets on a background. No model runs for this step. */
+export async function compositeLocal(input: {
+  backgroundPath: string;
+  layers: CompositeLayer[];
+  width: number;
+  height: number;
+  outputPath: string;
+  env?: Record<string, string | undefined>;
+}) {
+  const config = localImageConfig(input.env);
+  if (!config.enabled) throw new Error("Local image generation is disabled.");
+  const { bytes } = await postForPng(
+    `${config.baseUrl}/composite`,
+    {
+      background_path: input.backgroundPath,
+      width: input.width,
+      height: input.height,
+      layers: input.layers.map((layer) => ({
+        image_path: layer.imagePath,
+        center_x: layer.centerX,
+        bottom_y: layer.bottomY,
+        height_frac: layer.heightFrac,
+        flip: layer.flip ?? false,
+      })),
+    },
+    60_000,
+  );
+  await writePngAtomically(input.outputPath, bytes);
+  return { path: input.outputPath };
+}
+
+/** Where each character stands in a shot. One character is centred; two face each other. */
+export function characterLayout(count: number): Array<{ centerX: number; bottomY: number; heightFrac: number; flip: boolean }> {
+  if (count <= 1) return [{ centerX: 0.5, bottomY: 0.97, heightFrac: 0.62, flip: false }];
+  if (count === 2) {
+    return [
+      { centerX: 0.29, bottomY: 0.97, heightFrac: 0.56, flip: false },
+      { centerX: 0.71, bottomY: 0.97, heightFrac: 0.56, flip: true },
+    ];
   }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.byteLength < 1024 || bytes.subarray(1, 4).toString("ascii") !== "PNG") {
-    throw new Error("Local image sidecar did not return a PNG.");
-  }
-  await mkdir(path.dirname(input.outputPath), { recursive: true });
-  const partial = `${input.outputPath}.partial`;
-  try {
-    await writeFile(partial, bytes);
-    await rename(partial, input.outputPath);
-  } catch (error) {
-    await rm(partial, { force: true });
-    throw error;
-  }
-  return {
-    path: input.outputPath,
-    provider: "openvino-local",
-    model: response.headers.get("x-image-model") || "unknown",
-    license: response.headers.get("x-image-license") || "unknown",
-    device: response.headers.get("x-image-device") || "unknown",
-    seed: Number(response.headers.get("x-image-seed") || input.seed || 0),
-    steps: Number(response.headers.get("x-image-steps") || config.steps),
-    elapsedMs: Number(response.headers.get("x-image-elapsed-ms") || 0),
-    prompt: input.prompt,
-  };
+  const total = Math.min(4, count);
+  return Array.from({ length: total }, (_, index) => ({
+    centerX: (index + 1) / (total + 1),
+    bottomY: 0.97,
+    heightFrac: 0.48,
+    flip: index >= total / 2,
+  }));
 }
 
 /** Stable 31-bit seed for a key, so the same shot or scene repeats its picture. */

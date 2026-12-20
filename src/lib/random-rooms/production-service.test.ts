@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localKeyframePrompt, submitShotImageJob, submitShotVideoJob, synthesizeDialogueVoice } from "./production-service";
+import { localKeyframePrompt, roomPlatePrompt, shotCharacterIds, submitShotImageJob, submitShotVideoJob, synthesizeDialogueVoice } from "./production-service";
 
 const mocks = vi.hoisted(() => ({
   shot: vi.fn(), room: vi.fn(), cast: vi.fn(), active: vi.fn(), dialogue: vi.fn(), assetCreate: vi.fn(),
   create: vi.fn(), update: vi.fn(), image: vi.fn(), video: vi.fn(), run: vi.fn(), read: vi.fn(), lock: vi.fn(), mkdir: vi.fn(), atomicWrite: vi.fn(), tts: vi.fn(),
-  localHealth: vi.fn(), localImage: vi.fn(), kenBurns: vi.fn(), supersede: vi.fn(),
+  localHealth: vi.fn(), localImage: vi.fn(), kenBurns: vi.fn(), supersede: vi.fn(), composite: vi.fn(), img2img: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   shot: { findUnique: mocks.shot },
@@ -38,6 +38,8 @@ vi.mock("@/lib/image/local-image", async (original) => ({
   ...await original<typeof import("@/lib/image/local-image")>(),
   localImageHealth: mocks.localHealth,
   generateLocalImage: mocks.localImage,
+  compositeLocal: mocks.composite,
+  img2imgLocal: mocks.img2img,
 }));
 vi.mock("@/lib/render/ken-burns", () => ({ renderKenBurnsClip: mocks.kenBurns }));
 vi.mock("@/lib/render/ffmpeg-bin", () => ({ resolveFfmpegBinary: async () => "ffmpeg" }));
@@ -246,6 +248,44 @@ describe("local OpenVINO provider", () => {
   it("does not repeat identical shot fields in the prompt", () => {
     const prompt = localKeyframePrompt({ ...localShot, imagePrompt: "Rex waves.", visualDescription: "Rex waves" } as never);
     expect(prompt.match(/Rex waves/g)).toHaveLength(1);
+  });
+
+  it("builds keyframes from the speaker's reference sheet when one exists", async () => {
+    mocks.room.mockImplementation(({ where }) =>
+      where.assetType === "CHARACTER_REFERENCE" && where.isPrimary && where.characterId === "a" ? { id: "ref-a", localPath: "D:/refs/a.png" } : null);
+    mocks.composite.mockResolvedValue({ path: "c.png" });
+    mocks.img2img.mockResolvedValue({ path: "k.png", provider: "openvino-local", model: "m", license: "MIT", device: "GPU", seed: 7, steps: 8, elapsedMs: 5, prompt: "p", strength: 0.42 });
+    await submitShotImageJob("s");
+    expect(mocks.localImage.mock.calls[0][0].prompt).toContain("no people");
+    expect(mocks.composite.mock.calls[0][0].layers).toMatchObject([{ imagePath: "D:/refs/a.png", centerX: 0.5 }]);
+    expect(mocks.img2img.mock.calls[0][0]).toMatchObject({ strength: 0.42, initImagePath: expect.stringContaining("composite") });
+    expect(mocks.create.mock.calls[0][0].data.input).toMatchObject({ task: "reference_composite_image2image", reference_asset_ids: ["ref-a"] });
+    expect(mocks.assetCreate.mock.calls[0][0].data.metadata).toMatchObject({
+      referenceGuided: true, referencesAllPrimary: true, references: [{ characterId: "a", assetId: "ref-a", status: "primary" }],
+    });
+  });
+
+  it("labels a non-primary candidate reference as a candidate", async () => {
+    mocks.room.mockImplementation(({ where }) =>
+      where.assetType === "CHARACTER_REFERENCE" && !where.isPrimary ? { id: "cand-a", localPath: "D:/refs/a1.png" } : null);
+    mocks.composite.mockResolvedValue({ path: "c.png" });
+    mocks.img2img.mockResolvedValue({ path: "k.png", provider: "openvino-local", model: "m", license: "MIT", device: "GPU", seed: 7, steps: 8, elapsedMs: 5, prompt: "p", strength: 0.42 });
+    await submitShotImageJob("s");
+    expect(mocks.assetCreate.mock.calls[0][0].data.metadata).toMatchObject({ referencesAllPrimary: false, references: [{ status: "candidate" }] });
+    expect(mocks.assetCreate.mock.calls[0][0].data.status).toBe("READY");
+  });
+
+  it("chooses shot speakers, then scene speakers, then the cast, at most two", () => {
+    const base = { scene: { dialogueLines: [{ shotId: "x", characterId: "b" }, { shotId: "s", characterId: "a" }, { shotId: "s", characterId: "a" }], episode: { characterAssignments: [{ characterId: "z" }] } } };
+    expect(shotCharacterIds({ id: "s", ...base })).toEqual(["a"]);
+    expect(shotCharacterIds({ id: "q", ...base })).toEqual(["b", "a"]);
+    expect(shotCharacterIds({ id: "q", scene: { dialogueLines: [], episode: { characterAssignments: [{ characterId: "z" }, { characterId: "y" }, { characterId: "w" }] } } })).toEqual(["z", "y"]);
+  });
+
+  it("keeps the room plate free of characters", () => {
+    const prompt = roomPlatePrompt({ ...localShot, scene: { ...localShot.scene, room: { name: "Rex kitchen", visualStyle: "warm pastel", lighting: "soft", colorMood: null } } } as never);
+    expect(prompt).toContain("interior of Rex kitchen");
+    expect(prompt).toContain("no people");
   });
 
   it("refuses before claiming the shot when the sidecar is down", async () => {

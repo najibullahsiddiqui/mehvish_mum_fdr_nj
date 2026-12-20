@@ -23,7 +23,8 @@ import { RunPodClient } from "@/lib/runpod/client";
 import { assertRunPodConfigured, getRunPodConfig } from "@/lib/runpod/config";
 import type { RunPodStatusResponse, RunPodStatusSnapshot } from "@/lib/runpod/types";
 import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
-import { cleanPromptText, generateLocalImage, imageSizeForAspect, localImageHealth, stableSeed } from "@/lib/image/local-image";
+import { characterLayout, cleanPromptText, compositeLocal, generateLocalImage, imageSizeForAspect, img2imgLocal, localImageHealth, stableSeed } from "@/lib/image/local-image";
+import { referenceForCharacter, type CharacterReference } from "@/lib/random-rooms/local-references";
 import { renderKenBurnsClip } from "@/lib/render/ken-burns";
 import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
 import { assertResourcesForHeavyJob } from "@/lib/runtime/resource-manager";
@@ -335,9 +336,46 @@ async function failLocalJob(jobId: string, error: unknown) {
   return normalized;
 }
 
+/** Characters to show in a shot: its speakers in line order, else the scene's speakers, else the episode cast. At most two. */
+export function shotCharacterIds(shot: {
+  id: string;
+  scene: { dialogueLines: Array<{ characterId: string; shotId: string | null }>; episode: { characterAssignments: Array<{ characterId: string }> } };
+}) {
+  const unique = (ids: string[]) => [...new Set(ids)];
+  const speakers = unique(shot.scene.dialogueLines.filter((line) => line.shotId === shot.id).map((line) => line.characterId));
+  const sceneSpeakers = unique(shot.scene.dialogueLines.map((line) => line.characterId));
+  const cast = unique(shot.scene.episode.characterAssignments.map((assignment) => assignment.characterId));
+  return (speakers.length ? speakers : sceneSpeakers.length ? sceneSpeakers : cast).slice(0, 2);
+}
+
+/** Room-only plate prompt. Characters are added from their reference sheets, so the plate must stay empty. */
+export function roomPlatePrompt(shot: Pick<PlannedShot, "visualDescription" | "cameraFraming"> & {
+  scene: { room: { name?: string | null; visualStyle: string | null; lighting: string | null; colorMood: string | null } | null };
+}) {
+  const room = shot.scene.room;
+  return [
+    room?.name ? `interior of ${room.name}` : "cozy apartment interior",
+    room?.visualStyle,
+    room?.lighting,
+    room?.colorMood,
+    shot.cameraFraming ? `${shot.cameraFraming} framing` : "",
+    "empty room, no people, no characters, no robots, stylized 3d animated sitcom set, clean composition, no text",
+  ]
+    .map((part) => cleanPromptText(part || ""))
+    .filter(Boolean)
+    .join(", ")
+    .slice(0, 600);
+}
+
+/** Img2img strength for harmonizing a composite: low enough to keep reference identity, high enough to blend light. */
+export const REFERENCE_HARMONIZE_STRENGTH = 0.42;
+
 /**
- * Keyframe from the local OpenVINO image sidecar. No spend and no remote provider, so a failure fails the job
- * and a retry is safe. The asset stays READY until a person approves it.
+ * Keyframe from the local OpenVINO image sidecar. With character references it builds an empty room plate,
+ * places each speaker's reference cutout, then harmonizes the composite with a light img2img pass, so the
+ * characters keep their reference look. Without references it falls back to text-to-image and says so.
+ * No spend and no remote provider: a failure fails the job and a retry is safe. The asset stays READY until
+ * a person approves it.
  */
 async function generateLocalKeyframe(shot: PlannedShot, attempt: number) {
   const health = await localImageHealth();
@@ -346,22 +384,65 @@ async function generateLocalKeyframe(shot: PlannedShot, attempt: number) {
   const prompt = localKeyframePrompt(shot);
   const size = imageSizeForAspect(shot.scene.episode.targetAspectRatio);
   const seed = stableSeed(`${shot.id}:${attempt}`);
-  const input = { task: "text_to_image", provider: "openvino-local", prompt, seed, ...size, aspect_ratio: shot.scene.episode.targetAspectRatio };
+  const references = (await Promise.all(shotCharacterIds(shot).map((id) => referenceForCharacter(id))))
+    .filter((reference): reference is CharacterReference => Boolean(reference));
+  const referenceGuided = references.length > 0;
+  const input = {
+    task: referenceGuided ? "reference_composite_image2image" : "text_to_image",
+    provider: "openvino-local",
+    prompt,
+    seed,
+    ...size,
+    aspect_ratio: shot.scene.episode.targetAspectRatio,
+    reference_asset_ids: references.map((reference) => reference.assetId),
+  };
   const job = await claimShotJob(shot, { jobType: "IMAGE", provider: "openvino-local", model: health.model, attempt, input, leaseMs: 10 * 60_000 });
   try {
     const directory = episodeMediaDirectory(shot.scene.episode.series.slug, shot.scene.episode.code, "images");
     await mkdir(directory, { recursive: true });
-    const localPath = path.join(directory, `${safeMediaSegment(`${job.id}-image`)}.png`);
-    const image = await generateLocalImage({ prompt, ...size, seed, outputPath: localPath });
-    const checksum = createHash("sha256").update(await readFile(localPath)).digest("hex");
-    return await recordLocalShotAsset(shot, job, {
-      assetType: "IMAGE_KEYFRAME",
-      provider: "openvino-local",
-      model: image.model,
-      localPath,
-      mimeType: "image/png",
-      checksum,
-      metadata: {
+    const base = safeMediaSegment(`${job.id}-image`);
+    const localPath = path.join(directory, `${base}.png`);
+    let metadata: Record<string, unknown>;
+    if (referenceGuided) {
+      const platePath = path.join(directory, `${base}-plate.png`);
+      const compositePath = path.join(directory, `${base}-composite.png`);
+      const plate = await generateLocalImage({ prompt: roomPlatePrompt(shot), ...size, seed, outputPath: platePath });
+      const layout = characterLayout(references.length);
+      await compositeLocal({
+        backgroundPath: platePath,
+        ...size,
+        outputPath: compositePath,
+        layers: references.map((reference, index) => ({ imagePath: reference.localPath, ...layout[index]! })),
+      });
+      const image = await img2imgLocal({
+        prompt,
+        initImagePath: compositePath,
+        strength: REFERENCE_HARMONIZE_STRENGTH,
+        ...size,
+        seed,
+        outputPath: localPath,
+      });
+      metadata = {
+        rights: "ai-generated",
+        license: image.license,
+        device: image.device,
+        seed: image.seed,
+        steps: image.steps,
+        strength: image.strength,
+        prompt: image.prompt,
+        platePrompt: plate.prompt,
+        platePath,
+        compositePath,
+        elapsedMs: plate.elapsedMs + image.elapsedMs,
+        attempt,
+        referenceGuided: true,
+        method: "room plate + reference cutouts + img2img harmonize",
+        references: references.map((reference) => ({ characterId: reference.characterId, assetId: reference.assetId, status: reference.status })),
+        referencesAllPrimary: references.every((reference) => reference.status === "primary"),
+      };
+    } else {
+      const image = await generateLocalImage({ prompt, ...size, seed, outputPath: localPath });
+      metadata = {
         rights: "ai-generated",
         license: image.license,
         device: image.device,
@@ -371,7 +452,17 @@ async function generateLocalKeyframe(shot: PlannedShot, attempt: number) {
         elapsedMs: image.elapsedMs,
         attempt,
         referenceGuided: false,
-      },
+      };
+    }
+    const checksum = createHash("sha256").update(await readFile(localPath)).digest("hex");
+    return await recordLocalShotAsset(shot, job, {
+      assetType: "IMAGE_KEYFRAME",
+      provider: "openvino-local",
+      model: health.model,
+      localPath,
+      mimeType: "image/png",
+      checksum,
+      metadata,
     });
   } catch (error) {
     throw await failLocalJob(job.id, error);

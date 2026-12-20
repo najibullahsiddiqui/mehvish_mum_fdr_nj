@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Loader2, Star, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, Loader2, Sparkles, Star, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type ApiEnvelope<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -95,6 +95,14 @@ function OwnerReferences(props: OwnerProps) {
     await mutate("/api/random-rooms/references", { method: "POST", body: form });
   }
 
+  function generateCandidates() {
+    return mutate("/api/random-rooms/references/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ characterId: props.ownerId, count: 3 }),
+    });
+  }
+
   function makePrimary(id: string) {
     return mutate(`/api/random-rooms/references/${id}`, {
       method: "PATCH",
@@ -114,6 +122,18 @@ function OwnerReferences(props: OwnerProps) {
           <h4 className="font-black text-stone-950">{props.label} references</h4>
           <p className="mt-1 text-xs font-medium text-stone-500">Upload stable visual references. One image is marked primary for generation.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        {props.ownerType === "character" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void generateCandidates()}
+            title="Creates three AI reference candidates with the local image model. None is made primary."
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-stone-300 px-3 text-xs font-black disabled:opacity-40"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Generate 3 local candidates
+          </button>
+        ) : null}
         <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-stone-950 px-3 text-xs font-black text-white">
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
           Upload
@@ -128,6 +148,7 @@ function OwnerReferences(props: OwnerProps) {
             }}
           />
         </label>
+        </div>
       </div>
       {notice ? <div className="mt-3 text-xs font-bold text-stone-600">{notice}</div> : null}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
