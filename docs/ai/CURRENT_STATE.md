@@ -59,7 +59,7 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 
 ## Blockers
 
-- **2026-12-20 19:20: `D:` became unreadable after the laptop woke from sleep** ("does not contain a recognized file system", folders empty, files read as zeros). Every model and the Python runtime are on `D:`, so new productions cannot run. Nothing was written to `D:` and no repair was run. See `docs/HANDOVER.md`.
+- **Update 21:05: `D:` is readable again; data verified by hash (Ollama models, all media). Likely the password-protected drive locked itself during sleep. The earlier exFAT errors still need a repair after a backup.** Earlier: 2026-12-20 19:20: `D:` became unreadable after the laptop woke from sleep ("does not contain a recognized file system", folders empty, files read as zeros). Every model and the Python runtime are on `D:`, so new productions cannot run. Nothing was written to `D:` and no repair was run. See `docs/HANDOVER.md`.
 
 - Cinematic image and video generation need a discrete GPU this laptop does not have.
 - Free RAM often falls near 1 GB while the studio, Kokoro, and alignment sidecars are running. Heavy jobs must stay sequential.

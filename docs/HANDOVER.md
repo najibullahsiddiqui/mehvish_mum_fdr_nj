@@ -10,7 +10,19 @@ Session 3 (owner request, 2026-12-20): the owner watched the session 2 short and
 
 Previous, session 2: protect data on the failing `D:` volume, make Rex and Glitch consistent from reference pictures, pace narration per scene, run every render through a persisted live EDL, raise creative quality (transitions, camera, sound), and deliver a 45 to 60 s short plus a Random Rooms episode for manual review. Scope stays CP2-D14: local only, no paid APIs, no push, deploy or publishing, no automatic keyframe approval.
 
-## STORAGE INCIDENT, 2026-12-20 19:20: `D:` is unreadable. Read first.
+## STORAGE INCIDENT UPDATE, 2026-12-20 21:05: `D:` is readable again. Read first.
+
+Re-checked read-only at about 21:05 at the owner's request:
+- `D:\CreatorPilot-Storage` lists all its folders again: models 97 files (5.0 GB), media 254 files, runtimes 32,475 files. The venv `python.exe` starts with the normal `MZ` header, and the storage marker reads correctly.
+- Integrity evidence: both Ollama model files (1.80 GB and 0.26 GB) hash exactly to the SHA-256 in their file names; the LCM UNet, Kokoro and faster-whisper files contain real data; all 254 media files are byte-identical (SHA-256) to the copy in `C:/CreatorPilot-SafetyBackup/2026-12-20/media`.
+- The owner's folders list again (`D:\Najibullah` 49 entries, `D:\New Data Najeeb` 7, `D:\Data - Najeeb's PC` 3).
+- Likely cause: the drive is a Seagate One Touch **with password** (hardware-encrypted). The System log shows BitLocker event 24687 ("timed out attempting to enumerate bands during volume discovery on this hardware encrypting drive") at 21:01 and 21:02. After sleep the drive was most likely locked, which is why Windows saw zeros, empty folders, "no recognized file system" and "write protected". It came back when it was unlocked or re-discovered. This was probably not new corruption.
+- Still true: `Get-Volume` reports Warning / Full Repair Needed, and the session 2 read-only chkdsk found real exFAT errors before the sleep. The repair remains blocked until the owner's data is backed up to a separate healthy drive of at least 800 GB.
+- Risk: sleep can lock the drive again in the middle of a production. Keep the laptop awake during long runs (owner's choice; Claude Code has not changed power settings).
+
+The section below records what was seen at 19:20, before the drive came back.
+
+## STORAGE INCIDENT, 2026-12-20 19:20 (resolved itself at about 21:01, see above)
 
 The laptop slept from 17:36 to 19:19 (USB drive D0Exit/D0Entry events in the System log). After it woke:
 - Windows reports `D:` as "does not contain a recognized file system" and "write protected". `Get-Volume` still says exFAT, Warning, Full Repair Needed, but free space jumped from 1057.6 GB to 1135.6 GB.
@@ -155,7 +167,7 @@ Session 3: `e2cc0fb` write-root staging for every write, `09c8292` media library
 
 ## Exact next action
 
-Owner first: the `D:` incident (see the top of this file). Nothing that loads a model can run until either the drive's data is recovered and models are reachable again, or the owner approves rebuilding the runtime and models on `C:` (about 6.5 GB, steps listed above) or on a new external drive.
+`D:` is readable again (see the top of this file), so models can load from it while every write stays on `C:` staging. Restart the sidecars with `scripts/start-sidecars.ps1` and keep the laptop awake during runs.
 
 Then engineering, in order:
 1. Re-run `npx tsx scripts/produce-creative.ts story` and look at the frames (`ffmpeg -i final.mp4 -vf fps=1/3,scale=240:-1,tile=7x2 sheet.jpg`). Check the new variety evidence, caption readability and 45 to 60 s length. Tune `LOOKALIKE` (0.9) in `src/lib/creative/gate.ts` with real numbers; it is not calibrated yet because the image sidecar went down with `D:`.
