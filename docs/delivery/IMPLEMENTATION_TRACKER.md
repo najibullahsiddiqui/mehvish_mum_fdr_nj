@@ -13,6 +13,10 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 | CP2-08 | IN_PROGRESS | Analytics snapshots and approvals persist in PostgreSQL. Missing metrics stay unavailable. Policy still changes only after human approval. |
 | CP2-09 | IN_PROGRESS | `npm run local:start` checks PostgreSQL, FFmpeg, and Windows speech. Backup of `creatorpilot` restored into disposable `cp2_local_restore` with matching counts `projects=11, episodes=2, renders=9` and 321 media checksums. `creatorpilot` was not dropped. |
 
+## Agent handover · 20 December 2026 (not owner-accepted)
+
+Cursor stopped at `655b61c` after the workstation AI setup. Claude Code resumed from a clean tree. Baseline: typecheck PASS, `npm test` 278 passed, 11 skipped. Live resume plan, installed models, failed attempts, and next action are in [docs/HANDOVER.md](../HANDOVER.md). Measured QC on render `cmxvdsrh00008wcyzrcnbvdmb` failed silence (8 boundary gaps), freeze (static slides), and loudness (-25.5 LUFS). Fix is CP2-06 work in progress.
+
 ## Local verification · 19 December 2026 (not owner-accepted)
 
 Evidence is from this workstation on 2026-12-19 against the working tree after the knowledge-reconciliation changes. Historical 18 December counts below are unchanged. No phase is marked owner-accepted.

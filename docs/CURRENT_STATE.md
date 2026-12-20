@@ -1,5 +1,17 @@
-> **CreatorPilot 2.0** · [Locked scope](product/PRODUCT_SCOPE.md) · [Master roadmap](delivery/MASTER_ROADMAP.md) · [Current tracker](delivery/IMPLEMENTATION_TRACKER.md)
-> Current local operating scope is CP2-D14. Live status is [docs/ai/CURRENT_STATE.md](ai/CURRENT_STATE.md) and the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). The notes below are a historical 2026-08-29 CreatorPilot Personal baseline. They are not the current product state. Keep the app private. Paid, GPU, login, public deploy, and automatic publishing stay off.
+> **CreatorPilot 2.0** · [Locked scope](product/PRODUCT_SCOPE.md) · [Master roadmap](delivery/MASTER_ROADMAP.md) · [Current tracker](delivery/IMPLEMENTATION_TRACKER.md) · [Handover](HANDOVER.md)
+
+# Current state summary (2026-12-20)
+
+Current local operating scope is CP2-D14: private, local-first, manual export. Live detail is in [docs/ai/CURRENT_STATE.md](ai/CURRENT_STATE.md) and the resume plan is in [docs/HANDOVER.md](HANDOVER.md).
+
+- Local studio runs on this workstation at `http://localhost:3132` with PostgreSQL 15, FFmpeg 9.1, Ollama `qwen2.5:3b`, `nomic-embed-text`, Kokoro and Piper speech, and faster-whisper alignment. Models live on the external `D:/CreatorPilot-Storage` volume.
+- No local image or video generation model is active. Scene pictures are FFmpeg slides or motion cards, not AI images.
+- Phases CP2-03 through CP2-09 are `IN_PROGRESS`. None is owner-accepted.
+- Paid providers, cloud GPU, login, deploy, and automatic publishing stay off.
+
+Everything below is a historical 2026-08-29 CreatorPilot Personal baseline. It is not the current product state.
+
+---
 
 # CreatorPilot Personal Current State
 
