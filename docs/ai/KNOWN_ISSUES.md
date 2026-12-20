@@ -11,7 +11,7 @@ Verified from source and the 2026-12-20 local run.
 - Standard slides without the image sidecar are moving gradients with text. They are FFmpeg slides, not AI images.
 - After Ollama is unloaded, free RAM was about 3.3 GB while the studio and sidecars were running. Diffusers on CPU is impractical at that budget. OpenVINO on the iGPU fits.
 - Caption timing is approximate unless `LOCAL_ALIGN_ENABLED=true` and `LOCAL_ALIGN_URL` returns word times. The local sidecar does return measured times when it is running.
-- Standard and Random Rooms renders still use `buildRenderTimeline`. `compileEdlToFfmpeg` is not the default render path.
+- `compileEdlToFfmpeg` is retired and unwired. If revived, fix these first: frame size is hardcoded to 1080x1920, the second loudnorm pass passes the whole JSON as `measured_I`, and the music-duck graph reuses the consumed `[voice]` label. Music beds would also need a licensed source.
 - Renders made before 2026-12-20 13:30 fail measured QC (silence, freeze, loudness). Standard renders after the batch-1 fix pass every measured probe. Old renders were not re-rendered in place.
 - Kokoro narrates fast. On QC copy `cmxvjtqtk0000xkyzzsb7hn8x`, 10 of 24 caption lines read above 17 chars/s (peak 22.5). Measured lines are burned and the count is reported in `caption-timing.json`. A slower default voice speed is not set.
 - Random Rooms `RR_EP_0002` used local FFmpeg motion cards. Those pictures are not AI-generated images.
@@ -35,6 +35,5 @@ Verified from source and the 2026-12-20 local run.
 
 ## Pending remediation
 
-- Wire or explicitly retire the EDL path for standard renders.
 - Random Rooms UI still expects ComfyUI keyframes before later stages unlock.
 - A 7B local LLM was not installed. Free RAM is usually too low while sidecars are resident.

@@ -42,7 +42,7 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - ComfyUI is not running. Standard renders use the local OpenVINO image sidecar when it is running. Random Rooms pictures are still local motion cards, not AI images.
 - Image-to-video, Wan, LTX-Video, and lip sync are not practical on Intel Iris Xe with 16 GB RAM.
 - Caption word timing is measured only while the alignment sidecar is running.
-- Standard and Random Rooms renders still use `buildRenderTimeline`. The EDL compiler is not the default path.
+- The EDL compiler is retired as a render path. Renders use `buildRenderTimeline`.
 - P1 features are partial. P2 and P3 premium adapters are off by default.
 - Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. None of this verification is owner acceptance.
 

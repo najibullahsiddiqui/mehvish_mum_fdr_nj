@@ -77,18 +77,20 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 1. DONE 2026-12-20: standard render measured QC (see test results).
 2. DONE 2026-12-20: local OpenVINO image provider active for standard renders, provenance recorded, export disclosure added.
 3. DONE 2026-12-20: Random Rooms `openvino-local` provider for keyframes and keyframe-motion clips; cockpit unlocks both stages with honest labels.
-4. Wire or retire the EDL compiler for standard renders.
+4. DONE 2026-12-20: EDL compiler retired as a render path (defects listed in `docs/ai/KNOWN_ISSUES.md`); code kept unwired.
 5. Owner review: approve or reject the `READY` local keyframe for `RR_EP_0002`, then generate its keyframe-motion clip from the cockpit and render the episode.
 6. Character consistency for local keyframes: an IP-Adapter or img2img pass with the character reference sheets is not available in OpenVINO GenAI `Text2ImagePipeline`. Evaluate `Image2ImagePipeline` with the primary character reference as init image.
 7. Slower Kokoro speed (for example 0.9) so fewer caption lines exceed 17 chars/s. Needs an owner decision because it lengthens videos.
 
 ## Latest local Git checkpoint
 
-`655b61c` (Cursor). Update this line after each commit.
+`ad00bfa` (Claude Code, batch 3), followed by a docs-only handover commit. Earlier: `ed0dbe5` batch 2, `51ed072` batch 1, `0dac2bb` handover files, `655b61c` Cursor's last commit. Update this line after each batch.
 
 ## Exact next action
 
-Pending task 4: decide EDL. Read `src/lib/edit/compile.ts` and `src/lib/edit/edl.ts`; either route `renderStandardProject` through `compileEdlToFfmpeg` behind a flag with the same measured QC, or mark the module retired in `docs/ai/ARCHITECTURE.md`. Owner tasks 5 and 7 need the owner.
+Engineering: pending task 6. Prototype `openvino_genai.Image2ImagePipeline` in `scripts/sidecars/image_server.py` (new `/img2img` endpoint, same model folder) using the primary `CHARACTER_REFERENCE` asset as the init image at strength about 0.6, then compare Rex consistency across three shots against the text-to-image keyframe `cmxvkny690001m0yz0vqdca1q`. Owner: tasks 5 and 7.
+
+Runtime note: the image sidecar was left running on port 8092 at the end of the 2026-12-20 session (model unloaded, idle). Kokoro 8880, alignment 8091, and Ollama 11434 were also running. The app on 3132 was not running.
 
 Previous next action (done): pending task 3. Read `src/lib/random-rooms/production-service.ts` and the keyframe/media generation path (`MEDIA_GENERATION_PROVIDER`, ComfyUI provider) and add an `openvino-local` image provider that calls `src/lib/image/local-image.ts`. Keep the image sidecar out of RAM while Kokoro runs (generate keyframes, unload, then voice).
 
