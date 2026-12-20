@@ -33,6 +33,10 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Local AI image generation is active. `openvino-genai` 2026.5.1 is installed in the `D:` venv with telemetry opted out. `OpenVINO/LCM_Dreamshaper_v7-int8-ov` (MIT, 2.3 GB) is in `D:/CreatorPilot-Storage/models/image/`. Iris Xe GPU: about 10 s per warm 512x896 image. QC copy `cmxvk95x9000050yz6lx38mbm` rendered 6 of 6 AI scene pictures on GPU in 71 s and passed every measured check (-15.0 LUFS).
 - `npm test` 314 passed, 11 skipped. Build PASS with the same 4 Turbopack warnings.
 
+- Random Rooms can use the local provider: `MEDIA_GENERATION_PROVIDER=openvino-local`. Real keyframe asset `cmxvkny690001m0yz0vqdca1q` for shot `cmxvfq6rb000im4yz4s8chkvw` (`RR_EP_0002`) was generated on GPU in 62 s and left `READY` for owner review. The keyframe-motion clip path produced a playable 3 s 720x1280 clip in a scratch folder. Nothing was approved.
+- Voice jobs now record provider `local-tts`, which the lease reaper and reconciliation expect. Since `23e515d` they recorded `local-speech`, so a crashed voice job would have stayed active forever.
+- `npm test` 321 passed, 11 skipped. Isolated `cp2_sql` tests 9 passed.
+
 ## Not complete
 
 - ComfyUI is not running. Standard renders use the local OpenVINO image sidecar when it is running. Random Rooms pictures are still local motion cards, not AI images.
@@ -46,7 +50,7 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 
 - Cinematic image and video generation need a discrete GPU this laptop does not have.
 - Free RAM often falls near 1 GB while the studio, Kokoro, and alignment sidecars are running. Heavy jobs must stay sequential.
-- The Random Rooms UI still gates keyframes and video on ComfyUI, so a locally rendered episode can remain on the Voice stage in the cockpit.
+- Random Rooms keyframes are not reference-guided. Character consistency across shots is weak.
 
 ## Priority
 

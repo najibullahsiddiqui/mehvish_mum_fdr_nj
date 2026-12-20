@@ -1,6 +1,7 @@
 import { ProviderConfigurationError } from "@/lib/providers/errors";
 
-export const MEDIA_GENERATION_PROVIDERS = ["runpod-serverless", "comfyui"] as const;
+// openvino-local: keyframes from the local OpenVINO image sidecar, shot clips as FFmpeg motion over the keyframe.
+export const MEDIA_GENERATION_PROVIDERS = ["runpod-serverless", "comfyui", "openvino-local"] as const;
 export type MediaGenerationProviderName = (typeof MEDIA_GENERATION_PROVIDERS)[number];
 
 export function getMediaGenerationProvider(

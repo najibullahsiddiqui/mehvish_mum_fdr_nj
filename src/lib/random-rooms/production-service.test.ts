@@ -1,9 +1,10 @@
-import { beforeEach, expect, it, vi } from "vitest";
-import { submitShotImageJob, submitShotVideoJob, synthesizeDialogueVoice } from "./production-service";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { localKeyframePrompt, submitShotImageJob, submitShotVideoJob, synthesizeDialogueVoice } from "./production-service";
 
 const mocks = vi.hoisted(() => ({
   shot: vi.fn(), room: vi.fn(), cast: vi.fn(), active: vi.fn(), dialogue: vi.fn(), assetCreate: vi.fn(),
   create: vi.fn(), update: vi.fn(), image: vi.fn(), video: vi.fn(), run: vi.fn(), read: vi.fn(), lock: vi.fn(), mkdir: vi.fn(), atomicWrite: vi.fn(), tts: vi.fn(),
+  localHealth: vi.fn(), localImage: vi.fn(), kenBurns: vi.fn(), supersede: vi.fn(),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: {
   shot: { findUnique: mocks.shot },
@@ -13,8 +14,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: {
   $transaction: async (input: unknown) => {
     if (typeof input === "function") return input({
       $queryRaw: mocks.lock,
-      generationJob: { findFirst: mocks.active, create: mocks.create },
-      mediaAsset: { findFirst: mocks.room },
+      generationJob: { findFirst: mocks.active, create: mocks.create, update: mocks.update },
+      mediaAsset: { findFirst: mocks.room, create: mocks.assetCreate, updateMany: mocks.supersede },
     });
     return Promise.all(input as Promise<unknown>[]);
   },
@@ -33,6 +34,14 @@ vi.mock("@/lib/tts/synthesize", () => ({
     return { bytes: Buffer.from("RIFF"), mimeType: "audio/wav", model: "windows-speech", voice: "Microsoft Zira", provider: "windows-speech" };
   },
 }));
+vi.mock("@/lib/image/local-image", async (original) => ({
+  ...await original<typeof import("@/lib/image/local-image")>(),
+  localImageHealth: mocks.localHealth,
+  generateLocalImage: mocks.localImage,
+}));
+vi.mock("@/lib/render/ken-burns", () => ({ renderKenBurnsClip: mocks.kenBurns }));
+vi.mock("@/lib/render/ffmpeg-bin", () => ({ resolveFfmpegBinary: async () => "ffmpeg" }));
+vi.mock("@/lib/runtime/resource-manager", () => ({ assertResourcesForHeavyJob: async () => ({}) }));
 vi.mock("@/lib/runpod/client", () => ({
   RunPodClient: class { submit = mocks.run; },
 }));
@@ -198,4 +207,89 @@ it("runs the video crash hook once after acceptance and before recording the pro
     providerJobId: "remote-video",
     status: "QUEUED",
   });
+});
+
+describe("local OpenVINO provider", () => {
+  const localShot = {
+    ...shot,
+    sceneId: "scene",
+    imagePrompt: "Rex pours tea, **Glitch** panics",
+    videoPrompt: "slow push",
+    visualDescription: "[draft] cozy kitchen",
+    cameraFraming: "medium",
+    durationSec: 3,
+    scene: {
+      ...scene,
+      room: { visualStyle: "warm pastel", lighting: "soft", colorMood: null },
+      episode: { id: "episode", seriesId: "series", code: "EP1", targetAspectRatio: "9:16", characterAssignments: [], series: { slug: "random-rooms" } },
+    },
+  };
+
+  beforeEach(() => {
+    vi.stubEnv("MEDIA_GENERATION_PROVIDER", "openvino-local");
+    mocks.shot.mockResolvedValue(localShot);
+    mocks.room.mockResolvedValue(null);
+    mocks.localHealth.mockResolvedValue({ available: true, model: "OpenVINO/LCM", device: "GPU", license: "MIT" });
+    mocks.localImage.mockResolvedValue({ path: "x.png", provider: "openvino-local", model: "OpenVINO/LCM", license: "MIT", device: "GPU", seed: 7, steps: 4, elapsedMs: 9000, prompt: "p" });
+    mocks.kenBurns.mockResolvedValue(undefined);
+  });
+
+  it("builds a clean keyframe prompt from the shot and room", () => {
+    const prompt = localKeyframePrompt(localShot as never);
+    expect(prompt).toContain("Rex pours tea");
+    expect(prompt).toContain("warm pastel");
+    expect(prompt).not.toContain("[draft]");
+    expect(prompt).not.toContain("**");
+    expect(prompt).toContain("no text");
+  });
+
+  it("does not repeat identical shot fields in the prompt", () => {
+    const prompt = localKeyframePrompt({ ...localShot, imagePrompt: "Rex waves.", visualDescription: "Rex waves" } as never);
+    expect(prompt.match(/Rex waves/g)).toHaveLength(1);
+  });
+
+  it("refuses before claiming the shot when the sidecar is down", async () => {
+    mocks.localHealth.mockResolvedValue({ available: false, reason: "Image sidecar is not reachable." });
+    await expect(submitShotImageJob("s")).rejects.toThrow(/not available/);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("records a READY ai-generated keyframe and completes the job", async () => {
+    await submitShotImageJob("s");
+    expect(mocks.lock).toHaveBeenCalledTimes(1);
+    expect(mocks.create.mock.calls[0][0].data).toMatchObject({ jobType: "IMAGE", provider: "openvino-local", status: "RUNNING" });
+    expect(mocks.localImage.mock.calls[0][0]).toMatchObject({ width: 512, height: 896 });
+    expect(mocks.assetCreate.mock.calls[0][0].data).toMatchObject({
+      assetType: "IMAGE_KEYFRAME", status: "READY", provider: "openvino-local", mimeType: "image/png",
+      metadata: { rights: "ai-generated", license: "MIT", seed: 7, referenceGuided: false },
+    });
+    expect(mocks.update.mock.calls.at(-1)?.[0].data).toMatchObject({ status: "COMPLETED" });
+    expect(mocks.image).not.toHaveBeenCalled();
+    expect(mocks.run).not.toHaveBeenCalled();
+  });
+
+  it("fails the job, not the shot, when local generation errors", async () => {
+    mocks.localImage.mockRejectedValue(new Error("image generation failed"));
+    await expect(submitShotImageJob("s")).rejects.toThrow();
+    expect(mocks.update.mock.calls.at(-1)?.[0].data).toMatchObject({ status: "FAILED" });
+    expect(mocks.assetCreate).not.toHaveBeenCalled();
+  });
+
+  it("makes a labeled keyframe-motion clip, never an image-to-video claim", async () => {
+    mocks.room.mockImplementation(({ where }) =>
+      where.assetType === "IMAGE_KEYFRAME" ? { id: "key", localPath: "key.png", status: "APPROVED", updatedAt: new Date(0) } : null);
+    await submitShotVideoJob("s");
+    expect(mocks.create.mock.calls[0][0].data).toMatchObject({ jobType: "VIDEO", provider: "local-ffmpeg", model: "keyframe-motion" });
+    expect(mocks.kenBurns.mock.calls[0][0]).toMatchObject({ imagePath: "key.png", width: 720, height: 1280, durationSec: 3 });
+    expect(mocks.assetCreate.mock.calls[0][0].data).toMatchObject({
+      assetType: "VIDEO_CLIP", provider: "local-ffmpeg-motion",
+      metadata: { imageToVideo: false, sourceKeyframeAssetId: "key" },
+    });
+    expect(mocks.video).not.toHaveBeenCalled();
+  });
+});
+
+it("records local voice jobs under the provider name the lease reaper watches", async () => {
+  await synthesizeDialogueVoice("line");
+  expect(mocks.create.mock.calls[0][0].data).toMatchObject({ jobType: "VOICE", provider: "local-tts" });
 });

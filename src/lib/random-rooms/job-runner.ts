@@ -29,7 +29,8 @@ export async function reapStaleGenerationJobs(now = new Date()) {
   const expiredRenderLeases = await prisma.generationJob.updateMany({
     where: {
       status: { in: [...ACTIVE_GENERATION_STATUSES] },
-      provider: "local-ffmpeg",
+      // Local renders, keyframe motion, and local OpenVINO images cost nothing to retry.
+      provider: { in: ["local-ffmpeg", "openvino-local"] },
       leaseUntil: { lt: now },
       providerJobId: null,
     },

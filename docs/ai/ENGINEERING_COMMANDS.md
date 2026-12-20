@@ -57,6 +57,14 @@ npx tsx scripts/qc-verify-render.ts <projectId> short
 npx tsx scripts/qc-verify-render.ts --measure <path-to-final.mp4>
 ```
 
+Local Random Rooms keyframe check. This creates one real `READY` keyframe for a shot without one (or the given shot), and renders a motion clip into a scratch folder. It approves nothing:
+
+```powershell
+npx tsx scripts/verify-local-keyframe.ts - <scratchDir>
+```
+
+Run a test folder with `npm test -- src/lib/random-rooms`. On this machine `npx vitest run <folder>` can fail on startup.
+
 Embedding smoke:
 
 ```powershell

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { HttpError } from "@/lib/api";
 import { composeQwenKeyframePrompt, primaryKeyframeCharacter, usesQwenKeyframe, validateQwenKeyframeReferences } from "@/lib/random-rooms/keyframe-planning";
@@ -23,6 +23,10 @@ import { RunPodClient } from "@/lib/runpod/client";
 import { assertRunPodConfigured, getRunPodConfig } from "@/lib/runpod/config";
 import type { RunPodStatusResponse, RunPodStatusSnapshot } from "@/lib/runpod/types";
 import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
+import { cleanPromptText, generateLocalImage, imageSizeForAspect, localImageHealth, stableSeed } from "@/lib/image/local-image";
+import { renderKenBurnsClip } from "@/lib/render/ken-burns";
+import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
+import { assertResourcesForHeavyJob } from "@/lib/runtime/resource-manager";
 
 // Only typed, definitive rejections can release the active-job constraint.
 function submissionCouldHaveSucceeded(error: unknown) {
@@ -145,7 +149,8 @@ export async function listProductionState(seriesId: string) {
     getComfyUiStatusSnapshot(false),
   ]);
 
-  return { series, mediaGenerationProvider: getMediaGenerationProvider(), runPod, comfyUi, jobs, assets };
+  const localImage = await localImageHealth();
+  return { series, mediaGenerationProvider: getMediaGenerationProvider(), runPod, comfyUi, localImage, jobs, assets };
 }
 
 async function shotWithPlanning(shotId: string) {
@@ -157,6 +162,7 @@ async function shotWithPlanning(shotId: string) {
           episode: {
             include: {
               characterAssignments: { include: { character: true }, orderBy: { priority: "asc" } },
+              series: { select: { slug: true } },
             },
           },
           room: true,
@@ -210,6 +216,217 @@ async function primaryReferenceAssetsForShot(shot: Awaited<ReturnType<typeof sho
   return { characters: orderedCharacters, room };
 }
 
+type PlannedShot = Awaited<ReturnType<typeof shotWithPlanning>>;
+
+/** Text-to-image keyframe prompt for the local model. Character and room cues come from the shot plan. */
+export function localKeyframePrompt(shot: Pick<PlannedShot, "imagePrompt" | "visualDescription" | "cameraFraming"> & {
+  scene: { room: { visualStyle: string | null; lighting: string | null; colorMood: string | null } | null };
+}) {
+  const room = shot.scene.room;
+  const parts = [
+    shot.imagePrompt,
+    shot.visualDescription,
+    shot.cameraFraming ? `${shot.cameraFraming} shot` : "",
+    room?.visualStyle,
+    room?.lighting,
+    room?.colorMood,
+    "stylized animated sitcom still, expressive characters, clean composition",
+    "no text, no watermark, no logo",
+  ];
+  const seen = new Set<string>();
+  return parts
+    .map((part) => cleanPromptText(part || "").replace(/[.,;\s]+$/, ""))
+    .filter((part) => {
+      const key = part.toLowerCase();
+      if (!part || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(", ")
+    .slice(0, 700);
+}
+
+/** Claims the shot under its row lock, the same way remote submissions do. */
+async function claimShotJob(shot: PlannedShot, data: {
+  jobType: "IMAGE" | "VIDEO";
+  provider: string;
+  model: string | null;
+  attempt: number;
+  input: Record<string, unknown>;
+  leaseMs: number;
+}) {
+  try {
+    return await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Shot" WHERE id = ${shot.id} FOR UPDATE`;
+      const active = await tx.generationJob.findFirst({
+        where: { shotId: shot.id, jobType: { in: ["IMAGE", "VIDEO"] }, status: { in: [...ACTIVE_GENERATION_STATUSES] } },
+      });
+      if (active) throw new HttpError("An image or video generation is already active for this shot.", 409);
+      return tx.generationJob.create({
+        data: {
+          seriesId: shot.scene.episode.seriesId,
+          episodeId: shot.scene.episode.id,
+          sceneId: shot.sceneId,
+          shotId: shot.id,
+          roomId: shot.scene.roomId,
+          jobType: data.jobType,
+          provider: data.provider,
+          model: data.model,
+          status: "RUNNING",
+          idempotencyKey: generationIdempotencyKey({ jobType: data.jobType, targetId: shot.id, payload: data.input, attempt: data.attempt }),
+          attempt: data.attempt,
+          maxAttempts: 2,
+          input: data.input as never,
+          startedAt: new Date(),
+          leaseUntil: new Date(Date.now() + data.leaseMs),
+        },
+      });
+    });
+  } catch (error) {
+    if (isUniqueConstraintError(error)) throw duplicateGenerationError(data.jobType);
+    throw error;
+  }
+}
+
+async function recordLocalShotAsset(shot: PlannedShot, job: { id: string; attempt: number }, asset: {
+  assetType: "IMAGE_KEYFRAME" | "VIDEO_CLIP";
+  provider: string;
+  model: string | null;
+  localPath: string;
+  mimeType: string;
+  checksum: string;
+  metadata: Record<string, unknown>;
+}) {
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.mediaAsset.create({
+      data: {
+        seriesId: shot.scene.episode.seriesId,
+        episodeId: shot.scene.episode.id,
+        sceneId: shot.sceneId,
+        shotId: shot.id,
+        roomId: shot.scene.roomId,
+        assetType: asset.assetType,
+        status: "READY",
+        provider: asset.provider,
+        model: asset.model,
+        localPath: asset.localPath,
+        mimeType: asset.mimeType,
+        checksum: asset.checksum,
+        metadata: asset.metadata as never,
+      },
+    });
+    if (job.attempt > 1) {
+      await tx.mediaAsset.updateMany({
+        where: { shotId: shot.id, assetType: asset.assetType, status: { in: ["READY", "APPROVED"] }, id: { not: created.id } },
+        data: { status: "SUPERSEDED" },
+      });
+    }
+    await tx.generationJob.update({ where: { id: job.id }, data: { status: "COMPLETED", completedAt: new Date(), leaseUntil: null, nextPollAt: null } });
+    return created;
+  });
+}
+
+async function failLocalJob(jobId: string, error: unknown) {
+  const normalized = normalizeProviderError(error);
+  await prisma.generationJob.update({
+    where: { id: jobId },
+    data: { status: "FAILED", errorCode: normalized.code, errorMessage: normalized.message, completedAt: new Date(), leaseUntil: null, nextPollAt: null },
+  });
+  return normalized;
+}
+
+/**
+ * Keyframe from the local OpenVINO image sidecar. No spend and no remote provider, so a failure fails the job
+ * and a retry is safe. The asset stays READY until a person approves it.
+ */
+async function generateLocalKeyframe(shot: PlannedShot, attempt: number) {
+  const health = await localImageHealth();
+  if (!health.available) throw new HttpError(`Local image generation is not available: ${health.reason}`, 422);
+  await assertResourcesForHeavyJob("image");
+  const prompt = localKeyframePrompt(shot);
+  const size = imageSizeForAspect(shot.scene.episode.targetAspectRatio);
+  const seed = stableSeed(`${shot.id}:${attempt}`);
+  const input = { task: "text_to_image", provider: "openvino-local", prompt, seed, ...size, aspect_ratio: shot.scene.episode.targetAspectRatio };
+  const job = await claimShotJob(shot, { jobType: "IMAGE", provider: "openvino-local", model: health.model, attempt, input, leaseMs: 10 * 60_000 });
+  try {
+    const directory = episodeMediaDirectory(shot.scene.episode.series.slug, shot.scene.episode.code, "images");
+    await mkdir(directory, { recursive: true });
+    const localPath = path.join(directory, `${safeMediaSegment(`${job.id}-image`)}.png`);
+    const image = await generateLocalImage({ prompt, ...size, seed, outputPath: localPath });
+    const checksum = createHash("sha256").update(await readFile(localPath)).digest("hex");
+    return await recordLocalShotAsset(shot, job, {
+      assetType: "IMAGE_KEYFRAME",
+      provider: "openvino-local",
+      model: image.model,
+      localPath,
+      mimeType: "image/png",
+      checksum,
+      metadata: {
+        rights: "ai-generated",
+        license: image.license,
+        device: image.device,
+        seed: image.seed,
+        steps: image.steps,
+        prompt: image.prompt,
+        elapsedMs: image.elapsedMs,
+        attempt,
+        referenceGuided: false,
+      },
+    });
+  } catch (error) {
+    throw await failLocalJob(job.id, error);
+  }
+}
+
+function clipSizeForAspect(aspectRatio: string) {
+  if (aspectRatio === "16:9") return { width: 1280, height: 720 };
+  if (aspectRatio === "1:1") return { width: 720, height: 720 };
+  return { width: 720, height: 1280 };
+}
+
+/**
+ * Shot clip made by a slow camera push over the approved keyframe. It is labeled as keyframe motion so it
+ * is never presented as image-to-video output.
+ */
+async function createLocalMotionClip(shot: PlannedShot, keyframe: { id: string; localPath: string | null }, attempt: number) {
+  if (!keyframe.localPath) throw new HttpError("The approved keyframe is not available locally.", 422);
+  const ffmpegPath = await resolveFfmpegBinary("ffmpeg");
+  if (!ffmpegPath) throw new HttpError("Local FFmpeg was not found.", 422);
+  await assertResourcesForHeavyJob("render");
+  const size = clipSizeForAspect(shot.scene.episode.targetAspectRatio);
+  const durationSec = Math.max(1, shot.durationSec);
+  const input = { task: "keyframe_motion", provider: "local-ffmpeg", keyframe_asset_id: keyframe.id, motion: "push-in", duration_seconds: durationSec, ...size };
+  const job = await claimShotJob(shot, { jobType: "VIDEO", provider: "local-ffmpeg", model: "keyframe-motion", attempt, input, leaseMs: 5 * 60_000 });
+  try {
+    const directory = episodeMediaDirectory(shot.scene.episode.series.slug, shot.scene.episode.code, "video");
+    await mkdir(directory, { recursive: true });
+    const localPath = path.join(directory, `${safeMediaSegment(`${job.id}-video`)}.mp4`);
+    const partialPath = `${localPath}.partial.mp4`;
+    await renderKenBurnsClip({ ffmpegPath, imagePath: keyframe.localPath, outputPath: partialPath, ...size, durationSec });
+    const bytes = await readFile(partialPath);
+    await writeMediaFileAtomically(localPath, bytes);
+    await rm(partialPath, { force: true });
+    return await recordLocalShotAsset(shot, job, {
+      assetType: "VIDEO_CLIP",
+      provider: "local-ffmpeg-motion",
+      model: "keyframe-motion",
+      localPath,
+      mimeType: "video/mp4",
+      checksum: createHash("sha256").update(bytes).digest("hex"),
+      metadata: {
+        imageToVideo: false,
+        motion: "push-in over approved keyframe",
+        sourceKeyframeAssetId: keyframe.id,
+        durationSec,
+        attempt,
+        note: "Camera motion over one AI keyframe. Not image-to-video generation.",
+      },
+    });
+  } catch (error) {
+    throw await failLocalJob(job.id, error);
+  }
+}
+
 export async function submitShotImageJob(shotId: string, options: { regenerate?: boolean; afterProviderAccepted?: (providerJobId: string) => void } = {}) {
   const shot = await shotWithPlanning(shotId);
   if (!shot.imagePrompt.trim()) throw new HttpError("Add an image prompt before generating a keyframe.", 422);
@@ -226,6 +443,7 @@ export async function submitShotImageJob(shotId: string, options: { regenerate?:
   await assertNoActiveGeneration({ jobType: "IMAGE", shotId: shot.id });
   const attempt = options.regenerate ? await nextGenerationAttempt({ jobType: "IMAGE", shotId: shot.id }) : 1;
   const providerName = getMediaGenerationProvider();
+  if (providerName === "openvino-local") return generateLocalKeyframe(shot, attempt);
 
   const qwen = usesQwenKeyframe(providerName,
     providerName === "comfyui" ? getComfyUiConfig().imageWorkflowPath : null);
@@ -399,6 +617,7 @@ export async function submitShotVideoJob(shotId: string, options: { regenerate?:
   await assertNoActiveGeneration({ jobType: "VIDEO", shotId: shot.id });
   const attempt = options.regenerate ? await nextGenerationAttempt({ jobType: "VIDEO", shotId: shot.id }) : 1;
   const providerName = getMediaGenerationProvider();
+  if (providerName === "openvino-local") return createLocalMotionClip(shot, keyframe, attempt);
 
   const input = {
     task: "image_to_video",
@@ -565,8 +784,9 @@ export async function synthesizeDialogueVoice(dialogueLineId: string, options: {
       dialogueLineId: line.id,
       characterId: line.characterId,
       jobType: "VOICE",
-      provider: "local-speech",
-      model: "windows-speech",
+      // Must match the lease reaper and reconciliation, which hold crashed local TTS jobs for review.
+      provider: "local-tts",
+      model: null,
       status: "RUNNING",
       idempotencyKey: generationIdempotencyKey({ jobType: "VOICE", targetId: line.id, payload: voiceInput, attempt }),
       attempt,

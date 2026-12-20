@@ -15,7 +15,8 @@ import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
 import { alignWordsToAudio } from "@/lib/captions/align";
 import { buildAssKaraokeWithStats, chunkCaptionLines } from "@/lib/captions/ass";
 import { assertResourcesForHeavyJob, recordBenchmark } from "@/lib/runtime/resource-manager";
-import { buildScenePrompt, generateLocalImage, imageSizeForFrame, localImageHealth, unloadLocalImageModel, type LocalImageResult } from "@/lib/image/local-image";
+import { buildScenePrompt, generateLocalImage, imageSizeForFrame, localImageHealth, stableSeed, unloadLocalImageModel, type LocalImageResult } from "@/lib/image/local-image";
+import { kenBurnsFilter, renderKenBurnsClip } from "@/lib/render/ken-burns";
 
 const execFileAsync = promisify(execFile);
 
@@ -77,46 +78,30 @@ async function makeSlide(ffmpegPath: string, outputPath: string, width: number, 
   );
 }
 
-/**
- * Slow Ken Burns push-in over a generated picture with a boxed title. Upscaling first keeps zoompan smooth.
- */
+/** Push-in over a generated picture with a boxed title. */
 export function imageSlideFilter(width: number, height: number, durationSec: number, title: string, font: string) {
-  const frames = Math.max(1, Math.round(durationSec * 30));
-  const zoomStep = (0.12 / frames).toFixed(6);
   return [
-    `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
-    `crop=${width * 2}:${height * 2}`,
-    `zoompan=z='min(zoom+${zoomStep},1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${width}x${height}:fps=30`,
+    kenBurnsFilter(width, height, durationSec),
     `drawtext=fontfile=${font}:text='${escapeDrawtext(title)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80:box=1:boxcolor=black@0.45:boxborderw=14`,
   ].join(",");
 }
 
 async function makeImageSlide(ffmpegPath: string, imagePath: string, outputPath: string, width: number, height: number, text: string, durationSec: number) {
   const font = process.platform === "win32" ? "C\\\\:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-  await execFileAsync(
+  await renderKenBurnsClip({
     ffmpegPath,
-    [
-      "-y",
-      "-i", imagePath,
-      "-vf", imageSlideFilter(width, height, durationSec, text, font),
-      "-frames:v", String(Math.max(1, Math.round(durationSec * 30))),
-      "-c:v", "libx264",
-      "-pix_fmt", "yuv420p",
-      "-an",
-      outputPath,
-    ],
-    { timeout: 120_000, windowsHide: true },
-  );
+    imagePath,
+    outputPath,
+    width,
+    height,
+    durationSec,
+    extraFilter: `drawtext=fontfile=${font}:text='${escapeDrawtext(text)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80:box=1:boxcolor=black@0.45:boxborderw=14`,
+  });
 }
 
 /** Deterministic per-scene seed so a re-render of the same revision repeats its pictures. */
 export function sceneSeed(revisionId: string, index: number) {
-  let hash = 2166136261;
-  for (const char of `${revisionId}:${index}`) {
-    hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) % 2_147_483_647;
+  return stableSeed(`${revisionId}:${index}`);
 }
 
 function spokenNarration(text: string) {

@@ -21,6 +21,8 @@ Batch 1 (CP2-05/CP2-06): measured QC now passes on genuine renders. Short `cmxvj
 
 Batch 2 (CP2-04/CP2-05): local AI image generation is active through an OpenVINO sidecar on the Iris Xe iGPU, model `OpenVINO/LCM_Dreamshaper_v7-int8-ov` (MIT) on `D:`. QC copy `cmxvk95x9000050yz6lx38mbm` used 6 AI scene pictures and passed every measured check. Manifests record each picture as `ai-generated` with model, seed, and prompt. Export metadata adds a synthetic-content disclosure. `npm test` 314 passed, 11 skipped. Build PASS. Not owner-accepted.
 
+Batch 3 (CP2-05): Random Rooms `MEDIA_GENERATION_PROVIDER=openvino-local`. Keyframes come from the local image sidecar under the existing shot lock and job claim. Shot clips are labeled FFmpeg keyframe motion, not image-to-video. One real `READY` keyframe exists for `RR_EP_0002` and awaits owner review. Fixed voice jobs recorded as `local-speech`, which the lease reaper never matched. `npm test` 321 passed, 11 skipped; `cp2_sql` 9 passed. Not owner-accepted.
+
 ## Local verification · 19 December 2026 (not owner-accepted)
 
 Evidence is from this workstation on 2026-12-19 against the working tree after the knowledge-reconciliation changes. Historical 18 December counts below are unchanged. No phase is marked owner-accepted.

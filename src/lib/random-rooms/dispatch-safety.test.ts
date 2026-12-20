@@ -27,7 +27,7 @@ it("keeps stale submissions active and limits lease failures to local TTS and re
     where: { status: "SUBMITTING", providerJobId: null },
     data: { status: "SUBMITTING", errorCode: "SUBMISSION_UNCERTAIN", leaseUntil: null },
   });
-  expect(db.reap.mock.calls[1][0].where.provider).toBe("local-ffmpeg");
+  expect(db.reap.mock.calls[1][0].where.provider).toEqual({ in: ["local-ffmpeg", "openvino-local"] });
   expect(db.reap.mock.calls[1][0].data).toMatchObject({ status: "FAILED", errorCode: "LEASE_EXPIRED" });
   expect(db.reap.mock.calls[2][0].where.provider).toBe("local-tts");
   expect(db.reap.mock.calls[2][0].data).toMatchObject({ status: "SUBMITTING", errorCode: "SUBMISSION_UNCERTAIN", completedAt: null });

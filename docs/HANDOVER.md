@@ -40,7 +40,7 @@ All weights are on `D:/CreatorPilot-Storage`. No partial downloads were found.
 
 ## Active configuration (keys only, values in `.env`)
 
-`LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b`, `OLLAMA_EMBED_ENABLED=true`, `LOCAL_TTS_ENABLED=true` (Kokoro 8880), `LOCAL_ALIGN_ENABLED=true` (8091), `LOCAL_IMAGE_ENABLED=true` (8092, `LOCAL_IMAGE_DEVICE=GPU`, `LOCAL_IMAGE_STEPS=4`), `RENDER_ENABLED=true`, `COMFYUI_ENABLED=false`, `RUNPOD_ENABLED=false`, `ALLOW_PAID_AI=false`, `ALLOW_CLOUD_AI=false`, `YOUTUBE_PUBLISH_ENABLED=false`, `CONTENT_QUALITY_PROFILE=lightweight_local`, `CREATORPILOT_STORAGE_ROOT`, `MEDIA_ROOT`, `MODEL_STORAGE_ROOT`, `BACKUP_ROOT`, `HF_HOME`, `TORCH_HOME`, `OLLAMA_MODELS` all under `D:/CreatorPilot-Storage`.
+`LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b`, `OLLAMA_EMBED_ENABLED=true`, `LOCAL_TTS_ENABLED=true` (Kokoro 8880), `LOCAL_ALIGN_ENABLED=true` (8091), `LOCAL_IMAGE_ENABLED=true` (8092, `LOCAL_IMAGE_DEVICE=GPU`, `LOCAL_IMAGE_STEPS=4`), `RENDER_ENABLED=true`, `COMFYUI_ENABLED=false`, `RUNPOD_ENABLED=false`, `ALLOW_PAID_AI=false`, `ALLOW_CLOUD_AI=false`, `YOUTUBE_PUBLISH_ENABLED=false`, `CONTENT_QUALITY_PROFILE=lightweight_local`, `CREATORPILOT_STORAGE_ROOT`, `MEDIA_GENERATION_PROVIDER=openvino-local` (Random Rooms keyframes from the local sidecar; was `comfyui` with ComfyUI disabled), `MEDIA_ROOT`, `MODEL_STORAGE_ROOT`, `BACKUP_ROOT`, `HF_HOME`, `TORCH_HOME`, `OLLAMA_MODELS` all under `D:/CreatorPilot-Storage`.
 
 Start everything: `npm run local:start` (app on http://localhost:3132). Sidecars only: `scripts/start-sidecars.ps1`.
 
@@ -53,6 +53,8 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 - 2026-12-20 baseline at `655b61c`: `npm run typecheck` PASS. `npm test` 278 passed, 11 skipped (79 files passed, 3 skipped).
 - 2026-12-20 after batch 1: typecheck PASS, lint 0 errors / 7 warnings, `npm test` 298 passed, 11 skipped (81 files passed, 3 skipped).
 - 2026-12-20 after batch 2: typecheck PASS, lint 0 errors / 7 warnings, `npm test` 314 passed, 11 skipped (83 files passed, 3 skipped), `npm run build` PASS with 4 Turbopack warnings.
+- 2026-12-20 after batch 3: typecheck PASS, lint 0 errors / 7 warnings, `npm test` 321 passed, 11 skipped, isolated `cp2_sql` 9 passed.
+- Real Random Rooms keyframe through the service: asset `cmxvkny690001m0yz0vqdca1q` (`RR_EP_0002`, shot `cmxvfq6rb000im4yz4s8chkvw`), GPU, 62 s cold, status `READY`. Motion clip check: playable 720x1280 H.264, 3 s. Not approved.
 - Image sidecar benchmark on Iris Xe GPU at 512x896, 4 steps: first-ever call 203 s (kernel compile), cached cold load + image 28 s, warm image 9.5 s. Free RAM with model loaded about 3.4 GB after Ollama unload.
 - Real render with AI pictures: QC copy `cmxvk95x9000050yz6lx38mbm`, 6/6 scene images on GPU (71 s), total 139 s, all measured checks PASS (-15.0 LUFS, -1.4 dBTP).
 - Real renders after batch 1 (`scripts/qc-verify-render.ts`): short `cmxvjmoi70000xoyzp1oc3m2m` PASS all measured checks at -14.7 LUFS; long `cmxvjos9a0000noyz84dmulp0` PASS at -14.8 LUFS, 148 s; short `cmxvjtqtk0000xkyzzsb7hn8x` PASS with burned karaoke ASS (24 lines, 10 above 17 chars/s, reported).
@@ -61,6 +63,8 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 
 - Cursor 2026-12-19: `local:start` failed because `Start-Process npm` is not Win32. Fixed by using `npm.cmd`.
 - Cursor 2026-12-20 installed `diffusers` 0.43 and CPU `torch` 2.16 in the `D:` venv but downloaded no image weights. Those packages are kept and unused. Claude Code used `openvino-genai` instead (no torch needed, uses the iGPU).
+- Bug found 2026-12-20: Cursor commit `23e515d` recorded Random Rooms voice jobs as provider `local-speech`, but the lease reaper and reconciliation match `local-tts`. Fixed back to `local-tts`.
+- `npx vitest run src/lib/random-rooms` fails every file on startup on this machine. `npm test -- src/lib/random-rooms` passes. Cause not investigated.
 - First image prompts leaked the `[QC verify]` topic tag and a "Global visual note:" label. `cleanPromptText` now strips both.
 - Cursor 2026-12-20: Stable Diffusion via ComfyUI judged impractical on Iris Xe with about 3 GB free RAM. ComfyUI was not installed.
 - FFmpeg 9.1 `silenceremove` with `stop_periods=-1` did not shorten inner Kokoro pauses. Replaced with `silencedetect` + `aselect` cuts in `src/lib/render/audio-trim.ts`.
@@ -72,8 +76,11 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 
 1. DONE 2026-12-20: standard render measured QC (see test results).
 2. DONE 2026-12-20: local OpenVINO image provider active for standard renders, provenance recorded, export disclosure added.
-3. Random Rooms keyframes: add the local OpenVINO sidecar as an image provider for shot keyframes (character prompts from the consistency pack), so the cockpit can unlock the keyframe stage without ComfyUI. Video stays FFmpeg motion over keyframes, never claimed as image-to-video.
+3. DONE 2026-12-20: Random Rooms `openvino-local` provider for keyframes and keyframe-motion clips; cockpit unlocks both stages with honest labels.
 4. Wire or retire the EDL compiler for standard renders.
+5. Owner review: approve or reject the `READY` local keyframe for `RR_EP_0002`, then generate its keyframe-motion clip from the cockpit and render the episode.
+6. Character consistency for local keyframes: an IP-Adapter or img2img pass with the character reference sheets is not available in OpenVINO GenAI `Text2ImagePipeline`. Evaluate `Image2ImagePipeline` with the primary character reference as init image.
+7. Slower Kokoro speed (for example 0.9) so fewer caption lines exceed 17 chars/s. Needs an owner decision because it lengthens videos.
 
 ## Latest local Git checkpoint
 
@@ -81,6 +88,8 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 
 ## Exact next action
 
-Pending task 3. Read `src/lib/random-rooms/production-service.ts` and the keyframe/media generation path (`MEDIA_GENERATION_PROVIDER`, ComfyUI provider) and add an `openvino-local` image provider that calls `src/lib/image/local-image.ts`. Keep the image sidecar out of RAM while Kokoro runs (generate keyframes, unload, then voice).
+Pending task 4: decide EDL. Read `src/lib/edit/compile.ts` and `src/lib/edit/edl.ts`; either route `renderStandardProject` through `compileEdlToFfmpeg` behind a flag with the same measured QC, or mark the module retired in `docs/ai/ARCHITECTURE.md`. Owner tasks 5 and 7 need the owner.
+
+Previous next action (done): pending task 3. Read `src/lib/random-rooms/production-service.ts` and the keyframe/media generation path (`MEDIA_GENERATION_PROVIDER`, ComfyUI provider) and add an `openvino-local` image provider that calls `src/lib/image/local-image.ts`. Keep the image sidecar out of RAM while Kokoro runs (generate keyframes, unload, then voice).
 
 Previous next action (done): install `openvino-genai` into the `D:` Python venv (dry run resolved openvino 2026.5.1 with no conflicts), opt out of OpenVINO telemetry, download `OpenVINO/LCM_Dreamshaper_v7-int8-ov` into `D:/CreatorPilot-Storage/models/image/`, add an image sidecar beside `scripts/sidecars/kokoro_server.py`, and benchmark GPU vs CPU at 512x512, 4 steps.

@@ -82,10 +82,13 @@ type ComfyUiState = {
   videoWorkflowConfigured: boolean;
 };
 
+type LocalImageState = { available: boolean; model?: string; device?: string; license?: string; reason?: string };
+
 type ProductionState = {
-  mediaGenerationProvider: "runpod-serverless" | "comfyui";
+  mediaGenerationProvider: "runpod-serverless" | "comfyui" | "openvino-local";
   runPod: RunPodState;
   comfyUi: ComfyUiState;
+  localImage?: LocalImageState;
   jobs: ProductionJob[];
   assets: MediaAsset[];
 };
@@ -163,7 +166,13 @@ export function ProductionStudio(props: { randomRooms: DashboardData["randomRoom
     setNotice(null);
     try {
       await request("/api/random-rooms/production/jobs", { method: "POST", body: JSON.stringify({ shotId, kind }) });
-      setNotice(`${kind === "image" ? "Image" : "Video"} job queued on ${state?.mediaGenerationProvider === "comfyui" ? "ComfyUI" : "RunPod"}.`);
+      setNotice(
+        state?.mediaGenerationProvider === "openvino-local"
+          ? kind === "image"
+            ? "Local AI keyframe created. Review it before making the shot clip."
+            : "Keyframe motion clip created. This is camera motion over the keyframe, not image-to-video."
+          : `${kind === "image" ? "Image" : "Video"} job queued on ${state?.mediaGenerationProvider === "comfyui" ? "ComfyUI" : "RunPod"}.`,
+      );
       await load();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : `Could not submit ${kind} job.`);
@@ -219,12 +228,19 @@ export function ProductionStudio(props: { randomRooms: DashboardData["randomRoom
   const runPod = runPodHealth || state?.runPod;
   const comfyUi = state?.comfyUi;
   const usingComfyUi = state?.mediaGenerationProvider === "comfyui";
-  const imageGenerationReady = usingComfyUi
-    ? !!comfyUi?.enabled && !!comfyUi?.imageWorkflowConfigured
-    : !!runPod?.enabled && !!runPod?.imageConfigured;
-  const videoGenerationReady = usingComfyUi
-    ? !!comfyUi?.enabled && !!comfyUi?.videoWorkflowConfigured
-    : !!runPod?.enabled && !!runPod?.videoConfigured;
+  const usingLocal = state?.mediaGenerationProvider === "openvino-local";
+  const localImage = state?.localImage;
+  const imageGenerationReady = usingLocal
+    ? !!localImage?.available
+    : usingComfyUi
+      ? !!comfyUi?.enabled && !!comfyUi?.imageWorkflowConfigured
+      : !!runPod?.enabled && !!runPod?.imageConfigured;
+  // Local mode makes shot clips with FFmpeg motion over the approved keyframe, so it needs no video model.
+  const videoGenerationReady = usingLocal
+    ? true
+    : usingComfyUi
+      ? !!comfyUi?.enabled && !!comfyUi?.videoWorkflowConfigured
+      : !!runPod?.enabled && !!runPod?.videoConfigured;
   const shots = series.episodes.flatMap((episode) => episode.scenes.flatMap((scene) => scene.shots.map((shot) => ({ episode, scene, shot }))));
   const dialogue = series.episodes.flatMap((episode) => episode.scenes.flatMap((scene) => scene.dialogueLines.map((line) => ({ episode, scene, line }))));
 
@@ -239,14 +255,18 @@ export function ProductionStudio(props: { randomRooms: DashboardData["randomRoom
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-              <div className="flex items-center gap-2 font-black"><ServerCog className="h-4 w-4" /> {usingComfyUi ? "ComfyUI Pod" : "RunPod Serverless"}</div>
+              <div className="flex items-center gap-2 font-black"><ServerCog className="h-4 w-4" /> {usingLocal ? "Local OpenVINO" : usingComfyUi ? "ComfyUI Pod" : "RunPod Serverless"}</div>
               <div className="mt-2 text-xs font-bold text-stone-300">
-                {usingComfyUi
-                  ? (comfyUi?.available ? "Connected" : comfyUi?.enabled ? "Enabled" : "Safe off")
-                  : (runPod?.available ? "Connected" : runPod?.enabled ? "Enabled" : "Safe off")}
+                {usingLocal
+                  ? (localImage?.available ? `Ready · ${localImage.device ?? "local"}` : localImage?.reason ?? "Not running")
+                  : usingComfyUi
+                    ? (comfyUi?.available ? "Connected" : comfyUi?.enabled ? "Enabled" : "Safe off")
+                    : (runPod?.available ? "Connected" : runPod?.enabled ? "Enabled" : "Safe off")}
               </div>
               <div className="mt-1 text-[11px] text-stone-500">
-                Image: {imageGenerationReady ? "ready" : "not set"} · Video: {videoGenerationReady ? "ready" : "not set"}
+                {usingLocal
+                  ? `AI keyframes: ${imageGenerationReady ? "ready" : "not running"} · Clips: keyframe motion, not image-to-video`
+                  : `Image: ${imageGenerationReady ? "ready" : "not set"} · Video: ${videoGenerationReady ? "ready" : "not set"}`}
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-4">

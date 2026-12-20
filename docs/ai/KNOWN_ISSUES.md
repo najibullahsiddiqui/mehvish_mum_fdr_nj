@@ -5,7 +5,8 @@ Verified from source and the 2026-12-20 local run.
 ## Limitations
 
 - This laptop has Intel Iris Xe shared graphics and 16 GB RAM. Image-to-video and lip sync are not practical here.
-- ComfyUI is not installed. `COMFYUI_ENABLED=false`. Random Rooms keyframe and video stages stay locked in the UI. The local OpenVINO image sidecar is not yet wired to Random Rooms keyframes.
+- ComfyUI is not installed. `COMFYUI_ENABLED=false`. With `MEDIA_GENERATION_PROVIDER=openvino-local`, Random Rooms keyframes come from the local image sidecar and shot clips are FFmpeg motion over the keyframe.
+- Local Random Rooms keyframes are text-to-image only. Character reference sheets are not used, so Rex and Glitch do not stay visually consistent across shots. Owner review is required before approval.
 - Local images use a 4-step LCM model at 512 on the short side, upscaled to the frame. Expect soft detail and occasional anatomy errors. No safety checker runs in the OpenVINO GenAI pipeline; prompts come from the owner's own scripts.
 - Standard slides without the image sidecar are moving gradients with text. They are FFmpeg slides, not AI images.
 - After Ollama is unloaded, free RAM was about 3.3 GB while the studio and sidecars were running. Diffusers on CPU is impractical at that budget. OpenVINO on the iGPU fits.
@@ -21,6 +22,8 @@ Verified from source and the 2026-12-20 local run.
 - The connected One Touch volume reports Healthy. Windows does not identify whether that USB disk is HDD or SSD. Earlier volume inspection also showed filesystem warning folders `FOUND.000` / `FOUND.001`. Do not format the drive.
 
 ## Test gaps
+
+- On this machine `npx vitest run <folder>` can fail every file with "Cannot read properties of undefined (reading 'config')". Use `npm test -- <folder>` instead.
 
 - Default `npm test` skips database race tests unless the database is loopback `cp2_sql`. Local isolated run on 2026-12-20: 9 passed.
 - Windows file-symlink tests stay skipped on win32. Junction checks cover the Windows directory case.

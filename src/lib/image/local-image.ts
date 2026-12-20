@@ -118,6 +118,23 @@ export async function generateLocalImage(input: {
   };
 }
 
+/** Stable 31-bit seed for a key, so the same shot or scene repeats its picture. */
+export function stableSeed(key: string) {
+  let hash = 2166136261;
+  for (const char of key) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 2_147_483_647;
+}
+
+/** Generation size for an episode aspect ratio. */
+export function imageSizeForAspect(aspectRatio: string) {
+  if (aspectRatio === "16:9") return { width: 896, height: 512 };
+  if (aspectRatio === "1:1") return { width: 512, height: 512 };
+  return { width: 512, height: 896 };
+}
+
 /** Frees the sidecar's model memory before another heavy step. Best effort. */
 export async function unloadLocalImageModel(env: Record<string, string | undefined> = process.env) {
   const config = localImageConfig(env);
