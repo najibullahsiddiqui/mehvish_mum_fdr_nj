@@ -1,10 +1,24 @@
 import { z } from "zod";
 
+/** A locally generated AI picture. Recorded so it is never presented as camera footage or stock. */
+const generatorSchema = z.object({
+  provider: z.literal("openvino-local"),
+  model: z.string().min(1),
+  license: z.string().min(1),
+  device: z.string().min(1),
+  seed: z.number().int(),
+  steps: z.number().int().positive(),
+  prompt: z.string().min(1),
+});
+
 const provenanceSourceSchema = z.object({
-  role: z.enum(["video", "voice", "caption", "thumbnail"]),
+  role: z.enum(["video", "voice", "caption", "thumbnail", "image"]),
   path: z.string().min(1),
   checksum: z.string().min(1),
-  rights: z.literal("original"),
+  rights: z.enum(["original", "ai-generated"]),
+  generator: generatorSchema.optional(),
+}).refine((source) => (source.rights === "ai-generated") === Boolean(source.generator), {
+  message: "AI-generated sources must name their generator, and only they may.",
 });
 
 export const renderManifestSchema = z.object({
@@ -38,6 +52,8 @@ export const renderManifestSchema = z.object({
     rights: z.literal("original"),
     generatedAt: z.string().min(1),
     ffmpeg: z.string().min(1),
+    /** True when any source picture or clip was made by a generative model. */
+    syntheticMedia: z.boolean().optional(),
     sources: z.array(provenanceSourceSchema).min(1),
   }),
 });

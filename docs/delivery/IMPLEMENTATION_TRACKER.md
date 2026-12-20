@@ -19,6 +19,8 @@ Cursor stopped at `655b61c` after the workstation AI setup. Claude Code resumed 
 
 Batch 1 (CP2-05/CP2-06): measured QC now passes on genuine renders. Short `cmxvjmoi70000xoyzp1oc3m2m` -14.7 LUFS and long `cmxvjos9a0000noyz84dmulp0` -14.8 LUFS, 148 s, with black, silence, and freeze at 0. Karaoke ASS captions are burned for measured timing. Two probe bugs were fixed: silence ran as a video filter, and loudness was parsed from the wrong stream. `npm test` 298 passed, 11 skipped. Not owner-accepted.
 
+Batch 2 (CP2-04/CP2-05): local AI image generation is active through an OpenVINO sidecar on the Iris Xe iGPU, model `OpenVINO/LCM_Dreamshaper_v7-int8-ov` (MIT) on `D:`. QC copy `cmxvk95x9000050yz6lx38mbm` used 6 AI scene pictures and passed every measured check. Manifests record each picture as `ai-generated` with model, seed, and prompt. Export metadata adds a synthetic-content disclosure. `npm test` 314 passed, 11 skipped. Build PASS. Not owner-accepted.
+
 ## Local verification · 19 December 2026 (not owner-accepted)
 
 Evidence is from this workstation on 2026-12-19 against the working tree after the knowledge-reconciliation changes. Historical 18 December counts below are unchanged. No phase is marked owner-accepted.

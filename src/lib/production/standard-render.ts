@@ -15,6 +15,7 @@ import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
 import { alignWordsToAudio } from "@/lib/captions/align";
 import { buildAssKaraokeWithStats, chunkCaptionLines } from "@/lib/captions/ass";
 import { assertResourcesForHeavyJob, recordBenchmark } from "@/lib/runtime/resource-manager";
+import { buildScenePrompt, generateLocalImage, imageSizeForFrame, localImageHealth, unloadLocalImageModel, type LocalImageResult } from "@/lib/image/local-image";
 
 const execFileAsync = promisify(execFile);
 
@@ -76,6 +77,48 @@ async function makeSlide(ffmpegPath: string, outputPath: string, width: number, 
   );
 }
 
+/**
+ * Slow Ken Burns push-in over a generated picture with a boxed title. Upscaling first keeps zoompan smooth.
+ */
+export function imageSlideFilter(width: number, height: number, durationSec: number, title: string, font: string) {
+  const frames = Math.max(1, Math.round(durationSec * 30));
+  const zoomStep = (0.12 / frames).toFixed(6);
+  return [
+    `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
+    `crop=${width * 2}:${height * 2}`,
+    `zoompan=z='min(zoom+${zoomStep},1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${width}x${height}:fps=30`,
+    `drawtext=fontfile=${font}:text='${escapeDrawtext(title)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80:box=1:boxcolor=black@0.45:boxborderw=14`,
+  ].join(",");
+}
+
+async function makeImageSlide(ffmpegPath: string, imagePath: string, outputPath: string, width: number, height: number, text: string, durationSec: number) {
+  const font = process.platform === "win32" ? "C\\\\:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+  await execFileAsync(
+    ffmpegPath,
+    [
+      "-y",
+      "-i", imagePath,
+      "-vf", imageSlideFilter(width, height, durationSec, text, font),
+      "-frames:v", String(Math.max(1, Math.round(durationSec * 30))),
+      "-c:v", "libx264",
+      "-pix_fmt", "yuv420p",
+      "-an",
+      outputPath,
+    ],
+    { timeout: 120_000, windowsHide: true },
+  );
+}
+
+/** Deterministic per-scene seed so a re-render of the same revision repeats its pictures. */
+export function sceneSeed(revisionId: string, index: number) {
+  let hash = 2166136261;
+  for (const char of `${revisionId}:${index}`) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 2_147_483_647;
+}
+
 function spokenNarration(text: string) {
   return text.replace(/^#+\s*/, "").replace(/\s+/g, " ").trim();
 }
@@ -135,6 +178,30 @@ export async function renderStandardProject(input: {
   let voiceSource = "windows-speech";
   const alignedLines: Array<{ words: Array<{ word: string; startMs: number; endMs: number }>; timing: "measured" | "approximate" }> = [];
   let timelineCursorMs = 0;
+  // Pictures first, then free the image model before speech, so both are never resident in RAM together.
+  const sceneImages: Array<LocalImageResult | null> = texts.map(() => null);
+  const imageErrors: string[] = [];
+  const imageHealth = await localImageHealth();
+  if (imageHealth.available) {
+    await assertResourcesForHeavyJob("image");
+    const imageSize = imageSizeForFrame(size.width, size.height);
+    const visualNotes = project.scripts[0]?.visualNotes ?? [];
+    for (const [index, text] of texts.entries()) {
+      try {
+        sceneImages[index] = await generateLocalImage({
+          prompt: buildScenePrompt({ narration: spokenNarration(text), visualNote: visualNotes[index], topic: project.topic }),
+          width: imageSize.width,
+          height: imageSize.height,
+          seed: sceneSeed(revisionId, index),
+          outputPath: path.join(directory, `image-${index + 1}.png`),
+        });
+      } catch (error) {
+        imageErrors.push(`scene ${index + 1}: ${error instanceof Error ? error.message : "image failed"}`);
+      }
+    }
+    await unloadLocalImageModel();
+  }
+
   for (const [index, text] of texts.entries()) {
     const clip = path.join(directory, `scene-${index + 1}.mp4`);
     const voice = path.join(directory, `voice-${index + 1}.wav`);
@@ -166,7 +233,12 @@ export async function renderStandardProject(input: {
         endMs: word.endMs + timelineCursorMs,
       })),
     });
-    await makeSlide(ffmpegPath, clip, size.width, size.height, slideTitle(text), sceneDuration, index);
+    const sceneImage = sceneImages[index];
+    if (sceneImage) {
+      await makeImageSlide(ffmpegPath, sceneImage.path, clip, size.width, size.height, slideTitle(text), sceneDuration);
+    } else {
+      await makeSlide(ffmpegPath, clip, size.width, size.height, slideTitle(text), sceneDuration, index);
+    }
     scenes.push({
       id: `scene-${index + 1}`,
       durationSec: sceneDuration,
@@ -240,6 +312,10 @@ export async function renderStandardProject(input: {
     voiceSource,
     captionTiming: measured ? "measured" : "approximate",
     durationMs: Date.now() - renderStarted,
+    aiImages: sceneImages.filter(Boolean).length,
+    imageDevice: sceneImages.find(Boolean)?.device ?? null,
+    imageMs: sceneImages.reduce((total, image) => total + (image?.elapsedMs ?? 0), 0),
+    imageErrors: imageErrors.length,
   });
 
   await execFileAsync(ffmpegPath, ["-y", "-i", outputPath, "-frames:v", "1", thumbnailPath], { timeout: 15_000, windowsHide: true });
@@ -264,12 +340,30 @@ export async function renderStandardProject(input: {
       rights: "original",
       generatedAt: new Date().toISOString(),
       ffmpeg: "local-ffmpeg",
-      sources: await Promise.all(timeline.videoPaths.map(async (sourcePath) => ({
-        role: "video" as const,
-        path: sourcePath,
-        checksum: await sha256File(sourcePath),
-        rights: "original" as const,
-      }))),
+      syntheticMedia: sceneImages.some(Boolean),
+      sources: [
+        ...(await Promise.all(timeline.videoPaths.map(async (sourcePath) => ({
+          role: "video" as const,
+          path: sourcePath,
+          checksum: await sha256File(sourcePath),
+          rights: "original" as const,
+        })))),
+        ...(await Promise.all(sceneImages.filter((image): image is LocalImageResult => Boolean(image)).map(async (image) => ({
+          role: "image" as const,
+          path: image.path,
+          checksum: await sha256File(image.path),
+          rights: "ai-generated" as const,
+          generator: {
+            provider: image.provider,
+            model: image.model,
+            license: image.license,
+            device: image.device,
+            seed: image.seed,
+            steps: image.steps,
+            prompt: image.prompt,
+          },
+        })))),
+      ],
     },
   });
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");

@@ -2,6 +2,7 @@ import { statfs } from "node:fs/promises";
 import os from "node:os";
 import { QUALITY_PROFILES, resolveQualityProfile } from "@/lib/ai/quality-profiles";
 import { getSpeechCapability } from "@/lib/tts/synthesize";
+import { localImageHealth } from "@/lib/image/local-image";
 
 export type ModelOption = {
   id: string;
@@ -72,6 +73,17 @@ const MODEL_OPTIONS: ModelOption[] = [
     reason: "Better narration than Windows speech, but Kokoro is not installed and the disk is too full to add it safely.",
   },
   {
+    id: "lcm-dreamshaper-v7-int8-ov",
+    role: "image",
+    downloadGb: 2.3,
+    ramGb: 3,
+    diskGb: 2.5,
+    cost: "Free local",
+    license: "MIT (OpenVINO/LCM_Dreamshaper_v7-int8-ov)",
+    fitsThisMachine: true,
+    reason: "Four-step LCM model compiled by OpenVINO for the Iris Xe iGPU. Runs through scripts/sidecars/image_server.py.",
+  },
+  {
     id: "sd-1.5",
     role: "image",
     downloadGb: 4.2,
@@ -120,11 +132,12 @@ export async function readStudioReadiness(env: Record<string, string | undefined
   } catch {
     freeDisk = 0;
   }
-  const [ollama, comfy, kokoro, speech] = await Promise.all([
+  const [ollama, comfy, kokoro, speech, localImage] = await Promise.all([
     probe(`${(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434").replace(/\/$/, "")}/api/tags`),
     probe(`${(env.COMFYUI_BASE_URL?.trim() || "http://127.0.0.1:8188").replace(/\/$/, "")}/system_stats`),
     probe(localTtsProbeUrl(env), 4000),
     getSpeechCapability(),
+    localImageHealth(env),
   ]);
   const ramGb = memory / 1024 ** 3;
   const diskGb = freeDisk / 1024 ** 3;
@@ -143,7 +156,7 @@ export async function readStudioReadiness(env: Record<string, string | undefined
   });
   const llm = env.LLM_PROVIDER?.trim() || "mock";
   const realLlm = llm !== "mock" && (llm !== "ollama" || (ollama && !!env.OLLAMA_MODEL?.trim()));
-  const imageReady = (env.COMFYUI_ENABLED === "true" && comfy) || env.RUNPOD_ENABLED === "true";
+  const imageReady = (env.COMFYUI_ENABLED === "true" && comfy) || env.RUNPOD_ENABLED === "true" || localImage.available;
   const videoReady = env.RUNPOD_ENABLED === "true" || (env.COMFYUI_ENABLED === "true" && !!env.COMFYUI_VIDEO_WORKFLOW_PATH?.trim() && comfy);
   const blockers: string[] = [];
   if (profile.requiresRealLlm && !realLlm) blockers.push("A real language model is not configured.");
@@ -167,6 +180,7 @@ export async function readStudioReadiness(env: Record<string, string | undefined
       ollama,
       comfy,
       kokoro,
+      localImage: localImage.available,
       windowsSpeech: speech.windowsSpeech,
       llm,
       genuineLlm: realLlm,
@@ -177,7 +191,7 @@ export async function readStudioReadiness(env: Record<string, string | undefined
     ownerDecision: !realLlm
       ? "Install a local Ollama model and keep external storage connected. Image generation is optional on this CPU-only Iris Xe laptop. Video generation is not practical without a discrete GPU."
       : !imageReady
-        ? "Local language and speech models are ready. Image generation stays optional on this CPU-only Iris Xe laptop. Video generation is not practical without a discrete GPU."
+        ? "Local language and speech models are ready. Enable the local OpenVINO image sidecar for AI scene pictures. Video generation is not practical without a discrete GPU."
         : null,
   };
 }

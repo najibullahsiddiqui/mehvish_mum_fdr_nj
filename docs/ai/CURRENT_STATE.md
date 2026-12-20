@@ -30,9 +30,12 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Karaoke ASS captions are burned for measured timing, split into short lines. Before this fix the ASS step always threw on whole-scene lines and the render fell back to one SRT cue per scene, cut at 180 characters.
 - `npm test`: 298 passed, 11 skipped. Typecheck PASS. Lint 0 errors, 7 warnings.
 
+- Local AI image generation is active. `openvino-genai` 2026.5.1 is installed in the `D:` venv with telemetry opted out. `OpenVINO/LCM_Dreamshaper_v7-int8-ov` (MIT, 2.3 GB) is in `D:/CreatorPilot-Storage/models/image/`. Iris Xe GPU: about 10 s per warm 512x896 image. QC copy `cmxvk95x9000050yz6lx38mbm` rendered 6 of 6 AI scene pictures on GPU in 71 s and passed every measured check (-15.0 LUFS).
+- `npm test` 314 passed, 11 skipped. Build PASS with the same 4 Turbopack warnings.
+
 ## Not complete
 
-- ComfyUI is not running. Image generation weights are not installed. Standard and Random Rooms pictures are local motion cards, not AI images.
+- ComfyUI is not running. Standard renders use the local OpenVINO image sidecar when it is running. Random Rooms pictures are still local motion cards, not AI images.
 - Image-to-video, Wan, LTX-Video, and lip sync are not practical on Intel Iris Xe with 16 GB RAM.
 - Caption word timing is measured only while the alignment sidecar is running.
 - Standard and Random Rooms renders still use `buildRenderTimeline`. The EDL compiler is not the default path.

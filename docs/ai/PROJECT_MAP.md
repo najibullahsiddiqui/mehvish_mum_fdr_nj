@@ -12,7 +12,7 @@ Use this to find code. Do not treat it as a full file list.
 | API routes | `src/app/api/` |
 | Dev server | `npm run dev` |
 | Local launcher | `scripts/start-local.ps1` (`npm run local:start`) |
-| AI sidecars | `scripts/start-sidecars.ps1`, `scripts/sidecars/kokoro_server.py`, `scripts/sidecars/align_server.py` |
+| AI sidecars | `scripts/start-sidecars.ps1`, `scripts/sidecars/kokoro_server.py`, `scripts/sidecars/align_server.py`, `scripts/sidecars/image_server.py` |
 | Workflow worker | `scripts/workflow-runner.ts` (`npm run workflow:run`) |
 | Generation job runner | `scripts/generation-runner.ts` (`npm run jobs:run`) |
 | Prisma schema | `prisma/schema.prisma` |
@@ -28,6 +28,7 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/ai/` | Generation runner, LLM roles, quality profiles, studio readiness |
 | `src/lib/providers/` | Mock, Claude, Ollama, Qwen registry and guards |
 | `src/lib/script/` | Beats, critic, rewrite, lints, variants |
+| `src/lib/image/` | Local OpenVINO image client, scene prompt builder, frame-size helper |
 | `src/lib/captions/` | ASS karaoke captions, caption line chunking, optional alignment |
 | `src/lib/edit/` | EDL schema and FFmpeg compiler |
 | `src/lib/voice/` and `src/lib/tts/` | Voice router and Windows / Kokoro speech |

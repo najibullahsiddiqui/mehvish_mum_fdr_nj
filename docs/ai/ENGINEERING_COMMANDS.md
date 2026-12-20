@@ -15,7 +15,7 @@ npm run local:start
 
 `npm run local:start` loads `.env`, checks PostgreSQL, FFmpeg, Windows speech, and `CREATORPILOT_STORAGE_ROOT`, starts Kokoro and alignment sidecars when the external Python runtime is present, then starts the app and worker at `http://localhost:3132`. It launches Next with `npm exec -- next dev -p 3132`. It does not apply migrations. If `LLM_PROVIDER` is still unset after loading `.env`, the launcher sets it to `mock`. Stop the printed process IDs when finished.
 
-Sidecars only:
+Sidecars only. The image sidecar starts only when `.env` sets `LOCAL_IMAGE_ENABLED=true`. Its first request after a cold cache compiles GPU kernels (about 200 s once). Later cold loads take about 30 s and warm images about 10 s at 512x896:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-sidecars.ps1

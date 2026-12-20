@@ -52,3 +52,7 @@ function Start-Sidecar($name, $script, $port) {
 
 Start-Sidecar "kokoro" (Join-Path $repo "scripts\sidecars\kokoro_server.py") 8880
 Start-Sidecar "align" (Join-Path $repo "scripts\sidecars\align_server.py") 8091
+if ($env:LOCAL_IMAGE_ENABLED -eq "true") {
+  # Loads the OpenVINO model on first request and unloads it after LOCAL_IMAGE_IDLE_SEC.
+  Start-Sidecar "image" (Join-Path $repo "scripts\sidecars\image_server.py") 8092
+}

@@ -9,6 +9,31 @@ import { approveVerifiedRevision } from "@/lib/quality/verify-media";
 const PLACEMENTS = ["instagram_reels", "youtube_shorts", "youtube_longform"] as const;
 export type ExportPlacement = (typeof PLACEMENTS)[number];
 
+/**
+ * Reads whether the render used generated pictures, so the owner can tick the platform's
+ * altered or synthetic content disclosure when uploading by hand. Unknown counts as not confirmed.
+ */
+export function syntheticDisclosure(manifestText: string | null) {
+  let synthetic: boolean | null = null;
+  if (manifestText) {
+    try {
+      const parsed = JSON.parse(manifestText) as { provenance?: { syntheticMedia?: boolean; sources?: Array<{ rights?: string }> } };
+      synthetic = Boolean(parsed.provenance?.syntheticMedia || parsed.provenance?.sources?.some((source) => source.rights === "ai-generated"));
+    } catch {
+      synthetic = null;
+    }
+  }
+  return {
+    syntheticMedia: synthetic,
+    disclosure:
+      synthetic === true
+        ? "This video contains AI-generated pictures. Mark it as altered or synthetic content when you upload it."
+        : synthetic === false
+          ? "No AI-generated pictures are recorded in the render manifest."
+          : "The render manifest could not be read. Check provenance before upload.",
+  };
+}
+
 function requiredFormat(placement: ExportPlacement) {
   return placement === "youtube_longform" ? "long" : "short";
 }
@@ -38,6 +63,7 @@ export async function createExportHandoff(input: {
   const directory = resolveMediaPath(["projects", project.id, "exports", render.revisionId, input.placement]);
   await mkdir(directory, { recursive: true });
 
+  const manifestText = render.manifestPath ? await readFile(render.manifestPath, "utf8").catch(() => null) : null;
   const metadata = {
     placement: input.placement,
     title: pack?.finalTitle ?? project.topic,
@@ -48,6 +74,7 @@ export async function createExportHandoff(input: {
     pinnedComment: pack?.pinnedComment ?? "",
     revisionId: render.revisionId,
     checksum: render.checksum,
+    ...syntheticDisclosure(manifestText),
     published: false,
     note: "Export only. This package is not a publication.",
   };
