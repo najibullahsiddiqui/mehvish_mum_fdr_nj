@@ -25,6 +25,10 @@ function filterPath(filePath: string) {
 const n = (value: number, digits = 4) => Number(value.toFixed(digits)).toString();
 
 /** Eased 0..1 progress over the clip, so moves start and stop gently. */
+function clipFrames(durationSec: number, fps: number) {
+  return Math.max(1, Math.round(durationSec * fps));
+}
+
 function easedProgress(frames: number) {
   return `(1-cos(PI*on/${Math.max(1, frames - 1)}))/2`;
 }
@@ -250,7 +254,10 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
       if (clip.inSec > 0 || clip.outSec !== undefined) applied.add("trim");
     }
     // One timebase everywhere: xfade refuses inputs whose timebases differ, and concat output changes it.
-    chain.push(`fps=${fps}`, "format=yuv420p", "setsar=1", `trim=duration=${n(clip.durationSec)}`, "setpts=PTS-STARTPTS", `settb=1/${fps}`);
+    // Exactly round(duration x fps) frames per clip: padded first, then cut by frame count. Offsets below
+    // are counted in the same whole frames, so rounding cannot accumulate across clips. (Before this, a
+    // 51 s edit lost its picture at 24.9 s: the chain ran out of frames before a late crossfade began.)
+    chain.push(`fps=${fps}`, "format=yuv420p", "setsar=1", "tpad=stop_mode=clone:stop_duration=0.5", `trim=end_frame=${clipFrames(clip.durationSec, fps)}`, "setpts=PTS-STARTPTS", `settb=1/${fps}`);
     if (clip.title) {
       chain.push(
         `drawtext=fontfile=${options.fontFile}:text='${escapeDrawtext(clip.title)}':fontcolor=white:fontsize=${Math.round(H / 34)}:x=(w-text_w)/2:y=h*0.075:box=1:boxcolor=black@0.5:boxborderw=16:alpha='min(1,t/0.4)'`,
@@ -261,23 +268,30 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
   });
 
   let current = "c0";
-  let length = edl.video[0]!.durationSec;
+  // Length of the joined chain in whole frames.
+  let frames = clipFrames(edl.video[0]!.durationSec, fps);
   for (let index = 1; index < edl.video.length; index += 1) {
     const xf = transitionInto(edl, index);
     const label = `j${index}`;
+    const clipLength = clipFrames(edl.video[index]!.durationSec, fps);
     if (xf > 0) {
       const style = XFADE_STYLE[transitionStyleInto(edl, index)];
-      graph.push(`[${current}][c${index}]xfade=transition=${style}:duration=${n(xf)}:offset=${n(length - xf)}[${label}]`);
-      length += edl.video[index]!.durationSec - xf;
+      const xfFrames = Math.max(1, Math.min(Math.round(xf * fps), frames - 1, clipLength - 1));
+      const offsetFrames = frames - xfFrames;
+      graph.push(`[${current}][c${index}]xfade=transition=${style}:duration=${n(xfFrames / fps)}:offset=${n(offsetFrames / fps)}[${label}]`);
+      frames = offsetFrames + clipLength;
       applied.add(`crossfade:${style}`);
     } else {
       graph.push(`[${current}][c${index}]concat=n=2:v=1:a=0,settb=1/${fps}[${label}]`);
-      length += edl.video[index]!.durationSec;
+      frames += clipLength;
       applied.add("cut");
     }
     current = label;
   }
 
+  // Whole-frame rounding can leave the picture a frame or two short of the audio: hold the last frame.
+  graph.push(`[${current}]tpad=stop_mode=clone:stop_duration=1[held]`);
+  current = "held";
   const finish: string[] = [];
   if (edl.look) {
     const look = [GRADE_FILTERS[edl.look.grade]];

@@ -9,7 +9,12 @@ import type { BeatRole, ContentStyle, Emotion } from "@/lib/creative/styles";
  */
 
 export type VoicedBeat = { role: BeatRole; emotion: Emotion; voicePath: string; spokenSec: number; speaker?: string };
-export type ShotAsset = { shotId: string; imagePath: string; foregroundPath?: string };
+/**
+ * imagePath is the full picture. A parallax shot also has backgroundPath (the subject removed and
+ * filled) and foregroundPath (the cutout). Only a clip that draws both may use the background plate:
+ * on its own the plate shows a hole where the subject was.
+ */
+export type ShotAsset = { shotId: string; imagePath: string; backgroundPath?: string; foregroundPath?: string };
 
 /** Silence before a beat's line: a breath normally, a held beat before the turns that matter. */
 export function gapBefore(role: BeatRole, style: ContentStyle) {
@@ -134,18 +139,19 @@ export function buildCreativeEdl(input: {
     const outOf = next ? transitionInto(clip, next, style) : null;
     const source = asset.get(clip.shot.id);
     if (!source) throw new Error(`No picture for shot ${clip.shot.id}.`);
+    const parallax = Boolean(source.foregroundPath && source.backgroundPath && clip.segment === "main");
     const camera = clip.segment === "tight" ? OPPOSITE[clip.shot.camera] ?? "push-in" : clip.shot.camera;
     const zoom = clip.segment === "tight" ? { zoomFrom: 1.16, zoomTo: 1.26 } : { zoomFrom: 1, zoomTo: clip.shot.type === "insert" || clip.shot.type === "close" ? 1.14 : 1.1 };
     video.push({
       id: `${clip.shot.id}${clip.segment === "tight" ? "t" : ""}`,
-      assetPath: source.imagePath,
+      assetPath: parallax ? source.backgroundPath! : source.imagePath,
       kind: "image",
       inSec: 0,
       // A crossfade into the next clip overlaps this one, so it runs that much longer and the next starts on time.
       durationSec: Math.round((clip.durationSec + (outOf?.durationSec ?? 0)) * 1000) / 1000,
       motion: { kenBurns: zoom, camera, ...(index === 0 ? { punchZoom: { atSec: 0, scale: 1.12 } } : {}) },
       rights: "ai-generated",
-      ...(source.foregroundPath && clip.segment === "main" ? { layers: { foregroundPath: source.foregroundPath } } : {}),
+      ...(parallax ? { layers: { foregroundPath: source.foregroundPath! } } : {}),
     });
     if (into && index > 0) {
       transitions.push({ atClipIndex: index, kind: "crossfade", durationSec: into.durationSec, style: into.style });

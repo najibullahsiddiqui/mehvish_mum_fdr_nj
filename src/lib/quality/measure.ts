@@ -139,6 +139,36 @@ export async function runFfmpegMeasurement(input: {
     }
   }
 
+  // The picture must last as long as the sound. The container duration is the longer of the two, so a
+  // video track that stops early (seen: picture ended at 24.9 s of a 51 s render) passes every other check.
+  try {
+    const { stdout } = await execFileAsync(
+      input.ffprobePath,
+      ["-v", "error", "-count_packets", "-show_entries", "stream=codec_type,nb_read_packets,r_frame_rate,duration", "-of", "json", input.mediaPath],
+      { timeout: 120_000, windowsHide: true },
+    );
+    const streams = (JSON.parse(stdout) as { streams?: Array<{ codec_type?: string; nb_read_packets?: string; r_frame_rate?: string; duration?: string }> }).streams ?? [];
+    const video = streams.find((stream) => stream.codec_type === "video");
+    const audio = streams.find((stream) => stream.codec_type === "audio");
+    if (video && audio) {
+      const [num, den] = (video.r_frame_rate ?? "30/1").split("/").map(Number);
+      const fps = num && den ? num / den : 30;
+      const videoSec = Number(video.nb_read_packets) / fps;
+      const audioSec = Number(audio.duration);
+      if (Number.isFinite(videoSec) && Number.isFinite(audioSec)) {
+        checks.push({
+          kind: "deterministic",
+          code: "video_covers_audio",
+          pass: videoSec >= audioSec - 0.25,
+          value: Math.round(videoSec * 100) / 100,
+          threshold: `>= ${Math.round((audioSec - 0.25) * 100) / 100}s (audio ${Math.round(audioSec * 100) / 100}s)`,
+        });
+      }
+    }
+  } catch {
+    checks.push({ kind: "deterministic", code: "video_covers_audio", pass: false, message: "Stream length probe failed." });
+  }
+
   const passed = checks.every((c) => c.pass);
   return { checks, passed, loudnessLUFS, truePeakDb };
 }

@@ -154,11 +154,19 @@ describe("storyboard, timeline and EDL", () => {
   });
 
   it("renders parallax layers as two inputs over one clip", () => {
-    const built = buildCreativeEdl({ timeline, assets: shots.map((shot, index) => ({ shotId: shot.id, imagePath: `${shot.id}.png`, foregroundPath: index === 1 ? "fg.png" : undefined })), style: story, palette: "", width: 720, height: 1280, captionsAssPath: "c.ass", captionTiming: "measured" });
+    const built = buildCreativeEdl({ timeline, assets: shots.map((shot, index) => ({ shotId: shot.id, imagePath: `${shot.id}.png`, backgroundPath: index === 1 ? "bg.png" : undefined, foregroundPath: index === 1 ? "fg.png" : undefined })), style: story, palette: "", width: 720, height: 1280, captionsAssPath: "c.ass", captionTiming: "measured" });
     const plan = buildLiveRenderArgs(built.edl, { partialPath: "out.mp4", preset: "veryfast", crf: 23, fontFile: "f.ttf" });
     expect(plan.applied).toContain("parallax");
     expect(plan.args.filter((arg) => arg === "fg.png")).toHaveLength(1);
     expect(plan.args.join(" ")).toMatch(/format=rgba,scale=/);
+    // The subject-removed plate is only ever drawn under its cutout; every other clip uses the full picture.
+    for (const clip of built.edl.video) {
+      if (clip.assetPath === "bg.png") expect(clip.layers?.foregroundPath).toBe("fg.png");
+      else expect(clip.layers).toBeUndefined();
+    }
+    const parallaxShot = shots[1]!.id;
+    const others = built.edl.video.filter((clip) => clip.id.startsWith(parallaxShot) && !clip.layers);
+    for (const clip of others) expect(clip.assetPath).toBe(`${parallaxShot}.png`);
   });
 
   it("crossfades music moods instead of switching them", () => {

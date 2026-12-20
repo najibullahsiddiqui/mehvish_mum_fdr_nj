@@ -254,7 +254,7 @@ export async function produceCreativeVideo(input: ProduceInput) {
     await writeFile(assPath, captions.ass, "utf8");
     await writeFile(srtPath, captionsToSrt(captions.chunks.map((chunk) => ({ text: chunk.words.map((word) => word.word).join(" "), startMs: chunk.startMs, endMs: chunk.endMs }))), "utf8");
 
-    const assets: ShotAsset[] = [...records.values()].map((record) => ({ shotId: record.shot.id, imagePath: record.foregroundPath ? path.join(shotsDir, `${record.shot.id}-bg.png`) : record.image.path, foregroundPath: record.foregroundPath }));
+    const assets: ShotAsset[] = [...records.values()].map((record) => ({ shotId: record.shot.id, imagePath: record.image.path, backgroundPath: record.foregroundPath ? path.join(shotsDir, `${record.shot.id}-bg.png`) : undefined, foregroundPath: record.foregroundPath }));
     const built = buildCreativeEdl({ timeline, assets, style, palette: script.world.palette, width: SIZE.width, height: SIZE.height, captionsAssPath: assPath, captionTiming: timing, watermark: input.watermark });
     const outputPath = path.join(directory, round === 0 ? "final.mp4" : `final-r${round}.mp4`);
     const encoded = await executeEdl({ ffmpegPath: ffmpegPath!, edl: built.edl, outputPath, partialPath: path.join(directory, ".final.partial.mp4"), preset: "veryfast", crf: 21, fontFile: TITLE_FONT });
