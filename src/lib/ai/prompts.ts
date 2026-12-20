@@ -195,7 +195,13 @@ ${projectBlock(input.project)}
 
 Extra notes: ${input.notes || "None"}
 
-Return JSON in this exact shape:
+Return JSON in this exact shape. Minimum counts are mandatory:
+- titleOptions: at least 5 strings
+- tags: at least 8 strings
+- hashtags: at least 3 strings
+- chapters: at least 3 strings
+- shortsCutdownIdeas: at least 3 strings
+- uploadChecklist: at least 5 strings
 {
   "titleOptions": ["title option"],
   "finalTitle": "best final title",

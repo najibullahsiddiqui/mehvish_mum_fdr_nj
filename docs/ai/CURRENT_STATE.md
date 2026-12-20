@@ -1,42 +1,44 @@
 # Current state
 
-Verified 2026-12-19 on this workstation. Git HEAD remains `23e515d8225904235b0ad1186d97b7d71674b17d`. The working tree also contains uncommitted knowledge, documentation, and local-ops fixes from this reconciliation. No phase is owner-accepted by this verification.
+Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f268e43a0981fdabf8a3f9f52c3675094c20087b`. The working tree contains uncommitted local-ops, sidecar, resource-manager, and knowledge updates from this setup. No phase is owner-accepted by this verification.
 
-## Verified 2026-12-19
+## Verified 2026-12-20
 
 - Typecheck PASS. Lint PASS with 7 warnings. Prisma schema valid.
 - `npm test`: 278 passed, 11 skipped. Isolated `cp2_sql` tests: 9 passed.
 - Production build PASS, with 4 Turbopack filesystem-tracing warnings.
-- Local start, after the `npm.cmd` launcher fix: database, FFmpeg, Windows speech, mock LLM.
-- Produce workflow `cmxuop8cp0001xktkenukt55e` completed. Short render used Windows speech. Export ZIP was written with `published: false`.
-- Backup dumped `creatorpilot`. Restore wrote disposable `cp2_local_restore` with matching counts `projects=12, episodes=2, renders=12` and 432 media files. `creatorpilot` was preserved.
-- Disk free on `C:` was about 19.1 GB.
+- Local app at `http://localhost:3132`. Health: database, FFmpeg, Ollama `qwen2.5:3b`, Kokoro local TTS, Hindi voices.
+- Genuine Ollama produce workflows completed for an educational short, a storytelling short, and a long-form explainer. Narration is Kokoro `local-tts`. Caption timing is measured.
+- Random Rooms `RR_EP_0002` rendered locally with Kokoro dialogue and FFmpeg motion cards. Image-to-video was not used.
+- Embeddings: `nomic-embed-text`, 768 dimensions. Related cosine 0.736, unrelated 0.306.
+- External storage is `CreatorPilot-Storage` on the connected One Touch volume. Models, media, caches, and runtimes live there.
 
 ## Working locally
 
 - Channel dashboard, discovery, analytics persistence, workflow queue, and manual export.
-- Windows speech narration and FFmpeg renders for a standard short.
-- Random Rooms planning and a local episode render path remain in the tree. Characters include Glitch and Rex.
+- Ollama text generation, Kokoro and Piper speech, Windows speech fallback, faster-whisper measured captions, and FFmpeg renders.
+- Random Rooms planning and a local episode render path. Characters include Glitch and Rex.
 - Creative-layer code is present: script roles, retention pipeline, ASS captions, EDL compiler, voice router, measured probes, rights records, CSV import, originality checks, and Creative Director UI.
 - Quality profiles refuse to call mock text genuine AI.
-- `tsx` workers and database scripts load `.env` when a key is unset. `local:start` copies `.env` into the launcher process before starting the app and worker.
+- Resource manager checks RAM, disk, and external storage, and unloads Ollama before later heavy jobs when free RAM is low.
+- `tsx` workers and database scripts load `.env` when a key is unset. `local:start` copies `.env`, checks storage, and starts sidecars when the runtime is present.
 
 ## Not complete
 
-- Default text generation is mock. `.env` sets `LLM_PROVIDER=mock`.
-- Caption word timing is approximate unless a local alignment service is enabled.
+- ComfyUI is not running. Image generation weights are not installed. Standard and Random Rooms pictures are local motion cards, not AI images.
+- Image-to-video, Wan, LTX-Video, and lip sync are not practical on Intel Iris Xe with 16 GB RAM.
+- Caption word timing is measured only while the alignment sidecar is running.
 - Standard and Random Rooms renders still use `buildRenderTimeline`. The EDL compiler is not the default path.
-- The 2026-12-19 short passed server quality, but measured silence and freeze probes failed.
+- Produced shorts and the long-form render passed playable/caption/duration checks. Measured `silence_segment` and `freeze_segment` probes still failed.
 - P1 features are partial. P2 and P3 premium adapters are off by default.
-- Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. CP2-00 is conditionally accepted. CP2-01 and CP2-02 are marked DONE in the tracker. None of this verification is owner acceptance.
+- Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. None of this verification is owner acceptance.
 
 ## Blockers
 
-- Genuine AI script generation needs an installed local model or an explicitly approved paid provider.
-- Hindi speech needs an installed Hindi voice. The 2026-12-19 voice list was English only.
-- Ollama, Kokoro, Piper, and ComfyUI were unavailable on 2026-12-19.
-- Image-to-video and lip sync are not verified on this machine.
+- Cinematic image and video generation need a discrete GPU this laptop does not have.
+- Free RAM often falls near 1 GB while the studio, Kokoro, and alignment sidecars are running. Heavy jobs must stay sequential.
+- The Random Rooms UI still gates keyframes and video on ComfyUI, so a locally rendered episode can remain on the Voice stage in the cockpit.
 
 ## Priority
 
-Keep the local studio usable. Do not download models or enable paid providers without owner approval. Do not treat mock scripts or color-plate renders as genuine AI production.
+Keep the local studio usable with Ollama, Kokoro, measured captions, and external storage. Do not enable paid providers. Do not treat mock scripts, test tones, or motion-card renders as genuine AI images or cinematic video.

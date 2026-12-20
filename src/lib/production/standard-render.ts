@@ -11,6 +11,9 @@ import { buildRenderManifest } from "@/lib/render/manifest";
 import { buildRenderTimeline } from "@/lib/render/plan";
 import { probeAudioDuration, probePlayableVideo } from "@/lib/render/probe";
 import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
+import { alignWordsToAudio } from "@/lib/captions/align";
+import { buildAssKaraoke } from "@/lib/captions/ass";
+import { assertResourcesForHeavyJob, recordBenchmark } from "@/lib/runtime/resource-manager";
 
 const execFileAsync = promisify(execFile);
 
@@ -20,7 +23,10 @@ function dimensions(format: "short" | "long") {
     : { width: 720, height: 1280, aspectRatio: "9:16" as const };
 }
 
-function sceneTexts(project: { topic: string; scripts: Array<{ hook: string; intro: string; body: string; cta: string; outro: string }> }) {
+function sceneTexts(
+  project: { topic: string; scripts: Array<{ hook: string; intro: string; body: string; cta: string; outro: string }> },
+  format: "short" | "long",
+) {
   const script = project.scripts[0];
   if (!script) {
     return [project.topic, "Explain the practical point.", "Close with one next action."];
@@ -29,7 +35,7 @@ function sceneTexts(project: { topic: string; scripts: Array<{ hook: string; int
     .split(/\n{2,}/)
     .map((part) => part.replace(/^#+\s*/, "").trim())
     .filter(Boolean)
-    .slice(0, 16);
+    .slice(0, format === "short" ? 3 : 16);
   return [script.hook, script.intro, ...bodyParts, script.cta || script.outro].filter(Boolean);
 }
 
@@ -84,12 +90,14 @@ export async function renderStandardProject(input: {
   });
   if (!project || project.channelId !== input.channelId) throw new HttpError("Not found.", 404);
 
+  await assertResourcesForHeavyJob("render");
   const ffmpegPath = await resolveFfmpegBinary("ffmpeg");
   if (!ffmpegPath) throw new HttpError("Local FFmpeg was not found.", 422);
+  const renderStarted = Date.now();
 
   const format = input.format;
   const size = dimensions(format);
-  const texts = sceneTexts(project);
+  const texts = sceneTexts(project, format);
   const revisionId = project.scripts[0]?.id ?? `topic-${project.id}`;
   const directory = resolveMediaPath(["projects", project.id, "renders", revisionId, format]);
   await mkdir(directory, { recursive: true });
@@ -109,6 +117,8 @@ export async function renderStandardProject(input: {
     }>;
   }> = [];
   let voiceSource = "windows-speech";
+  const alignedLines: Array<{ words: Array<{ word: string; startMs: number; endMs: number }>; timing: "measured" | "approximate" }> = [];
+  let timelineCursorMs = 0;
   for (const [index, text] of texts.entries()) {
     const clip = path.join(directory, `scene-${index + 1}.mp4`);
     const voice = path.join(directory, `voice-${index + 1}.wav`);
@@ -117,12 +127,27 @@ export async function renderStandardProject(input: {
       text: narration,
       voice: input.voice,
       speed: input.speed,
+      language: project.language,
       outputPath: voice,
     });
     voiceSource = speech.provider;
     const spokenSec = await probeAudioDuration(voice, ffmpegPath);
     if (!(spokenSec > 0.2)) throw new HttpError("Spoken narration did not produce a usable audio duration.", 422);
     const sceneDuration = Math.max(2, Math.ceil(spokenSec + 0.35));
+    const aligned = await alignWordsToAudio({
+      text: narration,
+      audioPath: voice,
+      startMs: 0,
+      endMs: Math.round(spokenSec * 1000),
+    });
+    alignedLines.push({
+      timing: aligned.timing,
+      words: aligned.words.map((word) => ({
+        word: word.word,
+        startMs: word.startMs + timelineCursorMs,
+        endMs: word.endMs + timelineCursorMs,
+      })),
+    });
     await makeSlide(ffmpegPath, clip, size.width, size.height, slideTitle(text), sceneDuration, index % 2 === 0 ? "0x1e3a8a" : "0x7c2d12");
     scenes.push({
       id: `scene-${index + 1}`,
@@ -138,12 +163,33 @@ export async function renderStandardProject(input: {
         localVoicePath: voice,
       }],
     });
+    timelineCursorMs += sceneDuration * 1000;
   }
   const timeline = buildRenderTimeline(scenes);
   const outputPath = path.join(directory, "final.mp4");
   const thumbnailPath = path.join(directory, "thumbnail.jpg");
   const captionsPath = path.join(directory, "captions.srt");
+  const assPath = path.join(directory, "captions.ass");
+  const timingPath = path.join(directory, "caption-timing.json");
   const manifestPath = path.join(directory, "manifest.json");
+  const measured = alignedLines.length > 0 && alignedLines.every((line) => line.timing === "measured");
+  let burnedAss: string | null = null;
+  try {
+    const ass = buildAssKaraoke({
+      lines: alignedLines.map((line) => ({ words: line.words })),
+      platform: format === "long" ? "long" : "shorts",
+      timingKind: measured ? "measured" : "approximate",
+    });
+    await writeFile(assPath, ass, "utf8");
+    burnedAss = assPath;
+  } catch {
+    burnedAss = null;
+  }
+  await writeFile(
+    timingPath,
+    `${JSON.stringify({ timing: measured ? "measured" : "approximate", lines: alignedLines }, null, 2)}\n`,
+    "utf8",
+  );
   const encoded = await encodeTimeline({
     ffmpegPath,
     videoPaths: timeline.videoPaths,
@@ -151,6 +197,7 @@ export async function renderStandardProject(input: {
     captions: timeline.captions,
     concatPath: path.join(directory, "timeline.ffconcat"),
     subtitlesPath: captionsPath,
+    assPath: burnedAss,
     partialPath: path.join(directory, ".final.partial.mp4"),
     outputPath,
     width: size.width,
@@ -158,6 +205,13 @@ export async function renderStandardProject(input: {
     fps: 30,
     preset: "ultrafast",
     videoCrf: 28,
+  });
+  await recordBenchmark("standard-render", {
+    projectId: project.id,
+    format,
+    voiceSource,
+    captionTiming: measured ? "measured" : "approximate",
+    durationMs: Date.now() - renderStarted,
   });
 
   await execFileAsync(ffmpegPath, ["-y", "-i", outputPath, "-frames:v", "1", thumbnailPath], { timeout: 15_000, windowsHide: true });

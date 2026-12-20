@@ -42,6 +42,17 @@ if (-not $ffmpeg -or -not $ffprobe) {
   if (-not $found -or -not $probe) { Fail "FFmpeg or FFprobe was not found on PATH or in WinGet Packages." }
 }
 
+Write-Host "Checking external storage..."
+if ($env:CREATORPILOT_STORAGE_ROOT -and -not (Test-Path (Join-Path $env:CREATORPILOT_STORAGE_ROOT ".creatorpilot-storage"))) {
+  Fail "External CreatorPilot storage is not available at CREATORPILOT_STORAGE_ROOT."
+}
+
+Write-Host "Starting local AI sidecars when the runtime is present..."
+$sidecar = Join-Path $PSScriptRoot "start-sidecars.ps1"
+if (Test-Path $sidecar) {
+  try { & powershell -NoProfile -ExecutionPolicy Bypass -File $sidecar } catch { Write-Host "Sidecar startup skipped: $_" }
+}
+
 Write-Host "Checking Windows speech voices..."
 $voices = & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\windows-speech.ps1" -Action list
 if (-not $voices) { Fail "No Windows speech voices were found." }
@@ -52,7 +63,7 @@ if (-not $env:LLM_PROVIDER) { $env:LLM_PROVIDER = "mock" }
 Write-Host "Starting CreatorPilot and the workflow worker..."
 $npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
 if (-not $npm) { Fail "npm.cmd was not found." }
-$app = Start-Process -FilePath $npm -ArgumentList "run","dev","--","-p","3132" -PassThru -NoNewWindow
+$app = Start-Process -FilePath $npm -ArgumentList "exec","--","next","dev","-p","3132" -PassThru -NoNewWindow
 $worker = Start-Process -FilePath $npm -ArgumentList "run","workflow:run" -PassThru -NoNewWindow
 
 Start-Sleep -Seconds 8

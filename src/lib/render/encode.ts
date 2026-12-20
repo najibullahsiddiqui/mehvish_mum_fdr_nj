@@ -13,6 +13,7 @@ export type EncodeTimelineInput = {
   captions: CaptionCue[];
   concatPath: string;
   subtitlesPath: string;
+  assPath?: string | null;
   partialPath: string;
   outputPath: string;
   width: number;
@@ -31,9 +32,11 @@ export function buildEncodeArgs(input: EncodeTimelineInput) {
   for (const voice of input.voices) args.push("-i", voice.localPath);
 
   const baseVideoFilters = `scale=${input.width}:${input.height}:force_original_aspect_ratio=increase,crop=${input.width}:${input.height},fps=${input.fps}`;
-  const videoFilters = input.captions.length
-    ? `${baseVideoFilters},subtitles='${subtitleFilterPath(input.subtitlesPath)}':force_style='Alignment=2,FontSize=18,Outline=2,Shadow=1,MarginV=110'`
-    : baseVideoFilters;
+  const videoFilters = input.assPath
+    ? `${baseVideoFilters},ass='${subtitleFilterPath(input.assPath)}'`
+    : input.captions.length
+      ? `${baseVideoFilters},subtitles='${subtitleFilterPath(input.subtitlesPath)}':force_style='Alignment=2,FontSize=18,Outline=2,Shadow=1,MarginV=110'`
+      : baseVideoFilters;
 
   if (input.voices.length) {
     const audioParts = input.voices.map((voice, index) => `[${index + 1}:a]adelay=${Math.round(voice.startMs)}|${Math.round(voice.startMs)}[a${index}]`);

@@ -10,10 +10,11 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { cp, mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { resolvePgBin } from "./pg-bin";
 
 const TARGET_DB = "cp2_local_restore";
 const FORBIDDEN = new Set(["creatorpilot", "postgres", "aiims_qb", "egms", "ssc", "sai_construction"]);
-const BACKUP_ROOT = path.resolve("local-backups", "current");
+const BACKUP_ROOT = path.resolve(process.env.BACKUP_ROOT?.trim() || path.join("local-backups", "current"));
 const MEDIA_BACKUP = path.join(BACKUP_ROOT, "media");
 const MEDIA_RESTORE = path.resolve("local-backups", "restore-media");
 const DUMP_PATH = path.join(BACKUP_ROOT, "creatorpilot.sql");
@@ -28,8 +29,7 @@ function redact(text: string) {
 }
 
 function clientBin(name: string) {
-  const candidate = `C:\\Program Files\\PostgreSQL\\18\\bin\\${name}.exe`;
-  return existsSync(candidate) ? candidate : name;
+  return resolvePgBin(name);
 }
 
 function run(command: string, args: string[], env: NodeJS.ProcessEnv) {

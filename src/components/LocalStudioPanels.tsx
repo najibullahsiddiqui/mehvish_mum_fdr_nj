@@ -41,7 +41,7 @@ export function LocalHealthPanel() {
           <li>Hindi voice: {health.hindiSupported ? "installed" : "not installed"}</li>
           <li>LLM: {String(health.llmProvider ?? "mock")}{health.llmProvider === "mock" ? " (mock, not genuine AI)" : ""}</li>
           <li>Quality profile: {String(health.qualityProfile ?? "lightweight_local")}</li>
-          <li>Genuine AI short: {health.genuineShortReady ? "ready" : "blocked until a real model is installed"}</li>
+          <li>Genuine AI short: {health.genuineShortReady ? "ready" : "blocked"}</li>
           {Array.isArray(health.blockers) && health.blockers.length ? <li>Blockers: {health.blockers.join(" ")}</li> : null}
           {health.ownerDecision ? <li>{String(health.ownerDecision)}</li> : null}
           <li>Publishing: disabled. Export only.</li>

@@ -95,13 +95,18 @@ const MODEL_OPTIONS: ModelOption[] = [
   },
 ];
 
-async function probe(url: string) {
+async function probe(url: string, timeoutMs = 1500) {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     return response.ok;
   } catch {
     return false;
   }
+}
+
+function localTtsProbeUrl(env: Record<string, string | undefined>) {
+  const base = (env.LOCAL_TTS_BASE_URL?.trim() || "http://127.0.0.1:8880").replace(/\/$/, "");
+  return `${base}/v1/models`;
 }
 
 export async function readStudioReadiness(env: Record<string, string | undefined> = process.env) {
@@ -110,17 +115,32 @@ export async function readStudioReadiness(env: Record<string, string | undefined
   const freeMemory = os.freemem();
   let freeDisk = 0;
   try {
-    const disk = await statfs(process.cwd());
+    const disk = await statfs(env.CREATORPILOT_STORAGE_ROOT?.trim() || env.MEDIA_ROOT?.trim() || process.cwd());
     freeDisk = Number(disk.bavail) * Number(disk.bsize);
   } catch {
     freeDisk = 0;
   }
   const [ollama, comfy, kokoro, speech] = await Promise.all([
-    probe(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434/api/tags"),
+    probe(`${(env.OLLAMA_BASE_URL?.trim() || "http://127.0.0.1:11434").replace(/\/$/, "")}/api/tags`),
     probe(`${(env.COMFYUI_BASE_URL?.trim() || "http://127.0.0.1:8188").replace(/\/$/, "")}/system_stats`),
-    probe(env.LOCAL_TTS_BASE_URL?.trim() || "http://127.0.0.1:8880/v1/models"),
+    probe(localTtsProbeUrl(env), 4000),
     getSpeechCapability(),
   ]);
+  const ramGb = memory / 1024 ** 3;
+  const diskGb = freeDisk / 1024 ** 3;
+  const models = MODEL_OPTIONS.map((option) => {
+    const fits = ramGb >= option.ramGb + 2 && diskGb >= option.diskGb + 2 && option.role !== "video";
+    return {
+      ...option,
+      fitsThisMachine: option.role === "voice" && option.id === "windows-speech" ? true : fits,
+      reason:
+        option.role === "video"
+          ? "Image-to-video needs a discrete GPU. This workstation has Intel Iris Xe shared graphics only."
+          : fits
+            ? `${option.id} fits measured RAM and free disk on this workstation.`
+            : `${option.id} needs about ${option.ramGb} GB RAM and ${option.diskGb} GB disk; measured free disk is ${diskGb.toFixed(1)} GB.`,
+    };
+  });
   const llm = env.LLM_PROVIDER?.trim() || "mock";
   const realLlm = llm !== "mock" && (llm !== "ollama" || (ollama && !!env.OLLAMA_MODEL?.trim()));
   const imageReady = (env.COMFYUI_ENABLED === "true" && comfy) || env.RUNPOD_ENABLED === "true";
@@ -130,7 +150,8 @@ export async function readStudioReadiness(env: Record<string, string | undefined
   if (profile.requiresImageModel && !imageReady) blockers.push("No image model is running.");
   if (profile.requiresVideoModel && !videoReady) blockers.push("No image-to-video model is running.");
   if (!speech.windowsSpeech && !speech.localHttpTtsEnabled) blockers.push("No speech engine is available.");
-  const genuineShortReady = profile.id !== "lightweight_local" && blockers.length === 0;
+  const speechReady = speech.windowsSpeech || speech.localHttpTtsEnabled;
+  const genuineShortReady = realLlm && speechReady && blockers.length === 0;
   return {
     profile,
     profiles: Object.values(QUALITY_PROFILES),
@@ -140,7 +161,7 @@ export async function readStudioReadiness(env: Record<string, string | undefined
       freeRamGb: Math.round((freeMemory / 1024 ** 3) * 10) / 10,
       freeDiskGb: Math.round((freeDisk / 1024 ** 3) * 10) / 10,
       gpu: "Intel Iris Xe integrated graphics",
-      dedicatedVramGb: 0,
+      dedicatedVramGb: 0.125,
     },
     services: {
       ollama,
@@ -150,11 +171,13 @@ export async function readStudioReadiness(env: Record<string, string | undefined
       llm,
       genuineLlm: realLlm,
     },
-    models: MODEL_OPTIONS,
+    models,
     blockers,
     genuineShortReady,
-    ownerDecision: genuineShortReady
-      ? null
-      : "Free at least 15 GB of disk and 6 GB of RAM, then approve one local model install. The smallest useful script model is qwen2.5:1.5b, about 1.0 GB. Image and video models do not fit this PC.",
+    ownerDecision: !realLlm
+      ? "Install a local Ollama model and keep external storage connected. Image generation is optional on this CPU-only Iris Xe laptop. Video generation is not practical without a discrete GPU."
+      : !imageReady
+        ? "Local language and speech models are ready. Image generation stays optional on this CPU-only Iris Xe laptop. Video generation is not practical without a discrete GPU."
+        : null,
   };
 }

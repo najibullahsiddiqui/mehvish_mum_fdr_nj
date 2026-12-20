@@ -12,6 +12,7 @@ Use this to find code. Do not treat it as a full file list.
 | API routes | `src/app/api/` |
 | Dev server | `npm run dev` |
 | Local launcher | `scripts/start-local.ps1` (`npm run local:start`) |
+| AI sidecars | `scripts/start-sidecars.ps1`, `scripts/sidecars/kokoro_server.py`, `scripts/sidecars/align_server.py` |
 | Workflow worker | `scripts/workflow-runner.ts` (`npm run workflow:run`) |
 | Generation job runner | `scripts/generation-runner.ts` (`npm run jobs:run`) |
 | Prisma schema | `prisma/schema.prisma` |
@@ -45,6 +46,7 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/media/` | Media root, containment, atomic writes |
 | `src/lib/channels/` | Channel policy and memory |
 | `src/lib/premium/` | Premium adapter registry, off by default |
+| `src/lib/runtime/` | Hardware-adaptive RAM, disk, storage checks, Ollama unload, and benchmark logging |
 
 ## Shared utilities
 
@@ -58,4 +60,4 @@ Use this to find code. Do not treat it as a full file list.
 
 ## Scripts worth knowing
 
-Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`.
+Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. PostgreSQL binaries: `scripts/pg-bin.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`. Embedding smoke: `scripts/verify-embeddings.ts`. Local Random Rooms produce helper: `scripts/produce-local-random-rooms.ts`.

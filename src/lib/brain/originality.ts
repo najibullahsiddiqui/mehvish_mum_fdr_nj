@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { bagOfWordsVector, cosineSimilarity, embedText } from "@/lib/brain/embeddings";
+import { bagOfWordsVector, cosineEmbedding, cosineSimilarity, embedText } from "@/lib/brain/embeddings";
 
 export type OriginalityDecision = "allow" | "warn" | "block";
 
@@ -28,10 +28,14 @@ export async function checkTopicOriginality(input: {
     take: 100,
   });
   const vector = bagOfWordsVector(input.topic);
+  const embedding = await embedText(input.topic);
+  const useDense = embedding.length >= 128;
   let maxCosine = 0;
   let matchedTopic: string | null = null;
   for (const row of ledger) {
-    const cosine = cosineSimilarity(vector, bagOfWordsVector(row.topic));
+    const lexical = cosineSimilarity(vector, bagOfWordsVector(row.topic));
+    const dense = useDense && row.embedding.length >= 128 ? cosineEmbedding(embedding, row.embedding) : 0;
+    const cosine = Math.max(lexical, dense);
     if (cosine > maxCosine) {
       maxCosine = cosine;
       matchedTopic = row.topic;
@@ -62,7 +66,7 @@ export async function checkTopicOriginality(input: {
         hookPattern: input.hookPattern,
         templateId: input.templateId,
         blockedReason: `Similarity ${maxCosine.toFixed(3)} to prior work.`,
-        embedding: await embedText(input.topic),
+        embedding,
       },
     });
     return {
@@ -80,7 +84,7 @@ export async function checkTopicOriginality(input: {
       topic: input.topic,
       hookPattern: input.hookPattern,
       templateId: input.templateId,
-      embedding: await embedText(input.topic),
+      embedding,
       blockedReason: input.overrideReason || null,
     },
   });

@@ -6,20 +6,26 @@ Prisma CLI loads `.env`. `tsx` entry scripts load unset keys from `.env` through
 
 ## Daily use
 
-Apply migrations first, as in [docs/LOCAL_USER_MANUAL.md](../LOCAL_USER_MANUAL.md):
+Connect the external CreatorPilot storage volume first. Apply migrations, then start:
 
 ```powershell
 npx prisma migrate deploy
 npm run local:start
 ```
 
-`npm run local:start` loads `.env`, checks PostgreSQL, FFmpeg, and Windows speech, then starts the app and worker at `http://localhost:3132` with `npm.cmd`. It does not apply migrations. If `LLM_PROVIDER` is still unset after loading `.env`, the launcher sets it to `mock`. Stop the printed process IDs when finished.
+`npm run local:start` loads `.env`, checks PostgreSQL, FFmpeg, Windows speech, and `CREATORPILOT_STORAGE_ROOT`, starts Kokoro and alignment sidecars when the external Python runtime is present, then starts the app and worker at `http://localhost:3132`. It launches Next with `npm exec -- next dev -p 3132`. It does not apply migrations. If `LLM_PROVIDER` is still unset after loading `.env`, the launcher sets it to `mock`. Stop the printed process IDs when finished.
+
+Sidecars only:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-sidecars.ps1
+```
 
 Manual alternative:
 
 ```powershell
 npx prisma migrate deploy
-npm run dev -- -p 3132
+npm exec -- next dev -p 3132
 npm run workflow:run
 ```
 
@@ -44,6 +50,12 @@ npm run test:db
 
 Do not point those race tests at `creatorpilot` on this machine.
 
+Embedding smoke:
+
+```powershell
+npx tsx scripts/verify-embeddings.ts
+```
+
 ## Database and media
 
 ```powershell
@@ -54,8 +66,8 @@ npm run local:backup
 npm run local:restore
 ```
 
-`npm run local:backup` dumps `creatorpilot` and copies `outputs`. `npm run local:restore` restores that dump into disposable `cp2_local_restore`. Neither command drops `creatorpilot`.
+`npm run local:backup` dumps `creatorpilot` and copies media. Backup files go to `BACKUP_ROOT` when that key is set. `npm run local:restore` restores that dump into disposable `cp2_local_restore`. Neither command drops `creatorpilot`. PostgreSQL client binaries are resolved by `scripts/pg-bin.ts`.
 
 ## Do not run by default
 
-Paid provider calls, model downloads, restore into `creatorpilot`, and any publish command.
+Paid provider calls, restore into `creatorpilot`, and any publish command. Model downloads need owner authorization. This workstation already has authorized local Ollama, Kokoro, Piper, and Whisper weights on external storage.

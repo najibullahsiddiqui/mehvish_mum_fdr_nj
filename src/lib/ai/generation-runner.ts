@@ -47,38 +47,52 @@ export async function runLoggedJsonGeneration<T>(input: {
     providerKind = provider.capability.kind;
     modelName = provider.model;
 
-    const { value, attempts } = await retryProviderOperation({
-      maxRetries: config.maxRetries,
-      operation: async () =>
-        withTimeout(
-          async (signal) => {
-            const result = await provider.generateJson<unknown>({
-              featureName: input.featureName,
-              system: input.system,
-              prompt: input.prompt,
-              maxTokens: input.maxTokens,
-              temperature: input.temperature,
-              signal,
-            });
+    const generateOnce = async (repairHint: string) => {
+      const { value, attempts } = await retryProviderOperation({
+        maxRetries: config.maxRetries,
+        operation: async () =>
+          withTimeout(
+            async (signal) => {
+              const result = await provider.generateJson<unknown>({
+                featureName: input.featureName,
+                system: input.system,
+                prompt: `${input.prompt}${repairHint}`,
+                maxTokens: input.maxTokens,
+                temperature: input.temperature,
+                signal,
+              });
 
-            try {
-              const data = input.schema.parse(result.data);
-              return { result, data };
-            } catch (error) {
-              if (error instanceof ZodError) {
-                throw new ProviderResponseError("Provider returned JSON that did not match the required schema.", {
-                  issues: error.issues.map((issue) => issue.path.join(".")),
-                });
+              try {
+                const data = input.schema.parse(result.data);
+                return { result, data };
+              } catch (error) {
+                if (error instanceof ZodError) {
+                  throw new ProviderResponseError("Provider returned JSON that did not match the required schema.", {
+                    issues: error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`),
+                  });
+                }
+
+                throw error;
               }
+            },
+            config.requestTimeoutMs,
+            `${provider.id} ${input.featureName}`,
+          ),
+      });
+      attemptCount = attempts;
+      return value;
+    };
 
-              throw error;
-            }
-          },
-          config.requestTimeoutMs,
-          `${provider.id} ${input.featureName}`,
-        ),
-    });
-    attemptCount = attempts;
+    let value: Awaited<ReturnType<typeof generateOnce>>;
+    try {
+      value = await generateOnce("");
+    } catch (first) {
+      if (!(first instanceof ProviderResponseError)) throw first;
+      const issues = Array.isArray(first.diagnostics?.issues) ? first.diagnostics.issues.join("; ") : "schema mismatch";
+      value = await generateOnce(
+        `\n\nPrevious output failed schema validation (${issues}). Return valid JSON only, with every required field and the required minimum array lengths.`,
+      );
+    }
 
     await completeGenerationLog(attempt, {
       featureName: input.featureName,
