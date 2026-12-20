@@ -18,10 +18,10 @@ export function rewriteWeakBeats(input: {
 
   if (beatName === "hook" && input.rubric.hook < threshold) {
     const tightened = input.hook.replace(/^(hi|hello|hey)[,!.\s]+/i, "").trim();
-    const hook =
-      tightened.split(/\s+/).length > 9
-        ? `${tightened.split(/\s+/).slice(0, 9).join(" ")}…`
-        : tightened || "One concrete reason this matters in the next ten seconds.";
+    // Never cut a hook mid-sentence (session 2 shipped "a sudden power…"). A long hook keeps its first
+    // complete clause when that clause still says something; otherwise it stays whole.
+    const firstClause = tightened.split(/(?<=[.!?])\s+/)[0] ?? tightened;
+    const hook = (firstClause.split(/\s+/).length >= 6 ? firstClause : tightened) || "One concrete reason this matters in the next ten seconds.";
     return { hook, beats: input.beats, rewrittenBeat: "hook" as const };
   }
 

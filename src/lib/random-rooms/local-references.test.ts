@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { characterSheetPrompt, REFERENCE_BACKGROUND } from "@/lib/random-rooms/local-references";
+import { characterSheetPrompt, lookLabels, REFERENCE_BACKGROUND, silhouetteWords } from "@/lib/random-rooms/local-references";
 import { characterLayout } from "@/lib/image/local-image";
 
 describe("character reference sheets", () => {
@@ -13,8 +13,18 @@ describe("character reference sheets", () => {
     expect(prompt).toContain("full body character design of Rex");
     expect(prompt).toContain("red hoodie");
     expect(prompt).toContain(REFERENCE_BACKGROUND);
-    expect(prompt).toContain("no other characters");
+    expect(prompt).toContain("one character alone");
+    expect(prompt).not.toMatch(/\bno (text|watermark|other characters)\b/);
     expect(prompt).not.toContain("**");
+  });
+
+  it("spells out compact proportions for Rex and a non-robot silhouette for Glitch", () => {
+    const rex = { name: "Rex", characterType: "robot", visualDescription: "Compact rounded robot with expressive LED eyes, a red hoodie.", signatureTraits: ["red hoodie", "compact rounded body"] };
+    const glitch = { name: "Glitch", characterType: "AI assistant / digital entity", visualDescription: "Recognizable digital AI personality with a distinct non-robot silhouette.", signatureTraits: ["flickering cyan/magenta accents"] };
+    expect(characterSheetPrompt(rex)).toMatch(/small round toy robot.*chibi proportions.*short stubby arms and legs/);
+    expect(silhouetteWords(glitch).kind).toBe("a floating holographic sprite");
+    expect(characterSheetPrompt(glitch)).not.toMatch(/\brobot\b(?!-)/);
+    expect(lookLabels(rex).drift).toMatch(/tall humanoid robot/);
   });
 });
 

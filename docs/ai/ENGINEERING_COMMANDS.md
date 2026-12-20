@@ -21,6 +21,27 @@ Sidecars only. The image sidecar starts only when `.env` sets `LOCAL_IMAGE_ENABL
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-sidecars.ps1
 ```
 
+Restart one sidecar after changing its code (stops whatever listens on its port, then starts it in the same mode):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-sidecars.ps1 -Restart image
+```
+
+While `D:` awaits repair, `.env` sets `CREATORPILOT_WRITE_ROOT=C:/CreatorPilot-Staging`, so the launcher writes logs, caches and new models there. Logs: `C:/CreatorPilot-Staging/logs`.
+
+Watch generated videos: `http://localhost:3132/library` (player, folder, path, download, ZIP, creative report, storyboard, script, publishing pack, character looks).
+
+Creative workflow (real local providers; never publishes). Each run writes a project, a script version, an EDL row, a render row and these files in the render folder: `final.mp4`, `script.md`, `storyboard.json`, `edl.json`, `quality-report.json` (technical), `creative-report.json` (creative gate), `publishing-pack.json`, `captions.ass/.srt`, `manifest.json`, `shots/` (every attempt):
+
+```powershell
+npx tsx scripts/produce-creative.ts story
+npx tsx scripts/produce-creative.ts curiosity
+npx tsx scripts/produce-creative.ts random-rooms
+npx tsx scripts/produce-creative.ts custom story-thriller "<topic>" "<direction>"
+```
+
+A story run takes about 15 to 25 minutes on this laptop (most of it image generation and checks). It needs Ollama, Kokoro, alignment and the image sidecar (with the CLIP model under `C:/CreatorPilot-Staging/models/clip`).
+
 Manual alternative:
 
 ```powershell

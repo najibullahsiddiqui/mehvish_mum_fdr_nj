@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 /** Camera move over a still picture. Camera motion over one image, never image-to-video. */
-export const CAMERA_MOVES = ["push-in", "pull-out", "pan-left", "pan-right", "static"] as const;
+export const CAMERA_MOVES = ["push-in", "pull-out", "pan-left", "pan-right", "static", "rise", "shake", "snap-zoom"] as const;
+export const SFX_KINDS = ["whoosh", "impact", "riser", "boom", "pop"] as const;
+export const MUSIC_MOODS = ["intrigue", "tension", "urgency", "wonder", "warmth", "playful"] as const;
+export const GRADES = ["neutral", "cool-night", "warm-gold", "teal-orange", "vivid"] as const;
 export const TRANSITION_STYLES = ["dissolve", "slide-up", "slide-left", "zoom-in"] as const;
 
 export const motionSchema = z.object({
@@ -27,12 +30,17 @@ export const clipSchema = z.object({
   motion: motionSchema.optional(),
   /** On-screen title that fades in at the top of the clip. */
   title: z.string().max(80).optional(),
+  /**
+   * Parallax: assetPath is the background plate and foregroundPath a full-frame cutout with alpha.
+   * The foreground moves more than the background, which reads as depth. Still camera motion, not video.
+   */
+  layers: z.object({ foregroundPath: z.string() }).optional(),
   licenseId: z.string().optional(),
   rights: z.enum(["original", "licensed", "ai-generated"]).default("original"),
 });
 
 export const sfxSchema = z.object({
-  kind: z.enum(["whoosh", "impact"]),
+  kind: z.enum(SFX_KINDS),
   atSec: z.number().min(0),
   gainDb: z.number().max(0).default(-18),
 });
@@ -61,11 +69,15 @@ export const edlSchema = z.object({
       source: z.enum(["file", "procedural"]).default("file"),
       gainDb: z.number().default(-18),
       duckUnderVoiceDb: z.number().default(8),
+      /** Procedural bed only: the mood from each time on, so the music follows the story's beats. */
+      moods: z.array(z.object({ atSec: z.number().min(0), mood: z.enum(MUSIC_MOODS) })).optional(),
       licenseId: z.string().optional(),
     })
     .optional(),
   sfx: z.array(sfxSchema).default([]),
   progressBar: z.boolean().default(false),
+  /** One colour grade over every shot so the pictures read as one film. */
+  look: z.object({ grade: z.enum(GRADES).default("neutral"), vignette: z.boolean().default(false), grain: z.number().min(0).max(20).default(0) }).optional(),
   /** Small persistent label, for review drafts that must never pass as a final. */
   watermark: z.string().max(60).optional(),
   captions: z.object({

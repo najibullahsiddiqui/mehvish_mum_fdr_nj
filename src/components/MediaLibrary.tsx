@@ -146,6 +146,129 @@ function Player({ video, onMessage }: { video: LibraryVideo; onMessage: (text: s
           ) : null}
         </div>
       </div>
+      <CreativePanels video={video} />
+    </div>
+  );
+}
+
+type GateResult = { criterion: string; score: number; pass: boolean; evidence: string[]; correction?: { action: string } };
+type CreativeReport = {
+  disclaimer: string;
+  pass: boolean;
+  overall: number;
+  results: GateResult[];
+  rounds?: Array<{ round: number; overall: number; pass: boolean; failed: string[]; correctionsApplied: string[] }>;
+  limitations?: string[];
+  writer?: { hooks?: Array<{ hook: string; score: number }> } | null;
+};
+type StoryboardFile = { shots: Array<{ id: string; beatRole: string; type: string; camera: string; narration: string; image?: string; foreground?: string | null; attempts?: Array<{ attempt: number; accepted: boolean; reasons: string[]; clip?: { promptSimilarity?: number } | null }> }> };
+type PublishingPack = { status: string; titleOptions: string[]; description: string; hashtags: string[]; pinnedComment?: string; checklist: string[]; aiDisclosure?: { alteredOrSyntheticContentLabel?: string } };
+
+const CRITERION_LABEL: Record<string, string> = {
+  firstThreeSeconds: "First three seconds",
+  hookAndVisualRelevance: "Hook and visual relevance",
+  narrativeCoherence: "Narrative coherence",
+  visualDefectsAndConsistency: "Visual defects and consistency",
+  pacingAndVariety: "Editing pace and variety",
+  captionReadability: "Caption readability",
+  narration: "Narration",
+  emotionalEngagement: "Emotional structure",
+  endingAndPayoff: "Ending and payoff",
+};
+
+/** Reads the creative files beside a render (report, storyboard, script, publishing pack) and shows them inline. */
+function CreativePanels({ video }: { video: LibraryVideo }) {
+  const find = (name: string) => video.artifacts.find((artifact) => artifact.path.toLowerCase().endsWith(name))?.path ?? null;
+  const reportPath = find("creative-report.json");
+  const storyboardPath = find("storyboard.json");
+  const scriptPath = find("script.md");
+  const packPath = find("publishing-pack.json");
+  const [tab, setTab] = useState<"report" | "storyboard" | "script" | "pack">("report");
+  const [data, setData] = useState<{ key: string; report: CreativeReport | null; storyboard: StoryboardFile | null; script: string | null; pack: PublishingPack | null } | null>(null);
+  const key = [reportPath, storyboardPath, scriptPath, packPath].join("|");
+
+  useEffect(() => {
+    if (!reportPath && !storyboardPath && !scriptPath && !packPath) return;
+    let active = true;
+    const json = async <T,>(filePath: string | null) => (filePath ? ((await (await fetch(fileUrl(filePath))).json()) as T) : null);
+    void Promise.all([
+      json<CreativeReport>(reportPath).catch(() => null),
+      json<StoryboardFile>(storyboardPath).catch(() => null),
+      scriptPath ? fetch(fileUrl(scriptPath)).then((response) => response.text()).catch(() => null) : Promise.resolve(null),
+      json<PublishingPack>(packPath).catch(() => null),
+    ]).then(([report, storyboard, script, pack]) => {
+      if (active) setData({ key, report, storyboard, script, pack });
+    });
+    return () => {
+      active = false;
+    };
+  }, [key, reportPath, storyboardPath, scriptPath, packPath]);
+
+  if (!reportPath && !storyboardPath && !scriptPath && !packPath) return null;
+  const current = data?.key === key ? data : null;
+  const tabs = [
+    { key: "report" as const, label: "Creative report", show: Boolean(reportPath) },
+    { key: "storyboard" as const, label: "Storyboard", show: Boolean(storyboardPath) },
+    { key: "script" as const, label: "Script", show: Boolean(scriptPath) },
+    { key: "pack" as const, label: "Publishing pack", show: Boolean(packPath) },
+  ].filter((item) => item.show);
+  return (
+    <div className="mt-5 border-t border-stone-100 pt-4">
+      <div className="mb-3 flex flex-wrap gap-2">{tabs.map((item) => <button key={item.key} onClick={() => setTab(item.key)} className={cn("rounded-full border px-3 py-1.5 text-xs font-black", tab === item.key ? "border-stone-950 bg-stone-950 text-white" : "border-stone-200 text-stone-600")}>{item.label}</button>)}</div>
+      {!current ? <p className="text-xs font-bold text-stone-400">Loading…</p> : null}
+      {current && tab === "report" && current.report ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className={cn("rounded-full border px-2.5 py-1 text-xs font-black", current.report.pass ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-800")}>{current.report.pass ? "Creative gate passed" : "Creative gate: needs work"}</span>
+            <span className="text-sm font-black">Craft score {current.report.overall}/5</span>
+          </div>
+          <p className="text-xs font-bold text-stone-500">{current.report.disclaimer}</p>
+          <div className="grid gap-2 md:grid-cols-2">
+            {current.report.results.map((item) => (
+              <div key={item.criterion} className={cn("rounded-xl border p-3", item.pass ? "border-stone-200" : "border-amber-300 bg-amber-50/50")}>
+                <div className="flex items-center justify-between gap-2"><span className="text-sm font-black">{CRITERION_LABEL[item.criterion] ?? item.criterion}</span><span className={cn("text-sm font-black", item.pass ? "text-emerald-700" : "text-amber-700")}>{item.score}/5</span></div>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] font-semibold text-stone-600">{item.evidence.map((line) => <li key={line}>{line}</li>)}</ul>
+                {item.correction ? <p className="mt-1 text-[11px] font-black text-amber-800">Correction: {item.correction.action}</p> : null}
+              </div>
+            ))}
+          </div>
+          {current.report.rounds && current.report.rounds.length > 1 ? (
+            <div className="text-xs font-bold text-stone-600">{current.report.rounds.map((round) => <p key={round.round}>Round {round.round}: {round.overall}/5{round.failed.length ? `, failed ${round.failed.join(", ")}` : ", passed"}{round.correctionsApplied.length ? `; then ${round.correctionsApplied.join("; ")}` : ""}</p>)}</div>
+          ) : null}
+          {current.report.writer?.hooks?.length ? <div className="text-xs font-bold text-stone-600"><div className="mb-1 font-black uppercase tracking-wider text-stone-400">Hook variants (best first)</div>{current.report.writer.hooks.map((hook) => <p key={hook.hook}>{hook.score}/10 · {hook.hook}</p>)}</div> : null}
+          {current.report.limitations?.length ? <ul className="list-disc pl-4 text-[11px] font-bold text-stone-500">{current.report.limitations.map((line) => <li key={line}>{line}</li>)}</ul> : null}
+        </div>
+      ) : null}
+      {current && tab === "storyboard" && current.storyboard ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {current.storyboard.shots.map((shot) => {
+            const chosen = shot.attempts?.find((attempt) => shot.image?.includes(`try${attempt.attempt}`));
+            return (
+              <figure key={shot.id} className="overflow-hidden rounded-xl border border-stone-200">
+                {shot.image ? <img src={fileUrl(shot.image)} alt={shot.narration} className="aspect-[2/3] w-full object-cover" loading="lazy" /> : null}
+                <figcaption className="space-y-0.5 p-2 text-[10px] font-bold text-stone-600">
+                  <div className="font-black text-stone-900">{shot.id} · {shot.beatRole} · {shot.type}</div>
+                  <div>{shot.camera}{shot.foreground ? " · parallax" : ""} · {shot.attempts?.length ?? 1} tries</div>
+                  {chosen ? <div className={chosen.accepted ? "text-emerald-700" : "text-amber-700"}>{chosen.accepted ? `passed, CLIP ${chosen.clip?.promptSimilarity ?? "n/a"}` : chosen.reasons.join("; ")}</div> : null}
+                  <div className="line-clamp-3 text-stone-500">{shot.narration}</div>
+                </figcaption>
+              </figure>
+            );
+          })}
+        </div>
+      ) : null}
+      {current && tab === "script" && current.script ? <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-xl bg-stone-50 p-3 text-xs text-stone-700">{current.script}</pre> : null}
+      {current && tab === "pack" && current.pack ? (
+        <div className="space-y-2 text-xs font-bold text-stone-700">
+          <p className="font-black text-amber-800">{current.pack.status}</p>
+          <div><span className="font-black">Title options:</span><ul className="list-disc pl-4">{current.pack.titleOptions.map((title) => <li key={title}>{title}</li>)}</ul></div>
+          <div><span className="font-black">Description:</span><pre className="mt-1 whitespace-pre-wrap rounded-lg bg-stone-50 p-2 font-sans">{current.pack.description}</pre></div>
+          <p><span className="font-black">Hashtags:</span> {current.pack.hashtags.join(" ")}</p>
+          {current.pack.pinnedComment ? <p><span className="font-black">Pinned comment:</span> {current.pack.pinnedComment}</p> : null}
+          {current.pack.aiDisclosure?.alteredOrSyntheticContentLabel ? <p className="text-rose-700">{current.pack.aiDisclosure.alteredOrSyntheticContentLabel}</p> : null}
+          <div><span className="font-black">Manual upload checklist:</span><ol className="list-decimal pl-4">{current.pack.checklist.map((item) => <li key={item}>{item}</li>)}</ol></div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -176,6 +299,7 @@ function CharacterGallery({ library, onChanged, onMessage }: { library: Library;
                 </a>
                 <figcaption className="space-y-1 p-2">
                   <div className="text-[10px] font-black uppercase text-stone-500">{look.isPrimary ? "Primary" : look.candidate ? "Candidate" : look.status}{look.note ? ` · ${look.note}` : ""}</div>
+                  {look.lookMatch ? <div title={`CLIP: similarity to "${look.lookMatch.brief}" minus similarity to a tall humanoid robot. Evidence for your pick, not a pick.`} className={cn("text-[10px] font-bold", look.lookMatch.margin > 0 ? "text-emerald-700" : "text-amber-700")}>Brief match {look.lookMatch.margin > 0 ? "+" : ""}{look.lookMatch.margin}</div> : null}
                   {look.isPrimary ? <div className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700"><Star className="h-3.5 w-3.5" />In use</div> : <button onClick={() => void makePrimary(look.assetId)} className="w-full rounded-lg border border-stone-200 px-2 py-1 text-[11px] font-black hover:bg-stone-50">Make primary</button>}
                 </figcaption>
               </figure>

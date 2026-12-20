@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { readFile, rename, rm } from "node:fs/promises";
 import { promisify } from "node:util";
-import { clipStartsSec, edlDurationSec, transitionInto, transitionStyleInto, type EditDecisionList, type EdlClip, TRANSITION_STYLES } from "@/lib/edit/edl";
+import { clipStartsSec, edlDurationSec, transitionInto, transitionStyleInto, type EditDecisionList, type EdlClip, GRADES, MUSIC_MOODS, SFX_KINDS, TRANSITION_STYLES } from "@/lib/edit/edl";
 import { refineLoudness } from "@/lib/render/encode";
 
 const execFileAsync = promisify(execFile);
@@ -33,33 +33,55 @@ function easedProgress(frames: number) {
  * zoompan expressions for one camera move over a still. The picture is upscaled first so the
  * move stays smooth. punchZoom adds a punch-in that settles back within about a third of a second.
  */
-export function cameraFilter(clip: Pick<EdlClip, "durationSec" | "motion">, width: number, height: number, fps: number) {
+export function cameraFilter(clip: Pick<EdlClip, "durationSec" | "motion">, width: number, height: number, fps: number, depth = 1) {
   const frames = Math.max(1, Math.round(clip.durationSec * fps));
   const from = clip.motion?.kenBurns?.zoomFrom ?? 1;
   const to = clip.motion?.kenBurns?.zoomTo ?? 1.1;
+  // depth scales how far the camera travels: parallax moves the foreground more than the background.
+  const span = (to - from) * depth;
   const camera = clip.motion?.camera ?? "push-in";
   const p = easedProgress(frames);
   let zoom: string;
   let x = "iw/2-(iw/zoom/2)";
-  const y = "ih/2-(ih/zoom/2)";
+  let y = "ih/2-(ih/zoom/2)";
   switch (camera) {
     case "pull-out":
-      zoom = `${n(to)}-${n(to - from)}*${p}`;
+      zoom = `${n(from + span)}-${n(span)}*${p}`;
       break;
     case "pan-left":
-      zoom = n(Math.max(to, 1.08));
+      zoom = n(1 + Math.max(0.08, to - 1) * depth);
       x = `(iw-iw/zoom)*(1-${p})`;
       break;
     case "pan-right":
-      zoom = n(Math.max(to, 1.08));
+      zoom = n(1 + Math.max(0.08, to - 1) * depth);
       x = `(iw-iw/zoom)*${p}`;
       break;
+    case "rise":
+      // Tilt up the picture: reveals what is above, used for wonder and scale.
+      zoom = n(1 + Math.max(0.1, to - 1) * depth);
+      y = `(ih-ih/zoom)*(1-${p})`;
+      break;
+    case "shake": {
+      // Handheld unease: a slow push plus small, irregular drift (two incommensurate sines per axis).
+      zoom = `${n(1.08 + 0.04 * depth)}+${n(0.04 * depth)}*${p}`;
+      const ax = n(0.006 * depth);
+      const ay = n(0.005 * depth);
+      x = `iw/2-(iw/zoom/2)+iw*${ax}*(sin(on*0.37)+0.6*sin(on*0.91))`;
+      y = `ih/2-(ih/zoom/2)+ih*${ay}*(sin(on*0.29+1)+0.6*sin(on*0.83))`;
+      break;
+    }
+    case "snap-zoom": {
+      // A fast push in the first quarter second, then a slow drift: comic or dramatic emphasis.
+      const snap = `min(1,on/${Math.max(1, Math.round(fps * 0.25))})`;
+      zoom = `1+${n(0.16 * depth)}*(1-pow(1-${snap},3))+${n(0.03 * depth)}*${p}`;
+      break;
+    }
     case "static":
       // A still that never moves reads as a frozen frame, so static keeps a barely visible drift.
-      zoom = `1+0.03*${p}`;
+      zoom = `1+${n(0.03 * depth)}*${p}`;
       break;
     default:
-      zoom = `${n(from)}+${n(to - from)}*${p}`;
+      zoom = `${n(from)}+${n(span)}*${p}`;
   }
   const punch = clip.motion?.punchZoom;
   if (punch && punch.scale > 1) {
@@ -72,6 +94,16 @@ export function cameraFilter(clip: Pick<EdlClip, "durationSec" | "motion">, widt
     `zoompan=z='${zoom}':x='${x}':y='${y}':d=${frames}:s=${width}x${height}:fps=${fps}`,
   ].join(",");
 }
+
+type Grade = (typeof GRADES)[number];
+/** Colour grades: lift shadows toward one hue and highlights toward another, then contrast and saturation. */
+export const GRADE_FILTERS: Record<Grade, string> = {
+  neutral: "eq=contrast=1.03:saturation=1.02",
+  "cool-night": "colorbalance=rs=-0.06:gs=-0.01:bs=0.09:rm=-0.03:bm=0.04:rh=0.03:bh=-0.02,eq=contrast=1.08:saturation=0.92:gamma=0.97",
+  "warm-gold": "colorbalance=rs=0.05:gs=0.01:bs=-0.05:rh=0.06:gh=0.02:bh=-0.06,eq=contrast=1.05:saturation=1.06",
+  "teal-orange": "colorbalance=rs=-0.07:gs=0.01:bs=0.07:rh=0.08:gh=0.02:bh=-0.08,eq=contrast=1.08:saturation=1.1",
+  vivid: "eq=contrast=1.06:saturation=1.22",
+};
 
 export type TransitionStyle = (typeof TRANSITION_STYLES)[number];
 const XFADE_STYLE: Record<TransitionStyle, string> = { dissolve: "fade", "slide-up": "slideup", "slide-left": "smoothleft", "zoom-in": "zoomin" };
@@ -93,7 +125,64 @@ export function proceduralPadExpression(chordSec = 4, detune = 0) {
   return `0.7*(${layer("t")}+${layer(`(t+${chordSec / 2})`)})`;
 }
 
-export function sfxSource(kind: "whoosh" | "impact", gainDb: number) {
+type Mood = (typeof MUSIC_MOODS)[number];
+type MoodSpec = { roots: number[]; minor: boolean; chordSec: number; pulseHz: number; pluck: boolean; sparkle: number; gain: number };
+/** Each mood is an original chord loop and a texture: minor or major, how fast it moves, a pulse, plucks, sparkle. */
+export const MOOD_SPECS: Record<Mood, MoodSpec> = {
+  intrigue: { roots: [220, 174.61, 146.83, 164.81], minor: true, chordSec: 4, pulseHz: 0, pluck: false, sparkle: 0.06, gain: 0.9 },
+  tension: { roots: [110, 116.54, 110, 103.83], minor: true, chordSec: 4, pulseHz: 1.6, pluck: false, sparkle: 0, gain: 1 },
+  urgency: { roots: [146.83, 130.81, 116.54, 130.81], minor: true, chordSec: 2, pulseHz: 4, pluck: false, sparkle: 0.04, gain: 1.05 },
+  wonder: { roots: [261.63, 196, 220, 174.61], minor: false, chordSec: 4, pulseHz: 0, pluck: false, sparkle: 0.16, gain: 0.95 },
+  warmth: { roots: [174.61, 261.63, 196, 261.63], minor: false, chordSec: 4, pulseHz: 0, pluck: false, sparkle: 0.08, gain: 0.9 },
+  playful: { roots: [261.63, 349.23, 392, 261.63], minor: false, chordSec: 2, pulseHz: 3, pluck: true, sparkle: 0.05, gain: 0.85 },
+};
+
+function moodExpression(mood: Mood, detune: number) {
+  const spec = MOOD_SPECS[mood];
+  const step = `mod(floor(t/${spec.chordSec}),4)`;
+  const [r0, r1, r2, r3] = spec.roots;
+  const root = `if(eq(${step},0),${r0},if(eq(${step},1),${r1},if(eq(${step},2),${r2},${r3})))`;
+  const third = spec.minor ? "1.1892" : "1.2599";
+  const f = (ratio: string) => `2*PI*(${root})*${ratio}*(1+${detune})*t`;
+  // Chord changes fade through a soft dip so they never click.
+  const chordEnv = `pow(sin(PI*(mod(t,${spec.chordSec})+0.15)/(${spec.chordSec}+0.3)),0.5)`;
+  const pulse = spec.pluck ? `exp(-9*mod(t,${n(1 / spec.pulseHz)}))` : spec.pulseHz ? `(0.65+0.35*pow(sin(PI*t*${spec.pulseHz}),2))` : "1";
+  const body = `0.30*sin(${f("0.5")})+0.22*sin(${f("1")})+0.16*sin(${f(third)})+0.13*sin(${f("1.4983")})${spec.sparkle ? `+${spec.sparkle}*sin(${f("4")})*(0.5+0.5*sin(2*PI*0.25*t))` : ""}`;
+  return `${spec.gain}*${chordEnv}*${pulse}*(${body})`;
+}
+
+/**
+ * Procedural score that follows the story: each mood plays from its time on and crossfades over 1.5 s
+ * into the next. Built here from sine partials, so it carries no third-party rights.
+ */
+export function moodScoreExpression(moods: Array<{ atSec: number; mood: Mood }>, totalSec: number, detune = 0) {
+  const sorted = [...moods].sort((a, b) => a.atSec - b.atSec);
+  if (!sorted.length) return proceduralPadExpression(4, detune);
+  const fade = 0.75;
+  return sorted
+    .map((section, index) => {
+      const start = index === 0 ? -10 : section.atSec;
+      const end = sorted[index + 1]?.atSec ?? totalSec + 10;
+      const weight = `clip((t-${n(start)}+${fade})/${fade * 2},0,1)*clip((${n(end)}-t+${fade})/${fade * 2},0,1)`;
+      return `${weight}*(${moodExpression(section.mood, detune)})`;
+    })
+    .join("+");
+}
+
+type SfxKind = (typeof SFX_KINDS)[number];
+export function sfxSource(kind: SfxKind, gainDb: number) {
+  if (kind === "riser") {
+    // Rising tone and noise over 1.6 s, loudest at its end: builds into a reveal.
+    return `aevalsrc='(0.35*sin(2*PI*(180+520*t*t/2.56)*t)+0.25*(random(0)-0.5))*pow(t/1.6,2)':s=48000:d=1.6,highpass=f=120,volume=${n(gainDb, 1)}dB`;
+  }
+  if (kind === "boom") {
+    // Deep, long sub hit for a stakes reveal.
+    return `aevalsrc='0.95*sin(2*PI*(36+40*exp(-6*t))*t)*exp(-2.2*t)':s=48000:d=1.8,volume=${n(gainDb, 1)}dB`;
+  }
+  if (kind === "pop") {
+    // Short comic pop.
+    return `aevalsrc='0.8*sin(2*PI*(1200-5000*t)*t)*exp(-45*t)':s=48000:d=0.18,volume=${n(gainDb, 1)}dB`;
+  }
   if (kind === "impact") {
     // Falling sub thump plus a short noise transient.
     return `aevalsrc='0.9*sin(2*PI*(48+60*exp(-18*t))*t)*exp(-5*t)+0.25*random(0)*exp(-60*t)':s=48000:d=0.8,volume=${n(gainDb, 1)}dB`;
@@ -102,7 +191,7 @@ export function sfxSource(kind: "whoosh" | "impact", gainDb: number) {
 }
 
 /** Sound effects are placed so their loudest moment lands on atSec. */
-const SFX_PEAK_SEC = { whoosh: 0.35, impact: 0 } as const;
+const SFX_PEAK_SEC: Record<SfxKind, number> = { whoosh: 0.35, impact: 0, riser: 1.6, boom: 0, pop: 0 };
 
 export type LiveRenderOptions = {
   partialPath: string;
@@ -129,9 +218,28 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
   const graph: string[] = [];
 
   edl.video.forEach((clip) => args.push("-i", clip.assetPath));
+  // Parallax foregrounds come after the clips, so clip index and input index stay the same.
+  let inputIndex = edl.video.length;
+  const foregroundInput = new Map<number, number>();
+  edl.video.forEach((clip, index) => {
+    if (clip.kind === "image" && clip.layers) {
+      args.push("-i", clip.layers.foregroundPath);
+      foregroundInput.set(index, inputIndex);
+      inputIndex += 1;
+    }
+  });
   edl.video.forEach((clip, index) => {
     const chain: string[] = [];
-    if (clip.kind === "image") {
+    const fg = foregroundInput.get(index);
+    if (clip.kind === "image" && fg !== undefined) {
+      // Background plate travels half as far and is softened a little; the cutout travels further on top.
+      graph.push(`[${index}:v]${cameraFilter(clip, W, H, fps, 0.5)},gblur=sigma=1.2[bg${index}]`);
+      graph.push(`[${fg}:v]format=rgba,${cameraFilter(clip, W, H, fps, 1.6)}[fg${index}]`);
+      graph.push(`[bg${index}][fg${index}]overlay=0:0:format=auto[pl${index}]`);
+      applied.add("parallax");
+      applied.add(`camera:${clip.motion?.camera ?? "push-in"}`);
+      if (clip.motion?.punchZoom) applied.add("punch-zoom");
+    } else if (clip.kind === "image") {
       chain.push(cameraFilter(clip, W, H, fps));
       applied.add(`camera:${clip.motion?.camera ?? "push-in"}`);
       if (clip.motion?.punchZoom) applied.add("punch-zoom");
@@ -149,7 +257,7 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
       );
       applied.add("title");
     }
-    graph.push(`[${index}:v]${chain.join(",")}[c${index}]`);
+    graph.push(`[${fg !== undefined ? `pl${index}` : `${index}:v`}]${chain.join(",")}[c${index}]`);
   });
 
   let current = "c0";
@@ -171,6 +279,16 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
   }
 
   const finish: string[] = [];
+  if (edl.look) {
+    const look = [GRADE_FILTERS[edl.look.grade]];
+    if (edl.look.vignette) look.push("vignette=angle=PI/5");
+    if (edl.look.grain > 0) look.push(`noise=alls=${Math.round(edl.look.grain)}:allf=t`);
+    graph.push(`[${current}]${look.join(",")}[graded]`);
+    current = "graded";
+    applied.add(`grade:${edl.look.grade}`);
+    if (edl.look.vignette) applied.add("vignette");
+    if (edl.look.grain > 0) applied.add("grain");
+  }
   if (edl.progressBar) {
     graph.push(`color=c=white@0.85:s=${W}x${Math.max(4, Math.round(H / 200))}:r=${fps}:d=${n(total)},format=rgba[bar]`);
     graph.push(`[${current}][bar]overlay=x='-W+W*t/${n(total)}':y=0:shortest=1[vb]`);
@@ -195,7 +313,6 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
   // Audio.
   const voices = [...edl.voices];
   if (edl.voice?.path) voices.push({ path: edl.voice.path, startSec: 0 });
-  let inputIndex = edl.video.length;
   const mixInputs: string[] = [];
   voices.forEach((voice, index) => {
     args.push("-i", voice.path);
@@ -218,7 +335,12 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
     const fadeSec = Math.min(0.5, total / 4);
     const fadeOut = Math.max(0, total - fadeSec);
     let bedSource: string;
-    if (edl.music.source === "procedural") {
+    if (edl.music.source === "procedural" && edl.music.moods?.length) {
+      // Rendered at 22.05 kHz (it is low-passed at 1.8 kHz anyway) to keep the expression cheap.
+      bedSource = `aevalsrc='${moodScoreExpression(edl.music.moods, total)}|${moodScoreExpression(edl.music.moods, total, 0.003)}':s=22050:d=${n(total)},lowpass=f=1800,aecho=0.8:0.6:90|170:0.25|0.18,aresample=48000`;
+      applied.add("music:procedural");
+      applied.add("music:moods");
+    } else if (edl.music.source === "procedural") {
       bedSource = `aevalsrc='${proceduralPadExpression()}|${proceduralPadExpression(4, 0.003)}':s=48000:d=${n(total)},lowpass=f=1600,aecho=0.8:0.6:90|170:0.25|0.18`;
       applied.add("music:procedural");
     } else {

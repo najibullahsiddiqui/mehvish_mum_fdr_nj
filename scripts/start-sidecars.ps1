@@ -1,3 +1,5 @@
+# -Restart image,align,kokoro stops the named sidecars (by their listening port) before starting them again.
+param([string[]]$Restart = @())
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
@@ -51,6 +53,17 @@ if ($writeRoot) {
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 function Start-Sidecar($name, $script, $port) {
+  if ($Restart -contains $name) {
+    Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
+      $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)"
+      # The venv python.exe is a launcher; stop it too when it is this sidecar's parent.
+      $parent = if ($owner) { Get-CimInstance Win32_Process -Filter "ProcessId=$($owner.ParentProcessId)" } else { $null }
+      Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
+      if ($parent -and $parent.CommandLine -like "*$(Split-Path -Leaf $script)*") { Stop-Process -Id $parent.ProcessId -Force -ErrorAction SilentlyContinue }
+      Write-Host "Stopped $name (pid $($_.OwningProcess))"
+    }
+    Start-Sleep -Seconds 2
+  }
   $listening = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
   if ($listening) {
     Write-Host "$name already listening on $port"

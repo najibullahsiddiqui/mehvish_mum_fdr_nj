@@ -242,7 +242,7 @@ describe("local OpenVINO provider", () => {
     expect(prompt).toContain("warm pastel");
     expect(prompt).not.toContain("[draft]");
     expect(prompt).not.toContain("**");
-    expect(prompt).toContain("no text");
+    expect(prompt).not.toMatch(/\bno (text|watermark|logo)\b/);
   });
 
   it("does not repeat identical shot fields in the prompt", () => {
@@ -256,7 +256,7 @@ describe("local OpenVINO provider", () => {
     mocks.composite.mockResolvedValue({ path: "c.png" });
     mocks.img2img.mockResolvedValue({ path: "k.png", provider: "openvino-local", model: "m", license: "MIT", device: "GPU", seed: 7, steps: 8, elapsedMs: 5, prompt: "p", strength: 0.42 });
     await submitShotImageJob("s");
-    expect(mocks.localImage.mock.calls[0][0].prompt).toContain("no people");
+    expect(mocks.localImage.mock.calls[0][0].prompt).toContain("empty unoccupied room");
     expect(mocks.composite.mock.calls[0][0].layers).toMatchObject([{ imagePath: "D:/refs/a.png", centerX: 0.5 }]);
     expect(mocks.img2img.mock.calls[0][0]).toMatchObject({ strength: 0.42, initImagePath: expect.stringContaining("composite") });
     expect(mocks.create.mock.calls[0][0].data.input).toMatchObject({ task: "reference_composite_image2image", reference_asset_ids: ["ref-a"] });
@@ -285,7 +285,8 @@ describe("local OpenVINO provider", () => {
   it("keeps the room plate free of characters", () => {
     const prompt = roomPlatePrompt({ ...localShot, scene: { ...localShot.scene, room: { name: "Rex kitchen", visualStyle: "warm pastel", lighting: "soft", colorMood: null } } } as never);
     expect(prompt).toContain("interior of Rex kitchen");
-    expect(prompt).toContain("no people");
+    expect(prompt).toContain("empty unoccupied room");
+    expect(prompt).not.toMatch(/\bno (people|characters|robots)\b/);
   });
 
   it("refuses before claiming the shot when the sidecar is down", async () => {

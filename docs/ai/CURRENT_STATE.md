@@ -52,11 +52,14 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Image-to-video, Wan, LTX-Video, and lip sync are not practical on Intel Iris Xe with 16 GB RAM.
 - Caption word timing is measured only while the alignment sidecar is running.
 - The old EDL compiler is retired; renders use the live EDL executor.
+- Session 3: a reusable creative workflow (`src/lib/creative/`): content styles, script validation with evidence, hook variants, stepwise local writing, shot-level storyboard, CLIP-checked pictures with regeneration, parallax, colour grade, mood-following score, styled captions, and a creative gate separate from technical QC that names corrections and never predicts virality. First real run produced a 42.7 s draft that failed the gate; the fixes it exposed are in. Remaining showcases are blocked by the `D:` incident.
 - Session 3: a media library at `/library` (and cockpit "Media Library") lists every generated video from staging and read-only `D:` with an in-app player, status (review draft, draft, approved, exported, showcase), folder, path, download and ZIP actions, artifact links, a browser playback check, and the character look gallery.
 - P1 features are partial. P2 and P3 premium adapters are off by default.
 - Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. None of this verification is owner acceptance.
 
 ## Blockers
+
+- **2026-12-20 19:20: `D:` became unreadable after the laptop woke from sleep** ("does not contain a recognized file system", folders empty, files read as zeros). Every model and the Python runtime are on `D:`, so new productions cannot run. Nothing was written to `D:` and no repair was run. See `docs/HANDOVER.md`.
 
 - Cinematic image and video generation need a discrete GPU this laptop does not have.
 - Free RAM often falls near 1 GB while the studio, Kokoro, and alignment sidecars are running. Heavy jobs must stay sequential.

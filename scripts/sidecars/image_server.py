@@ -10,6 +10,8 @@ Endpoints
   POST /generate   text-to-image                       -> PNG
   POST /img2img    init image file + prompt + strength  -> PNG
   POST /composite  background + character cutouts      -> PNG (no model needed)
+  POST /analyze    image checks for the creative gate  -> JSON (CLIP ViT-B/32 + pixel statistics, CPU)
+  POST /layers     foreground cutout + filled plate     -> two PNGs for parallax (U2-Net, CPU)
 
 File inputs must resolve inside CREATORPILOT_STORAGE_ROOT. Every model response names the model,
 device, seed, and timing so the app can record provenance.
@@ -25,6 +27,8 @@ from pathlib import Path
 import numpy as np
 from flask import Flask, Response, jsonify, request
 from PIL import Image, ImageFilter
+
+import image_analysis
 
 STORAGE = Path(os.environ.get("CREATORPILOT_STORAGE_ROOT", "")).expanduser()
 # Optional second root for writes (staging while the storage volume is under repair). Inputs may come from either.
@@ -94,6 +98,19 @@ def _safe_path(value: object) -> Path:
         raise ValueError("path is outside CREATORPILOT_STORAGE_ROOT and CREATORPILOT_WRITE_ROOT")
     if not resolved.is_file():
         raise ValueError("file not found")
+    return resolved
+
+
+def _safe_output(value: object) -> Path:
+    """A new file path inside the write root (or the storage root when no write root is set)."""
+    if not value:
+        raise ValueError("an output path is required")
+    resolved = Path(str(value)).expanduser().resolve()
+    root = (WRITE_ROOT if WRITE_ROOT.parts else STORAGE).resolve()
+    if not root.parts or not (root in resolved.parents):
+        raise ValueError("output path is outside the write root")
+    if resolved.suffix.lower() != ".png":
+        raise ValueError("output must be a .png file")
     return resolved
 
 
@@ -204,7 +221,8 @@ def health():
         "model": MODEL_ID,
         "license": MODEL_LICENSE,
         "device": DEVICE,
-        "modes": ["text2image", "image2image", "composite"],
+        "modes": ["text2image", "image2image", "composite", "analyze", "layers"],
+        "clip": image_analysis.clip_available(),
         "loaded": _state["i2i"] is not None,
         "loadedDevice": _state["device"],
     }), (200 if ready else 503)
@@ -214,6 +232,7 @@ def health():
 def unload():
     with _lock:
         _clear()
+        image_analysis.unload_clip()
     return jsonify({"ok": True})
 
 
@@ -301,6 +320,74 @@ def composite():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     return _png(canvas.convert("RGB"), {"X-Image-Mode": "composite", "X-Composite-Layers": str(len(placed))})
+
+
+@app.post("/analyze")
+def analyze():
+    """Measurements for the creative gate: CLIP prompt match and defect contrasts, pixel statistics."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        image = Image.open(_safe_path(payload.get("image_path")))
+        image.load()
+        references = []
+        for ref in (payload.get("reference_paths") or [])[:4]:
+            loaded = Image.open(_safe_path(ref))
+            loaded.load()
+            references.append(loaded)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    labels = [str(label) for label in (payload.get("labels") or []) if str(label).strip()]
+    started = time.time()
+    try:
+        result = image_analysis.analyze(image, str(payload.get("prompt") or "") or None, references, labels)
+    except Exception as error:  # noqa: BLE001
+        return jsonify({"error": f"analysis failed: {error}"}), 502
+    if not payload.get("include_embedding") and result.get("clip"):
+        result["clip"].pop("embedding", None)
+    result["elapsedMs"] = int((time.time() - started) * 1000)
+    result["width"], result["height"] = image.size
+    return jsonify(result)
+
+
+def clean_plate(image: Image.Image, mask: Image.Image) -> Image.Image:
+    """Fills the subject's area from its surroundings (normalized blur), so a moving foreground leaves no ghost."""
+    rgb = np.asarray(image.convert("RGB")).astype(np.float32)
+    grown = np.asarray(mask.filter(ImageFilter.MaxFilter(15))).astype(np.float32) / 255.0
+    keep = 1.0 - grown
+    radius = max(image.width, image.height) / 18
+    weight = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))).astype(np.float32) / 255.0
+    filled = np.zeros_like(rgb)
+    for channel in range(3):
+        plane = Image.fromarray(np.clip(rgb[..., channel] * keep, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius))
+        filled[..., channel] = np.asarray(plane).astype(np.float32) / np.maximum(weight, 1e-3)
+    out = rgb * keep[..., None] + np.clip(filled, 0, 255) * grown[..., None]
+    return Image.fromarray(out.astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))
+
+
+@app.post("/layers")
+def layers():
+    """Splits a still into a foreground cutout (full-frame RGBA) and a filled background plate for parallax."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        image = Image.open(_safe_path(payload.get("image_path"))).convert("RGB")
+        fg_path = _safe_output(payload.get("foreground_path"))
+        bg_path = _safe_output(payload.get("background_path"))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    mask = subject_mask(image)
+    if mask is None:
+        return jsonify({"error": "segmentation model not installed"}), 503
+    coverage = float((np.asarray(mask) > 127).mean())
+    # A subject that fills most of the frame, or a speck, gives no useful depth split.
+    if not 0.04 <= coverage <= 0.6:
+        return jsonify({"ok": False, "coverage": round(coverage, 3), "reason": "subject too small or too large for a depth split"})
+    alpha = mask.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.5))
+    foreground = image.convert("RGBA")
+    foreground.putalpha(alpha)
+    fg_path.parent.mkdir(parents=True, exist_ok=True)
+    foreground.save(fg_path)
+    clean_plate(image, mask).save(bg_path)
+    return jsonify({"ok": True, "coverage": round(coverage, 3), "foreground": str(fg_path), "background": str(bg_path)})
 
 
 if __name__ == "__main__":

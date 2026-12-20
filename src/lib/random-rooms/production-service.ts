@@ -249,7 +249,7 @@ export function localKeyframePrompt(shot: Pick<PlannedShot, "imagePrompt" | "vis
     room?.lighting,
     room?.colorMood,
     "stylized animated sitcom still, expressive characters, clean composition",
-    "no text, no watermark, no logo",
+    "full frame cinematic animation still",
   ];
   const seen = new Set<string>();
   return parts
@@ -376,7 +376,7 @@ export function roomPlatePrompt(shot: Pick<PlannedShot, "visualDescription" | "c
     room?.lighting,
     room?.colorMood,
     shot.cameraFraming ? `${shot.cameraFraming} framing` : "",
-    "empty room, no people, no characters, no robots, stylized 3d animated sitcom set, clean composition, no text",
+    "empty unoccupied room interior, still life of the set, stylized 3d animated sitcom set, clean composition, full frame",
   ]
     .map((part) => cleanPromptText(part || ""))
     .filter(Boolean)

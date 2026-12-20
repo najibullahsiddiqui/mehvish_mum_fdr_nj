@@ -7,6 +7,7 @@ export const LLM_GENERATION_FEATURES = [
   "upload_pack",
   "performance_journal",
   "random_rooms_episode_plan",
+  "creative_studio",
 ] as const;
 
 export type LLMGenerationFeature = (typeof LLM_GENERATION_FEATURES)[number];

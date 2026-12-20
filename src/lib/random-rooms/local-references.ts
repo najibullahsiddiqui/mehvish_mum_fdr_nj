@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { HttpError } from "@/lib/api";
+import { analyzeImage } from "@/lib/creative/image-qc";
 import { cleanPromptText, generateLocalImage, localImageHealth, stableSeed } from "@/lib/image/local-image";
 import { safeMediaSegment, seriesMediaDirectory } from "@/lib/media/storage";
 import { prisma } from "@/lib/prisma";
@@ -10,20 +11,46 @@ import { assertResourcesForHeavyJob } from "@/lib/runtime/resource-manager";
 /** Plain light background so the composite step can cut the character out by its border colour. */
 export const REFERENCE_BACKGROUND = "plain flat light gray studio background, empty background";
 
-export function characterSheetPrompt(character: {
-  name: string;
-  characterType: string;
-  visualDescription: string;
-  signatureTraits: string[];
-}) {
+type SheetCharacter = { name: string; characterType: string; visualDescription: string; signatureTraits: string[] };
+
+/**
+ * Body shape words taken from the character's own description. LCM Dreamshaper turns "a robot" into a
+ * tall humanoid unless the proportions are spelled out (session 2 and 3 candidates), and the model
+ * ignores negations, so the shape is described positively.
+ */
+export function silhouetteWords(character: SheetCharacter) {
+  const text = `${character.characterType} ${character.visualDescription} ${character.signatureTraits.join(" ")}`.toLowerCase();
+  if (/non-robot|hologram|digital (entity|personality)|\bai (assistant|personality)/.test(text)) {
+    return { kind: "a floating holographic sprite", shape: "floating glowing holographic sprite made of light, soft rounded teardrop silhouette, translucent glowing body, tiny pixel sparkles, small friendly face" };
+  }
+  if (/compact|rounded|round|small|chubby|stubby/.test(text)) {
+    return { kind: `a small round toy ${character.characterType.split(/[\s/]/)[0]}`, shape: "chibi proportions, small round chubby body, oversized round head, short stubby arms and legs, cute toy mascot figure, about two heads tall" };
+  }
+  return { kind: `a ${character.characterType}`, shape: "" };
+}
+
+/** What CLIP should see in a good candidate, and the drift it should not look like. */
+export function lookLabels(character: SheetCharacter) {
+  const { kind } = silhouetteWords(character);
+  return { wanted: `${kind}, ${character.signatureTraits.slice(0, 3).join(", ")}`, drift: "a tall humanoid robot with long arms and legs" };
+}
+
+/** "non-robot silhouette" reads as "robot" to the text encoder: drop negated words, keep the rest. */
+export function positiveDescription(text: string) {
+  return text.replace(/\b(non|not a|not an|no)[- ]([a-z]+)\b\s*/gi, "").replace(/\s+/g, " ").trim();
+}
+
+export function characterSheetPrompt(character: SheetCharacter) {
+  const silhouette = silhouetteWords(character);
   return [
-    `full body character design of ${character.name}, a ${character.characterType}`,
-    character.visualDescription,
-    ...character.signatureTraits,
-    "standing, facing the viewer, whole body visible, centered, single character",
+    `full body character design of ${character.name}, ${silhouette.kind}`,
+    silhouette.shape,
+    positiveDescription(character.visualDescription),
+    ...character.signatureTraits.map(positiveDescription),
+    "facing the viewer, whole body visible, centered, single character",
     "stylized 3d animated sitcom character, soft studio lighting, clean silhouette",
     REFERENCE_BACKGROUND,
-    "no text, no watermark, no other characters",
+    "one character alone, plain backdrop",
   ]
     .map((part) => cleanPromptText(part))
     .filter(Boolean)
@@ -51,8 +78,14 @@ export async function generateCharacterReferenceCandidates(characterId: string, 
     const ordinal = existing + index + 1;
     const seed = stableSeed(`${character.id}:reference:${ordinal}`);
     const localPath = path.join(directory, `${safeMediaSegment(`${character.code}-candidate-${ordinal}`)}.png`);
-    const image = await generateLocalImage({ prompt, width: 512, height: 896, seed, outputPath: localPath });
+    // 512x640: a less tall frame keeps compact characters compact.
+    const image = await generateLocalImage({ prompt, width: 512, height: 640, seed, outputPath: localPath });
     const checksum = createHash("sha256").update(await readFile(localPath)).digest("hex");
+    // Evidence for the owner's pick, not a pick: how much the picture looks like the brief versus the usual drift.
+    const labels = lookLabels(character);
+    const look = await analyzeImage({ imagePath: localPath, labels: [labels.wanted, labels.drift] }).catch(() => null);
+    const wanted = look?.clip?.labels?.[labels.wanted] ?? null;
+    const drift = look?.clip?.labels?.[labels.drift] ?? null;
     created.push(await prisma.mediaAsset.create({
       data: {
         seriesId: character.seriesId,
@@ -65,7 +98,7 @@ export async function generateCharacterReferenceCandidates(characterId: string, 
         localPath,
         mimeType: "image/png",
         width: 512,
-        height: 896,
+        height: 640,
         checksum,
         metadata: {
           rights: "ai-generated",
@@ -77,6 +110,7 @@ export async function generateCharacterReferenceCandidates(characterId: string, 
           steps: image.steps,
           prompt: image.prompt,
           note: "Reference candidate. Mark one primary to fix this character's look.",
+          lookMatch: wanted !== null && drift !== null ? { brief: labels.wanted, briefSimilarity: wanted, driftSimilarity: drift, margin: Math.round((wanted - drift) * 1000) / 1000 } : null,
         },
       },
     }));

@@ -36,8 +36,11 @@ export async function localImageHealth(env: Record<string, string | undefined> =
   }
 }
 
-const STYLE = "editorial illustration, cinematic lighting, rich color, high detail, clean composition";
-const AVOID = ["text", "letters", "words", "watermark", "logo", "caption"];
+/**
+ * Positive words only. The image model's text encoder has no negation: "no text, no logo" pulls text and
+ * logos INTO the picture, and "editorial illustration" invites poster layouts (both seen in session 3).
+ */
+const STYLE = "cinematic film still, dramatic lighting, rich colour, shallow depth of field, one clear subject, full frame";
 
 /** Drops markdown, bracketed workflow tags such as [QC verify], and labels such as "Global visual note:". */
 export function cleanPromptText(value: string) {
@@ -72,7 +75,7 @@ export function buildScenePrompt(input: { narration: string; visualNote?: string
     .slice(0, 40)
     .join(" ");
   const topic = input.topic ? cleanPromptText(input.topic).slice(0, 80) : "";
-  const parts = [subject, input.shot?.trim() ?? "", topic && !subject.toLowerCase().includes(topic.toLowerCase()) ? `theme: ${topic}` : "", STYLE, `no ${AVOID.join(", no ")}`];
+  const parts = [subject, input.shot?.trim() ?? "", topic && !subject.toLowerCase().includes(topic.toLowerCase()) ? `theme: ${topic}` : "", STYLE];
   return parts.filter(Boolean).join(", ").slice(0, 600);
 }
 

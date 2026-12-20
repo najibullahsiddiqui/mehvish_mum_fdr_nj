@@ -39,11 +39,12 @@ describe("local image configuration", () => {
 });
 
 describe("scene prompts and sizes", () => {
-  it("prefers the visual note, strips markdown, and forbids text in the picture", () => {
+  it("prefers the visual note, strips markdown, and uses positive words only (no negations the model would draw)", () => {
     const prompt = buildScenePrompt({ narration: "## Ignore me", visualNote: "**A lighthouse** at dawn", topic: "Sleep habits" });
     expect(prompt.startsWith("A lighthouse at dawn")).toBe(true);
     expect(prompt).toContain("theme: Sleep habits");
-    expect(prompt).toContain("no text");
+    expect(prompt).not.toMatch(/\bno (text|letters|words|watermark|logo|caption)\b/);
+    expect(prompt).toContain("full frame");
     expect(prompt).not.toContain("#");
   });
 

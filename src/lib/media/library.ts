@@ -59,6 +59,8 @@ export type CharacterLook = {
   candidate: boolean;
   createdAt: string;
   note: string | null;
+  /** CLIP evidence for the owner: similarity to the character brief minus similarity to the usual drift. */
+  lookMatch: { brief: string; margin: number } | null;
 };
 
 export type LibraryCharacter = { id: string; name: string; code: string; looks: CharacterLook[] };
@@ -327,6 +329,10 @@ async function characterLooks(): Promise<LibraryCharacter[]> {
         candidate: metadata.candidate === true,
         createdAt: asset.createdAt.toISOString(),
         note: typeof metadata.style === "string" ? metadata.style : null,
+        lookMatch: (() => {
+          const match = metadata.lookMatch as { brief?: unknown; margin?: unknown } | null | undefined;
+          return match && typeof match.brief === "string" && typeof match.margin === "number" ? { brief: match.brief, margin: match.margin } : null;
+        })(),
       };
     }),
   }));
