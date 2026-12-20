@@ -62,7 +62,11 @@ function Start-Sidecar($name, $script, $port) {
       if ($parent -and $parent.CommandLine -like "*$(Split-Path -Leaf $script)*") { Stop-Process -Id $parent.ProcessId -Force -ErrorAction SilentlyContinue }
       Write-Host "Stopped $name (pid $($_.OwningProcess))"
     }
-    Start-Sleep -Seconds 2
+    # Wait for the port to close (up to 15 s); otherwise the check below sees the old process and skips the start.
+    for ($i = 0; $i -lt 15; $i++) {
+      if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) { break }
+      Start-Sleep -Seconds 1
+    }
   }
   $listening = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
   if ($listening) {

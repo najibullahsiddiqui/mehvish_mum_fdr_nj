@@ -153,6 +153,21 @@ def _margin_fraction(gray: np.ndarray, side: str) -> float:
     return count / max(1, len(lines))
 
 
+def _max_tile_sharpness(image: Image.Image) -> float:
+    """Laplacian variance of the sharpest of 16 tiles at full resolution: is anything in focus at all.
+    A smeared face scored 5.5 where usable frames scored 6 to 15 (2026-12-20, LCM 512x768)."""
+    gray = np.asarray(image.convert("L")).astype(np.float32) / 255.0
+    h, w = gray.shape
+    th, tw = max(3, h // 4), max(3, w // 4)
+    best = 0.0
+    for y in range(0, h - th + 1, th):
+        for x in range(0, w - tw + 1, tw):
+            t = gray[y:y + th, x:x + tw]
+            lap = t[1:-1, 1:-1] * 4 - t[:-2, 1:-1] - t[2:, 1:-1] - t[1:-1, :-2] - t[1:-1, 2:]
+            best = max(best, float(lap.var() * 1000))
+    return round(best, 2)
+
+
 def pixel_checks(image: Image.Image) -> dict:
     small = image.convert("L").resize((128, 224) if image.height > image.width else (224, 128), Image.BILINEAR)
     gray = np.asarray(small).astype(np.float32) / 255.0
@@ -163,6 +178,7 @@ def pixel_checks(image: Image.Image) -> dict:
         "clippedDark": round(float((gray < 0.02).mean()), 3),
         "clippedBright": round(float((gray > 0.98).mean()), 3),
         "sharpness": round(float(lap.var() * 1000), 2),
+        "maxTileSharpness": _max_tile_sharpness(image),
         "halvesSimilarityLR": round(_halves_similarity(gray, 1), 3),
         "halvesSimilarityTB": round(_halves_similarity(gray, 0), 3),
         "seamRatioVertical": round(_seam_ratio(gray, 1), 2),

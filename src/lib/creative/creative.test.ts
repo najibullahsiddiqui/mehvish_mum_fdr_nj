@@ -254,3 +254,23 @@ describe("story plan adherence", () => {
     expect(shots.every((shot) => shot.prompt.includes("at night"))).toBe(true);
   });
 });
+
+describe("focus and payoff checks", () => {
+  it("rejects a frame only when it is soft everywhere and CLIP also reads it as low quality", () => {
+    const soft = analysis();
+    soft.pixels.maxTileSharpness = 5.5;
+    soft.clip!.defects.lowQuality = 0.98;
+    expect(judgeImage(soft).accept).toBe(false);
+    expect(judgeImage(soft).reasons.join(" ")).toMatch(/out of focus/);
+    const softButClean = analysis();
+    softButClean.pixels.maxTileSharpness = 5.5;
+    softButClean.clip!.defects.lowQuality = 0.6;
+    expect(judgeImage(softButClean).accept).toBe(true);
+  });
+
+  it("flags a payoff that drifts to a mood instead of answering the stakes", () => {
+    const drift = script({ payoff: "Mara smiled softly as a glimmer of hope settled over her heart in the quiet morning air." });
+    expect(checkCreativeScript(drift, story).issues.some((issue) => issue.code === "payoff_ignores_stakes")).toBe(true);
+    expect(checkCreativeScript(script(), story).issues.some((issue) => issue.code === "payoff_ignores_stakes")).toBe(false);
+  });
+});

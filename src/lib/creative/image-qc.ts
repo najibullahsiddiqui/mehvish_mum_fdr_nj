@@ -11,6 +11,8 @@ export type ImageAnalysis = {
     clippedDark: number;
     clippedBright: number;
     sharpness: number;
+    /** Sharpest 1/16 tile at full resolution (absent from older sidecars). */
+    maxTileSharpness?: number;
     halvesSimilarityLR: number;
     halvesSimilarityTB: number;
     margins: { top: number; bottom: number; left: number; right: number };
@@ -35,6 +37,9 @@ export type ImageVerdict = { accept: boolean; score: number; reasons: string[] }
  */
 export const IMAGE_LIMITS = {
   minPromptSimilarity: 0.2,
+  /** Calibrated on 17 story frames (2026-12-20): a smeared face 5.5 with CLIP lowQuality 0.98; usable frames 6.1 to 15. */
+  minTileSharpness: 6,
+  lowQualityWithSoft: 0.9,
   posterAlone: 0.9,
   posterWithSignal: 0.7,
   text: 0.5,
@@ -63,6 +68,10 @@ export function judgeImage(analysis: ImageAnalysis): ImageVerdict {
     }
     if (d.text >= IMAGE_LIMITS.text) reasons.push(`visible writing (CLIP text ${d.text})`);
     if (d.panels >= IMAGE_LIMITS.panels) reasons.push(`split into panels (CLIP panels ${d.panels})`);
+    // Two signals must agree: nothing in the frame is in focus, and CLIP reads it as blurry or low quality.
+    if (p.maxTileSharpness !== undefined && p.maxTileSharpness < IMAGE_LIMITS.minTileSharpness && d.lowQuality >= IMAGE_LIMITS.lowQualityWithSoft) {
+      reasons.push(`out of focus: sharpest region ${p.maxTileSharpness}, CLIP low quality ${d.lowQuality}`);
+    }
     const similarity = clip.promptSimilarity ?? 0.25;
     if (similarity < IMAGE_LIMITS.minPromptSimilarity) reasons.push(`does not show the shot (CLIP prompt match ${similarity})`);
     score = similarity * 20 - d.poster * 1.5 - d.text * 3 - d.panels * 2 - d.stacked * 0.5 - d.lowQuality * 0.5 - d.deformed * 0.3;

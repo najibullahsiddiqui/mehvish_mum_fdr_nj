@@ -211,6 +211,13 @@ export function checkCreativeScript(script: CreativeScript, style: ContentStyle)
     }
   }
   const stakes = script.beats.find((beat) => beat.role === "stakes");
+  // The payoff must answer the stakes, not drift to a mood ("a glimmer of hope"): it shares a content word
+  // with the stakes line or its planned problem. Names do not count.
+  const ending = script.beats.find((beat) => beat.role === "payoff");
+  if (stakes && ending && style.id === "story-thriller") {
+    const shared = overlap(`${stakes.narration} ${stakes.plan ?? ""}`, ending.narration).filter((word) => word.length > 3 && !names.has(word));
+    if (!shared.length) add({ code: "payoff_ignores_stakes", severity: "fix", beat: "payoff", evidence: ending.narration.slice(0, 80), fix: `Show the problem from the stakes being solved by what the protagonist does: ${(stakes.plan || stakes.narration).slice(0, 140)}` });
+  }
   if (stakes && !STAKES.test(stakes.narration)) {
     add({ code: "weak_stakes", severity: "fix", beat: "stakes", evidence: stakes.narration.slice(0, 80), fix: "Say what can be lost, and by when." });
   }
