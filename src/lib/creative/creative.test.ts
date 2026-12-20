@@ -274,3 +274,19 @@ describe("focus and payoff checks", () => {
     expect(checkCreativeScript(script(), story).issues.some((issue) => issue.code === "payoff_ignores_stakes")).toBe(false);
   });
 });
+
+describe("explainer and repetition checks", () => {
+  it("flags a sentence copied into another beat", () => {
+    const copied = script({ turn: "She replaced the fuse with shaking hands, but the lamp stayed dead, and then she found the brass mirror under the stairs." });
+    const issue = checkCreativeScript(copied, story).issues.find((item) => item.code === "repeated_line");
+    expect(issue?.severity).toBe("fix");
+    expect(issue?.beat).toBe("turn");
+  });
+
+  it("treats invented history in an explainer as an unsupported claim", () => {
+    const explainer = CONTENT_STYLES["curiosity-explainer"];
+    const base = script();
+    const s: CreativeScript = { ...base, styleId: explainer.id, beats: base.beats.map((beat) => (beat.role === "setup" ? { ...beat, narration: "Scientists missed the key for years, and the mistake could delay every mission to the red planet." } : beat)) };
+    expect(checkCreativeScript(s, explainer).issues.some((item) => item.code === "unsupported_claim" && item.beat === "setup")).toBe(true);
+  });
+});

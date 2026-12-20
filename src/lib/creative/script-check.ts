@@ -64,6 +64,9 @@ const UNSAFE: Array<{ hazard: string; pattern: RegExp; warning?: RegExp }> = [
 ];
 
 /** Phrasing that asserts a measurable fact. In a factual style each needs a ledger entry. */
+/** Invented history and consequences: "scientists missed it", "could delay missions", "forever". Need a source. */
+const NARRATIVE_CLAIM = /\b((scientists|researchers|experts|astronomers|engineers)\s+(tried|missed|thought|believed|assumed|were (baffled|puzzled|wrong|stumped)|couldn'?t|realized|discovered|found)|could (delay|change|end|save|ruin)|forever|for centuries|nobody knew)\b/i;
+
 const FACTUAL = /(\b\d[\d,.]*\s*(%|percent|times|million|billion|thousand|degrees|years|km|miles|kg|pounds|hours|minutes|seconds)\b|\bstudies (show|prove|found)\b|\bscientists (say|found|discovered|proved)\b|\bresearch (shows|proves)\b|\bproven\b|\b(always|never|every single)\b|\bthe (first|only|largest|biggest|fastest|smallest|oldest)\b)/i;
 /** Phrasing that presents a story as real events. */
 const PRESENTED_AS_TRUE = /\b(true story|this really happened|based on (a )?true|real (story|events)|actually happened|last (year|week|month) in [A-Z][a-z]+)\b/i;
@@ -155,7 +158,7 @@ export function checkCreativeScript(script: CreativeScript, style: ContentStyle)
     }
     if (style.factual) {
       for (const sentence of sentences(text)) {
-        const fact = sentence.match(FACTUAL);
+        const fact = sentence.match(FACTUAL) ?? sentence.match(NARRATIVE_CLAIM);
         if (!fact) continue;
         const supported = script.claims.some((claim) => claim.support !== "illustrative" && overlap(claim.text, sentence).length >= 2);
         if (!supported) add({ code: "unsupported_claim", severity: "fix", beat: beat.role, evidence: sentence.slice(0, 120), fix: "Back the claim with a ledger entry (common knowledge or a named source) or soften it." });
@@ -206,7 +209,8 @@ export function checkCreativeScript(script: CreativeScript, style: ContentStyle)
   for (const beat of script.beats) {
     if (!beat.plan?.trim() || beat.role === "hook") continue;
     const shared = overlap(beat.plan, beat.narration).filter((word) => word.length > 3 && !names.has(word));
-    if (!shared.length) {
+    // An explainer beat must actually explain its assigned facts (two shared content words, not one).
+    if (shared.length < (style.factual ? 2 : 1)) {
       add({ code: "off_plan", severity: "fix", beat: beat.role, evidence: beat.narration.slice(0, 80), fix: `Show the planned event in concrete words: ${beat.plan.slice(0, 160)}` });
     }
   }
@@ -234,6 +238,22 @@ export function checkCreativeScript(script: CreativeScript, style: ContentStyle)
         break;
       }
       seen.set(gram, beat.role);
+    }
+  }
+
+  // Repeated lines: a run of six identical words in two beats is a copied sentence, not an echo.
+  const runs = new Map<string, BeatRole>();
+  const reported = new Set<BeatRole>();
+  for (const beat of script.beats) {
+    const list = words(beat.narration.toLowerCase().replace(/[^a-z0-9\s']/g, ""));
+    for (let index = 0; index + 5 < list.length; index += 1) {
+      const run = list.slice(index, index + 6).join(" ");
+      const earlier = runs.get(run);
+      if (earlier && earlier !== beat.role && !reported.has(beat.role)) {
+        reported.add(beat.role);
+        add({ code: "repeated_line", severity: "fix", beat: beat.role, evidence: run, fix: `This beat copies a line from the ${earlier} beat ("${run}"). Say something new that moves the video forward.` });
+      }
+      if (!earlier) runs.set(run, beat.role);
     }
   }
 

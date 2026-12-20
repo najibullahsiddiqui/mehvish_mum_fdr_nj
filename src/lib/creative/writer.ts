@@ -82,12 +82,13 @@ function planWords(text: string) {
   return words(text.toLowerCase().replace(/[^a-z0-9\s']/g, " ")).filter((word) => word.length > 3 && !PLAN_STOP.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, ""));
 }
 
-function beatProblems(narration: string, spec: BeatSpec, plan = "", concept?: Concept) {
+function beatProblems(narration: string, spec: BeatSpec & { factual?: boolean }, plan = "", concept?: Concept) {
   const problems: string[] = [];
   if (plan) {
     const names = new Set(planWords(concept?.protagonist.split(/[,(]/)[0] ?? ""));
     const said = new Set(planWords(narration));
-    if (!planWords(plan).some((word) => said.has(word) && !names.has(word))) problems.push(`does not show the planned event (${plan.slice(0, 120)})`);
+    const hits = new Set(planWords(plan).filter((word) => said.has(word) && !names.has(word))).size;
+    if (hits < (spec.factual ? 2 : 1)) problems.push(spec.factual ? `does not explain its facts (${plan.slice(0, 160)})` : `does not show the planned event (${plan.slice(0, 120)})`);
   }
   const count = words(narration).length;
   if (count < spec.minWords) problems.push(`too short: ${count} words, needs ${spec.minWords} to ${spec.maxWords}`);
@@ -98,6 +99,19 @@ function beatProblems(narration: string, spec: BeatSpec, plan = "", concept?: Co
 }
 
 /** The concept event each beat must show, so the story follows its plan instead of drifting into mood. */
+/**
+ * An explainer shares its sourced facts out over the beats after the hook, in order, so every fact is
+ * explained once and nothing else is needed (the writer otherwise invents history to fill the time).
+ */
+function factPlan(role: string, roles: string[], facts: FactSheetEntry[]) {
+  const body = roles.filter((item) => item !== "hook");
+  const index = body.indexOf(role);
+  if (index < 0 || !facts.length) return "";
+  const per = facts.length / body.length;
+  const share = facts.slice(Math.round(index * per), Math.round((index + 1) * per));
+  return share.map((fact) => fact.text).join(" ");
+}
+
 function plannedEvent(role: string, concept: Concept, fiction: boolean) {
   if (!fiction) return "";
   const plan: Record<string, string> = {
@@ -156,6 +170,7 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
     factsBlock(facts),
     style.fiction ? "This is original fiction about invented people. Do not present it as real events." : "This is a true explainer. Use only the facts listed.",
     `Propose 3 different concepts for a ${style.label.toLowerCase()} of about 50 seconds.`,
+    style.factual ? "For this explainer the protagonist is the thing being explained (for example the sky or the sunset), never an invented person; leave protagonistLook empty." : "",
     "Each concept needs: title (max 7 words), logline (one sentence), protagonist, setting (one specific place), problem, deadline (when it must be solved), failedAttempt, twist (a surprising turn), resolution (what the protagonist does that solves the problem, as a specific final image), palette (3 colours), protagonistLook (age, clothing, one distinctive feature), timeOfDay (night, dawn, morning, afternoon, dusk).",
     'JSON: {"concepts":[{"title":"","logline":"","protagonist":"","setting":"","problem":"","deadline":"","failedAttempt":"","twist":"","resolution":"","palette":"","protagonistLook":"","timeOfDay":""}]}',
   ].filter(Boolean).join("\n");
@@ -182,7 +197,7 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
       beats.push({ role: "hook", narration: hook, emotion: spec.emotion, visual: { subject: concept.protagonist || concept.title, action: concept.problem, setting: concept.setting, shot: "close" }, emphasis: [] });
       continue;
     }
-    const plan = plannedEvent(spec.role, concept, style.fiction);
+    const plan = style.factual ? factPlan(spec.role, style.beats.map((beat) => beat.role), facts) : plannedEvent(spec.role, concept, style.fiction);
     const sofar = beats.map((beat) => `${beat.role}${beat.speaker ? ` (${beat.speaker})` : ""}: ${beat.narration}`).join("\n");
     let feedback = "";
     let chosen: z.infer<typeof beatSchema> | null = null;
@@ -193,7 +208,8 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
         factsBlock(facts),
         `Script so far:\n${sofar}`,
         `Write the next beat: ${spec.role}. Purpose: ${spec.purpose}`,
-        plan ? `This beat must show this planned event, in concrete actions: ${plan}` : "",
+        plan ? (style.factual ? `This beat must explain these facts in plain words, with one vivid comparison, and add nothing else: ${plan}` : `This beat must show this planned event, in concrete actions: ${plan}`) : "",
+        style.factual ? "Speak to the viewer about the thing itself. No invented people, scientists or stories." : "",
         `Length: ${spec.minWords} to ${spec.maxWords} words of narration, complete sentences.`,
         input.cast?.length ? "Comedy: make it a line of dialogue spoken by one character; set speaker to that character's name. Keep it funny through character, not insults." : "",
         "Also give visual: one picture for this moment with ONE clear subject, what it is doing, and where (no text or signs, no crowds), and shot: wide, medium, close, insert or reaction. And emphasis: one or two important words from your narration.",
@@ -202,9 +218,9 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
       ].filter(Boolean).join("\n");
       const result = await generate({ prompt, schema: beatSchema, temperature: 0.75 });
       const narration = cleanNarration(result.data.narration);
-      const problems = beatProblems(narration, spec, plan, concept);
+      const problems = beatProblems(narration, { ...spec, factual: style.factual }, plan, concept);
       log.beatAttempts.push({ role: spec.role, attempt, narration, problems });
-      if (!chosen || problems.length === 0 || beatProblems(cleanNarration(chosen.narration), spec, plan, concept).length > problems.length) chosen = { ...result.data, narration };
+      if (!chosen || problems.length === 0 || beatProblems(cleanNarration(chosen.narration), { ...spec, factual: style.factual }, plan, concept).length > problems.length) chosen = { ...result.data, narration };
       if (!problems.length) break;
       feedback = `Your previous attempt was rejected: ${problems.join("; ")}. Previous attempt: "${narration}". Write it again.`;
     }
@@ -231,7 +247,8 @@ export async function writeCreativeScript(input: WriteInput): Promise<{ script: 
       timeOfDay: concept.timeOfDay || undefined,
       palette: concept.palette,
       era: "",
-      characters: input.cast?.length ? input.cast.map((c) => ({ name: c.name, look: c.look })) : concept.protagonistLook ? [{ name: concept.protagonist || "protagonist", look: concept.protagonistLook }] : [],
+      // Explainers have no invented protagonist; their pictures are of the phenomenon itself.
+      characters: input.cast?.length ? input.cast.map((c) => ({ name: c.name, look: c.look })) : concept.protagonistLook && !style.factual ? [{ name: concept.protagonist || "protagonist", look: concept.protagonistLook }] : [],
     },
     beats,
     claims,
