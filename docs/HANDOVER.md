@@ -2,20 +2,25 @@
 
 Live resume document for any AI coding agent. Update it after every significant batch. No secrets here.
 
-Last updated: 2026-12-20 (session 2) by Claude Code. Session 1 took over from Cursor, which stopped when its credits ran out.
+Last updated: 2026-12-20 (session 3) by Claude Code. Session 1 took over from Cursor, which stopped when its credits ran out.
 
 ## Current objective
 
-Session 2 batch (owner request, 2026-12-20): protect data on the failing `D:` volume, make Rex and Glitch consistent from reference pictures, pace narration per scene, run every render through a persisted live EDL, raise creative quality (transitions, camera, sound), and deliver a 45 to 60 s short plus a Random Rooms episode for manual review. Scope stays CP2-D14: local only, no paid APIs, no push, deploy or publishing, no automatic keyframe approval.
+Session 3 (owner request, 2026-12-20): the owner watched the session 2 short and found it technically fine but **not creatively acceptable**. Phases in priority order: (1) data safety on the corrupted `D:` volume, (2) usability: an in-app media library with player, gallery, folder/path/download/ZIP actions and clear draft/approved/exported status, (3) a reusable creative workflow (hook variants, script validation, safety and claim checks, shot-level prompts, image defect rejection, consistency, dynamic editing, caption emphasis, beat-matched sound, multiple content styles), (4) a creative quality gate separate from technical QC, with evidence and no virality claims, plus targeted regeneration, (5) better Random Rooms characters and comedy, (6) three showcase videos with script, storyboard, EDL, quality report, MP4 and publishing pack, playable in the dashboard. Owner acceptance is not claimed until the owner watches them.
+
+Previous, session 2: protect data on the failing `D:` volume, make Rex and Glitch consistent from reference pictures, pace narration per scene, run every render through a persisted live EDL, raise creative quality (transitions, camera, sound), and deliver a 45 to 60 s short plus a Random Rooms episode for manual review. Scope stays CP2-D14: local only, no paid APIs, no push, deploy or publishing, no automatic keyframe approval.
 
 ## STORAGE WARNING: read first
 
-`chkdsk D:` (read-only, 2026-12-20, 70 min) found **corruption in files and directories and in the volume bitmap**, 0 KB in bad sectors. Windows reports the volume as `Warning` / "Full Repair Needed" and the dirty bit is set. A corrupt bitmap means new writes can land on clusters that belong to existing files. `D:` also holds about 773 GB in 4.96 million files outside CreatorPilot.
+`chkdsk D:` (read-only, session 2, 70 min) found **corruption in files and directories and in the volume bitmap**, 0 KB in bad sectors. Windows reports `Warning` / "Full Repair Needed". A corrupt bitmap means new writes can land on clusters that belong to existing files.
 
-- Since this was found, new media, image caches and new models are written to **`C:/CreatorPilot-Staging`** (`media`, `cache/openvino`, `models/segmentation`, `logs`). Models already on `D:` are only read. `.env` was not changed; the staging root is passed per command (see `docs/ai/ENGINEERING_COMMANDS.md`).
-- Irreplaceable CreatorPilot data is backed up and checksum-verified at `C:/CreatorPilot-SafetyBackup/2026-12-20` (database dump, 254/254 media files). That is the same laptop; an off-machine copy is still needed.
-- Still writing to `D:`: the Kokoro (8880) and alignment (8091) sidecars append logs to `D:/CreatorPilot-Storage/logs`; they were not started by Claude Code and were left running.
-- Owner decision needed: back up the rest of `D:` to another healthy drive, then run `chkdsk D: /f` (needs every process using `D:` stopped: Ollama, the Python sidecars, the app). After repair, move `C:/CreatorPilot-Staging/media` into `D:/CreatorPilot-Storage/media`, update the stored paths (they are absolute), and move `models/segmentation` and `cache/openvino` back.
+**Repair is BLOCKED (session 3).** The owner authorized `chkdsk D: /f` only after a verified backup of *all* important data on `D:`, including non-CreatorPilot files, on healthy storage, and said to stop and report if no such storage exists. `D:` holds about 773 GB in 4.96 million files (folders such as `Najibullah`, `New Data Najeeb`, `Data - Najeeb's PC`, `Mohit's Data`, `Rishabh Raj`, `Gunjan`, `FOUND.000/001`, `ssc22_backup.zip`, `CreatorPilot-Storage`). The only other drive is `C:` with about 16 GB free. **Owner action: attach a healthy drive with at least 800 GB free.** Then: copy everything with `robocopy D:\ <target> /E /COPY:DT /R:1 /W:1 /XJ /LOG:<log>` (read-only on `D:`), verify counts and sizes (and hashes for the important folders), stop every `D:` reader (Ollama, sidecars, app), and only then run `chkdsk D: /f`. No repair was run and nothing on `D:` was deleted or overwritten.
+
+What is protected now:
+- CreatorPilot database dump and media checksum-verified at `C:/CreatorPilot-SafetyBackup/2026-12-20` (254/254 files). Same laptop, so an off-machine copy is still needed.
+- **No CreatorPilot process writes to `D:` any more.** `.env` (backed up first to `C:/CreatorPilot-SafetyBackup/env-before-staging.bak`) now sets `MEDIA_ROOT`, `OUTPUT_ROOT`, `CACHE_ROOT` and `CREATORPILOT_WRITE_ROOT` under `C:/CreatorPilot-Staging`, `BACKUP_ROOT` under `C:/CreatorPilot-SafetyBackup/current`, and `MEDIA_READ_ROOTS=D:/CreatorPilot-Storage/media` so old media stays playable read-only. `CREATORPILOT_STORAGE_ROOT` stays on `D:` because models are read from there.
+- The Kokoro, alignment and image sidecars were stopped (they wrote logs and bytecode to `D:`) and restarted by `scripts/start-sidecars.ps1` in write-root mode: logs to `C:/CreatorPilot-Staging/logs`, `PYTHONDONTWRITEBYTECODE=1`, `HF_HUB_OFFLINE=1`, image cache and U2-Net under the write root. Ollama only reads models from `D:` and was left running.
+- After repair: move `C:/CreatorPilot-Staging/media` into `D:/CreatorPilot-Storage/media`, update stored absolute paths, restore `.env` from the backup, and move `models/segmentation` and `cache/openvino` back.
 
 ## Where Cursor stopped
 
@@ -29,7 +34,7 @@ Cursor's last commit is `655b61c` ("latest imple", 2026-12-20 12:34 +0530). It a
 ## Workstation
 
 - Dell Latitude 7420, Windows 11 Pro, Intel Iris Xe (shared memory), 16 GB RAM. Free RAM is often 1 to 3 GB while sidecars run.
-- `C:` about 23 GB free after staging (`C:/CreatorPilot-Staging` about 1.9 GB, safety backup under `C:/CreatorPilot-SafetyBackup`). External `D:` One Touch, exFAT, 1.8 TB, about 1 TB free, volume corrupted (see STORAGE WARNING). Do not format it.
+- `C:` about 16 GB free (session 3) after staging (`C:/CreatorPilot-Staging` about 1.9 GB, safety backup under `C:/CreatorPilot-SafetyBackup`). External `D:` One Touch, exFAT, 1.8 TB, about 1 TB free, volume corrupted (see STORAGE WARNING). Do not format it.
 - PostgreSQL 15 service `postgresql-x64-15` running. Application database `creatorpilot`.
 
 ## Installed providers and models (verified 2026-12-20)
@@ -50,9 +55,9 @@ All weights are on `D:/CreatorPilot-Storage`. No partial downloads were found.
 
 ## Active configuration (keys only, values in `.env`)
 
-`LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b`, `OLLAMA_EMBED_ENABLED=true`, `LOCAL_TTS_ENABLED=true` (Kokoro 8880), `LOCAL_ALIGN_ENABLED=true` (8091), `LOCAL_IMAGE_ENABLED=true` (8092, `LOCAL_IMAGE_DEVICE=GPU`, `LOCAL_IMAGE_STEPS=4`), `RENDER_ENABLED=true`, `COMFYUI_ENABLED=false`, `RUNPOD_ENABLED=false`, `ALLOW_PAID_AI=false`, `ALLOW_CLOUD_AI=false`, `YOUTUBE_PUBLISH_ENABLED=false`, `CONTENT_QUALITY_PROFILE=lightweight_local`, `CREATORPILOT_STORAGE_ROOT`, `MEDIA_GENERATION_PROVIDER=openvino-local` (Random Rooms keyframes from the local sidecar; was `comfyui` with ComfyUI disabled), `MEDIA_ROOT`, `MODEL_STORAGE_ROOT`, `BACKUP_ROOT`, `HF_HOME`, `TORCH_HOME`, `OLLAMA_MODELS` all under `D:/CreatorPilot-Storage`.
+`LLM_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b`, `OLLAMA_EMBED_ENABLED=true`, `LOCAL_TTS_ENABLED=true` (Kokoro 8880), `LOCAL_ALIGN_ENABLED=true` (8091), `LOCAL_IMAGE_ENABLED=true` (8092, `LOCAL_IMAGE_DEVICE=GPU`, `LOCAL_IMAGE_STEPS=4`), `RENDER_ENABLED=true`, `COMFYUI_ENABLED=false`, `RUNPOD_ENABLED=false`, `ALLOW_PAID_AI=false`, `ALLOW_CLOUD_AI=false`, `YOUTUBE_PUBLISH_ENABLED=false`, `CONTENT_QUALITY_PROFILE=lightweight_local`, `CREATORPILOT_WRITE_ROOT`, `MEDIA_READ_ROOTS` (session 3 staging, see STORAGE WARNING), `CREATORPILOT_STORAGE_ROOT`, `MEDIA_GENERATION_PROVIDER=openvino-local` (Random Rooms keyframes from the local sidecar; was `comfyui` with ComfyUI disabled), `MEDIA_ROOT`, `MODEL_STORAGE_ROOT`, `BACKUP_ROOT`, `HF_HOME`, `TORCH_HOME`, `OLLAMA_MODELS` all under `D:/CreatorPilot-Storage`.
 
-Start everything: `npm run local:start` (app on http://localhost:3132). Sidecars only: `scripts/start-sidecars.ps1`.
+Start everything: `npm run local:start` (app on http://localhost:3132). **Generated videos: http://localhost:3132/library** (also "Media Library" in the cockpit nav and "Watch generated videos" on the dashboard). Sidecars only: `scripts/start-sidecars.ps1`.
 
 ## Completed requirements
 
@@ -71,6 +76,7 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 - 2026-12-20 session 2: typecheck PASS, lint 0 errors / 7 warnings, `npm test` 353 passed, 11 skipped (87 files passed, 3 skipped). `npm run build` PASS with the known Turbopack tracing warnings.
 - **45 to 60 s short for review:** project `cmxvdsrh00008wcyzrcnbvdmb` ("The night the neighborhood generator failed"), render `cmxvmy499000108yzmh2egold`, 49.6 s, 720x1280, file `C:/CreatorPilot-Staging/media/projects/cmxvdsrh00008wcyzrcnbvdmb/renders/cmxvdw2hg000c6wyzgchzx5m6/short/final.mp4`. Every measured check PASS: -14.3 LUFS, -1.4 dBTP, black/silence/freeze 0. Five AI scene pictures, Kokoro voice, measured karaoke captions (35 lines, 9 above 17 chars/s, peak 20.3). EDL `cmxvmy3zu000008yzijblkbk4` v1 stored, 10 clips, 18 capabilities applied. No scene needed re-voicing (all read at 13.7 to 16.6 chars/s).
 - **Random Rooms review draft:** `RR_EP_0002` "Quiet Tea Evening", `C:/CreatorPilot-Staging/media/random-rooms/random-rooms/episodes/RR_EP_0002/review/2026-12-20T09-36-03-503Z/review.mp4` with `review.json` and `edl.json`. 15.3 s, every measured check PASS, measured captions, watermark "REVIEW DRAFT - keyframes not approved". Built from reference-guided keyframes `cmxvnf4s80001cwyzkwyib7jk`, `cmxvng30r0003cwyztubfutgd`, `cmxvnh2as0005cwyzuxsc2iav`, `cmxvnhz7k0007cwyz8r6lzn63` (all READY, not approved) and voices recast to Rex `am_puck`, Glitch `bf_emma`. Reference candidates (READY, not primary): Rex `cmxvn2byw00007cyzavj6o1ja`, `cmxvn2nea00017cyzr7cawanf`, `cmxvn2yqk00027cyz1zc0t059`; Glitch `cmxvn3aof00037cyzb8yensbc`, `cmxvn3mnm00047cyzfxod501l`, `cmxvn3xsm00057cyzsbum5uv6`. An earlier run of the same script (before U2-Net) left four more READY keyframes and voices; they are superseded, not deleted.
+- 2026-12-20 session 3, media library batch: typecheck PASS, lint 0 errors / 7 warnings, `npm test` 359 passed, 11 skipped (88 files), `npm run build` PASS. Live checks on the dev server: `/api/library` lists 13 videos across `C:` staging and read-only `D:` (all H.264 yuv420p + AAC with the index at the front, so browser-safe), Range request returns 206 with the right `content-range`, `C:/Windows/win.ini` and `..` traversal return 403, reveal outside the media roots and cross-origin POSTs are refused. Headless Edge screenshot of `/library` shows the player, filters and character gallery.
 - Live EDL smoke test on the earlier AI-image short (no DB writes): 33 s, all measured checks PASS after two fixes (see failed attempts).
 
 ## Failed attempts and causes
@@ -100,7 +106,9 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 5. DONE session 2: reference-guided Random Rooms keyframes (plate, U2-Net cutout composite, img2img 0.42) and local reference candidates.
 6. DONE session 2: adaptive narration pacing per scene (replaces a global 0.9 speed); format-aware caption chunking; short word budget.
 7. DONE session 2: creative pass: camera language per role, alternating camera moves, wide/tight cuts on long stills, hook punch-in and impact, slide and dissolve transitions with whooshes, original procedural music ducked under the voice, progress bar, distinct default character voices.
-8. OWNER: storage repair decision (see STORAGE WARNING).
+8. OWNER: attach a healthy drive of at least 800 GB so `D:` can be fully backed up and verified; repair is blocked until then (see STORAGE WARNING).
+8a. DONE session 3: centralized media library (`/library`, cockpit "Media Library"): in-app player (audio, seek via HTTP Range, fullscreen, speed), status badges (review draft / draft / approved / exported pack / showcase), filters, open containing folder (Explorer, validated path), copy path, download MP4, export ZIP through the existing handoff route, artifact links (script, storyboard, EDL, quality and creative reports, captions, publishing pack), playback compatibility check (ffprobe + MP4 `moov` before `mdat`), character look gallery with "Make primary" as an owner action.
+8b. NEXT session 3: Phase 3 creative workflow in `src/lib/creative/` (see Exact next action), Phase 4 creative gate, Phase 5 Random Rooms, Phase 6 three showcase videos.
 9. OWNER: in the Random Rooms cockpit, mark one Rex and one Glitch reference candidate primary (Rex candidate 2 matches the hoodie brief best; none matches "compact rounded"), then review the four READY keyframes. Approve or regenerate; nothing was approved.
 10. OWNER: watch the short and the review draft. The short's hook line is cut off in the script itself ("a sudden power…"); fix the script if wanted. The rice script (`cmxvd7uk70000wcyz1xxb625s`) suggests storing cooked rice in a paper bag, which is unsafe advice; it was not used.
 11. ENGINEERING: after a primary reference exists, regenerate `RR_EP_0002` keyframes and compare consistency (`npx tsx scripts/produce-random-rooms-review.ts RR_EP_0002`).
@@ -108,13 +116,15 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 
 ## Latest local Git checkpoint
 
-Session 2: `c61d648` backup, `954fc0c` reference-guided keyframes, `6785270` live EDL + pacing + sound, `da55961` framings, budget, review draft, `9e98069` U2-Net cutout, then a docs commit. Session 1: `ad00bfa`, `ed0dbe5`, `51ed072`, `0dac2bb`. Cursor's last: `655b61c`. Update this line after each batch.
+Session 3: `e2cc0fb` write-root staging for every write, then the media library commit. Session 2: `c61d648` backup, `954fc0c` reference-guided keyframes, `6785270` live EDL + pacing + sound, `da55961` framings, budget, review draft, `9e98069` U2-Net cutout, then a docs commit. Session 1: `ad00bfa`, `ed0dbe5`, `51ed072`, `0dac2bb`. Cursor's last: `655b61c`. Update this line after each batch.
 
 ## Exact next action
 
-Owner first: the storage decision and the reference primaries (tasks 8 and 9). Engineering, if `D:` is still unrepaired, keep passing the `C:/CreatorPilot-Staging` roots. Next engineering step is task 12: strengthen `characterSheetPrompt` in `src/lib/random-rooms/local-references.ts` with proportion words taken from the character's visual description (for Rex: small, rounded body, short legs, big round head), generate three new candidates per character, and compare them with the current ones before the owner picks primaries.
+Phase 3, reusable creative workflow. Create `src/lib/creative/` with: `script-lint.ts` (incomplete sentences, greetings, filler, irrelevant CTAs, unsafe-advice and unsupported-claim patterns, each finding with evidence), `hooks.ts` (several Ollama hook variants scored by rules: curiosity gap, concrete stakes, length, no greeting; pick the best), `styles.ts` (original content styles: story, explainer/curiosity, comedy; each with pacing, caption, camera, music and transition defaults), and `storyboard.ts` (shot-level prompts tied to narration lines). Wire them into `src/lib/production/standard-render.ts` before narration and image generation, write `script.md`, `storyboard.json`, `creative-report.json` and `publishing-pack.json` into the render folder (the library already shows them), then build the Phase 4 creative gate and the showcase videos. Write all new media under `C:/CreatorPilot-Staging` and watch free space on `C:` (about 16 GB, minimum 8).
 
-Runtime note (end of session 2): image sidecar running on 8092 with the staging roots (`CREATORPILOT_STORAGE_ROOT=C:/CreatorPilot-Staging`, model read from `D:`), model unloaded when idle. Kokoro 8880, alignment 8091 and Ollama 11434 were running from before. The app on 3132 was not running.
+Runtime note (session 3): dev server `npx next dev -p 3132` started by Claude Code (log `C:/CreatorPilot-Staging/logs/next-dev.log`); Kokoro 8880, alignment 8091 and image 8092 started by `scripts/start-sidecars.ps1` in write-root mode; Ollama 11434 from before.
+
+Previous next action (session 2, done in part): strengthen `characterSheetPrompt` for Rex (compact, rounded) and generate new candidates. Folded into Phase 5.
 
 Previous next action (done): pending task 3. Read `src/lib/random-rooms/production-service.ts` and the keyframe/media generation path (`MEDIA_GENERATION_PROVIDER`, ComfyUI provider) and add an `openvino-local` image provider that calls `src/lib/image/local-image.ts`. Keep the image sidecar out of RAM while Kokoro runs (generate keyframes, unload, then voice).
 

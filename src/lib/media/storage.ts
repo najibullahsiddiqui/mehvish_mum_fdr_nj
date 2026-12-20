@@ -9,6 +9,15 @@ export function getMediaRoot(env: MediaEnv = process.env) {
   return path.resolve(env.MEDIA_ROOT?.trim() || "outputs");
 }
 
+/**
+ * Every root media may be read from: MEDIA_ROOT (where new media is written) first, then the
+ * read-only MEDIA_READ_ROOTS (";"-separated), for example the external volume while it awaits repair.
+ */
+export function getMediaRoots(env: MediaEnv = process.env) {
+  const extra = (env.MEDIA_READ_ROOTS ?? "").split(";").map((item) => item.trim()).filter(Boolean).map((item) => path.resolve(item));
+  return [...new Set([getMediaRoot(env), ...extra])];
+}
+
 export function safeMediaSegment(value: string, fallback = "item") {
   const cleaned = value.trim().replace(SEGMENT_PATTERN, "-").replace(/^-+|-+$/g, "").slice(0, 96);
   return cleaned || fallback;

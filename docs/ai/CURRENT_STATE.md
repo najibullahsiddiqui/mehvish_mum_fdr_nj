@@ -52,6 +52,7 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Image-to-video, Wan, LTX-Video, and lip sync are not practical on Intel Iris Xe with 16 GB RAM.
 - Caption word timing is measured only while the alignment sidecar is running.
 - The old EDL compiler is retired; renders use the live EDL executor.
+- Session 3: a media library at `/library` (and cockpit "Media Library") lists every generated video from staging and read-only `D:` with an in-app player, status (review draft, draft, approved, exported, showcase), folder, path, download and ZIP actions, artifact links, a browser playback check, and the character look gallery.
 - P1 features are partial. P2 and P3 premium adapters are off by default.
 - Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. None of this verification is owner acceptance.
 
@@ -60,7 +61,7 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Cinematic image and video generation need a discrete GPU this laptop does not have.
 - Free RAM often falls near 1 GB while the studio, Kokoro, and alignment sidecars are running. Heavy jobs must stay sequential.
 - Random Rooms character consistency depends on the owner choosing primary references; LCM Dreamshaper has no identity conditioning, so drift remains.
-- The `D:` volume needs repair before new data is written to it.
+- The `D:` volume needs repair. Repair is blocked until a healthy drive of at least 800 GB exists for a full verified backup (owner condition). All CreatorPilot writes now go to `C:/CreatorPilot-Staging`; `D:` is read only (models, older media).
 
 ## Priority
 

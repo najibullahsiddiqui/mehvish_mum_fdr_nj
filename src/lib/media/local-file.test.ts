@@ -24,6 +24,11 @@ describe("media file containment", () => {
     const file = join(root, "asset.png");
     await expect(resolveExistingMediaFile(file, { MEDIA_ROOT: root })).resolves.toBe(await realpath(file));
   });
+  it("reads from extra read-only roots but still refuses anything outside every root", async () => {
+    const env = { MEDIA_ROOT: root, MEDIA_READ_ROOTS: `${outside};` };
+    await expect(resolveExistingMediaFile(join(outside, "private.txt"), env)).resolves.toBe(await realpath(join(outside, "private.txt")));
+    await expect(resolveExistingMediaFile(join(workspace, "elsewhere.txt"), env)).rejects.toMatchObject({ status: 403 });
+  });
   it("rejects sibling paths, directories and missing files", async () => {
     const env = { MEDIA_ROOT: root };
     await expect(resolveExistingMediaFile(join(outside, "private.txt"), env)).rejects.toMatchObject({ status: 403 });

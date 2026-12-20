@@ -1,17 +1,18 @@
 "use client";
 
-import { BarChart3, Bot, ChevronRight, Clapperboard, Home, Lightbulb, Settings2, Sparkles, Wrench } from "lucide-react";
+import { BarChart3, Bot, ChevronRight, Clapperboard, Film, Home, Lightbulb, Settings2, Sparkles, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChannelAccounts } from "@/components/ChannelAccounts";
 import { ChannelBrain } from "@/components/ChannelBrain";
 import { ChannelWorkflows } from "@/components/ChannelWorkflows";
 import { CreatorDashboard } from "@/components/CreatorDashboard";
+import { MediaLibrary } from "@/components/MediaLibrary";
 import { ChannelAnalyticsPanel, ChannelDiscoveryPanel, CreativeDirectorPanel, LocalHealthPanel } from "@/components/LocalStudioPanels";
 import { RandomRoomsStudio } from "@/components/random-rooms/RandomRoomsStudio";
 import type { ApiResponse, DashboardData, RandomRoomsEpisode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Workspace = "overview" | "random-rooms" | "creator-tools";
+type Workspace = "overview" | "library" | "random-rooms" | "creator-tools";
 
 async function fetchDashboard(channelId?: string | null) {
   const query = channelId ? `?channelId=${encodeURIComponent(channelId)}` : "";
@@ -51,6 +52,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
 
   const nav = [
     { key: "overview" as const, label: "Dashboard", icon: Home },
+    { key: "library" as const, label: "Media Library", icon: Film },
     { key: "random-rooms" as const, label: "Random Rooms", icon: Bot },
     { key: "creator-tools" as const, label: "Creator Tools", icon: Wrench },
   ];
@@ -71,7 +73,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
         <main className="min-w-0 flex-1">
           <header className="sticky top-0 z-30 border-b border-stone-200 bg-[#f6f5f2]/95 px-4 py-3 backdrop-blur md:px-6 lg:px-8">
             <div className="flex items-center justify-between gap-4">
-              <div><div className="text-xs font-black uppercase tracking-[0.16em] text-stone-400">CreatorPilot Personal</div><h1 className="text-lg font-black">{workspace === "overview" ? "Production Dashboard" : workspace === "random-rooms" ? "Random Rooms" : "Creator Tools"}</h1></div>
+              <div><div className="text-xs font-black uppercase tracking-[0.16em] text-stone-400">CreatorPilot Personal</div><h1 className="text-lg font-black">{workspace === "overview" ? "Production Dashboard" : workspace === "library" ? "Media Library" : workspace === "random-rooms" ? "Random Rooms" : "Creator Tools"}</h1></div>
               <div className="flex items-center gap-2">
                 <label className="sr-only" htmlFor="active-channel">Active channel</label>
                 <select id="active-channel" className="h-9 max-w-48 rounded-lg border border-stone-200 bg-white px-2 text-xs font-black" value={dashboard.channel?.id || ""} onChange={(event) => void switchChannel(event.target.value)}>
@@ -87,7 +89,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
               <div className="mx-auto max-w-7xl space-y-6">
                 <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-stone-950 via-slate-950 to-fuchsia-950 p-6 text-white shadow-xl shadow-stone-200/50 lg:p-8">
                   <div className="grid gap-6 lg:grid-cols-[1.25fr_.75fr] lg:items-center">
-                    <div><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-fuchsia-200"><Bot className="h-4 w-4" /> Random Rooms Production</div><h2 className="max-w-3xl text-3xl font-black tracking-tight lg:text-4xl">One episode. One clear path. No guessing what comes next.</h2><p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-stone-300">Plan → Voice → Keyframes → Video → Render → Review → Export → Analyze. The cockpit keeps the next required action visible and later stages gated.</p></div>
+                    <div><button onClick={() => setWorkspace("library")} className="mb-4 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-black text-stone-950"><Film className="h-4 w-4" />Watch generated videos</button><div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-fuchsia-200"><Bot className="h-4 w-4" /> Random Rooms Production</div><h2 className="max-w-3xl text-3xl font-black tracking-tight lg:text-4xl">One episode. One clear path. No guessing what comes next.</h2><p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-stone-300">Plan → Voice → Keyframes → Video → Render → Review → Export → Analyze. The cockpit keeps the next required action visible and later stages gated.</p></div>
                     <button onClick={() => setWorkspace("random-rooms")} className="group rounded-2xl border border-white/10 bg-white/10 p-5 text-left transition hover:bg-white/15"><div className="text-xs font-black uppercase tracking-wider text-stone-400">Primary action</div><div className="mt-2 flex items-center justify-between gap-3"><span className="text-xl font-black">{currentEpisode ? "Continue episode" : "Create first episode"}</span><ChevronRight className="h-5 w-5 transition group-hover:translate-x-1" /></div><div className="mt-1 text-sm font-medium text-stone-300">{currentEpisode ? `${currentEpisode.code} · ${currentEpisode.title}` : "Open Random Rooms Studio"}</div></button>
                   </div>
                 </section>
@@ -111,6 +113,8 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
                   <div className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm lg:p-6"><h3 className="flex items-center gap-2 font-black"><BarChart3 className="h-4 w-4" /> System readiness</h3><div className="mt-5 space-y-3 text-sm">{dashboard.providerStatus.providers.map((provider) => <div key={provider.providerId} className="flex items-center justify-between gap-3"><span className="font-bold text-stone-600">{provider.provider}</span><span className={cn("rounded-full px-2 py-1 text-[10px] font-black", provider.available === true ? "bg-emerald-50 text-emerald-700" : provider.configured ? "bg-amber-50 text-amber-700" : "bg-stone-100 text-stone-500")}>{provider.available === true ? "READY" : provider.configured ? "CONFIGURED" : "OFF"}</span></div>)}</div></div>
                 </section>
               </div>
+            ) : workspace === "library" ? (
+              <div className="mx-auto max-w-7xl"><MediaLibrary /></div>
             ) : workspace === "random-rooms" ? (
               <div className="mx-auto max-w-7xl"><RandomRoomsStudio randomRooms={dashboard.randomRooms} onRefresh={refresh} /></div>
             ) : (
