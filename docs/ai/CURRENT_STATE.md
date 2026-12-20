@@ -37,12 +37,21 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Voice jobs now record provider `local-tts`, which the lease reaper and reconciliation expect. Since `23e515d` they recorded `local-speech`, so a crashed voice job would have stayed active forever.
 - `npm test` 321 passed, 11 skipped. Isolated `cp2_sql` tests 9 passed.
 
+## Verified 2026-12-20 session 2 (Claude Code)
+
+- `D:` volume: read-only `chkdsk` found file, directory and volume-bitmap corruption, 0 bad sectors. New media, caches and the segmentation model went to `C:/CreatorPilot-Staging`; CreatorPilot data is backed up and checksum-verified at `C:/CreatorPilot-SafetyBackup/2026-12-20`. Repair awaits the owner.
+- Live EDL engine renders every standard project and Random Rooms episode; the EDL is validated, stored in `EditDecisionList`, written as `edl.json`, and linked from the manifest. It applies camera moves, wide/tight cuts, crossfades with whooshes, hook punch-in and impact, titles, progress bar, original procedural music ducked under the voice, captions and two-pass loudness.
+- Narration pacing is decided per scene (re-voice once, only if faster than target, floor 0.85).
+- Random Rooms keyframes are reference-guided (room plate, U2-Net cutout composite, img2img 0.42) from local reference candidates. Characters without a voice get default casting (Rex `am_puck`, Glitch `bf_emma`).
+- 49.6 s short render `cmxvmy499000108yzmh2egold` for project `cmxvdsrh00008wcyzrcnbvdmb`: every measured check PASS (-14.3 LUFS). `RR_EP_0002` review animatic (watermarked, no assets created): every measured check PASS. Nothing approved.
+- `npm test` 353 passed, 11 skipped. Typecheck PASS. Lint 0 errors, 7 warnings. Build PASS.
+
 ## Not complete
 
-- ComfyUI is not running. Standard renders use the local OpenVINO image sidecar when it is running. Random Rooms pictures are still local motion cards, not AI images.
+- ComfyUI is not running. Standard renders and Random Rooms keyframes use the local OpenVINO image sidecar when it is running. Random Rooms clips are FFmpeg motion over an approved keyframe, not image-to-video.
 - Image-to-video, Wan, LTX-Video, and lip sync are not practical on Intel Iris Xe with 16 GB RAM.
 - Caption word timing is measured only while the alignment sidecar is running.
-- The EDL compiler is retired as a render path. Renders use `buildRenderTimeline`.
+- The old EDL compiler is retired; renders use the live EDL executor.
 - P1 features are partial. P2 and P3 premium adapters are off by default.
 - Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. None of this verification is owner acceptance.
 
@@ -50,7 +59,8 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 
 - Cinematic image and video generation need a discrete GPU this laptop does not have.
 - Free RAM often falls near 1 GB while the studio, Kokoro, and alignment sidecars are running. Heavy jobs must stay sequential.
-- Random Rooms keyframes are not reference-guided. Character consistency across shots is weak.
+- Random Rooms character consistency depends on the owner choosing primary references; LCM Dreamshaper has no identity conditioning, so drift remains.
+- The `D:` volume needs repair before new data is written to it.
 
 ## Priority
 

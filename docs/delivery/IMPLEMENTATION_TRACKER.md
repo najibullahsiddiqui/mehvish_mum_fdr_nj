@@ -23,6 +23,8 @@ Batch 2 (CP2-04/CP2-05): local AI image generation is active through an OpenVINO
 
 Batch 3 (CP2-05): Random Rooms `MEDIA_GENERATION_PROVIDER=openvino-local`. Keyframes come from the local image sidecar under the existing shot lock and job claim. Shot clips are labeled FFmpeg keyframe motion, not image-to-video. One real `READY` keyframe exists for `RR_EP_0002` and awaits owner review. Fixed voice jobs recorded as `local-speech`, which the lease reaper never matched. `npm test` 321 passed, 11 skipped; `cp2_sql` 9 passed. Not owner-accepted.
 
+Session 2 (CP2-04/05/06/09, 2026-12-20): read-only `chkdsk D:` found file, directory and volume-bitmap corruption (0 bad sectors); new media now goes to `C:/CreatorPilot-Staging` until the owner repairs the volume, and CreatorPilot data is backed up and checksum-verified on `C:`. Every render now runs through a validated, persisted live EDL (`src/lib/edit/live.ts`): camera moves, cuts and crossfades, hook punch-in, titles, progress bar, original procedural music ducked under the voice, whoosh and impact effects, captions and two-pass loudness. Narration speed adapts per scene. Random Rooms keyframes are reference-guided (plate, U2-Net cutout composite, img2img) from local reference candidates; nothing is approved automatically. Review deliverables: 49.6 s short render `cmxvmy499000108yzmh2egold` (all measured checks PASS, -14.3 LUFS, EDL `cmxvmy3zu000008yzijblkbk4`) and a watermarked `RR_EP_0002` review animatic (15.3 s, all measured checks PASS). `npm test` 353 passed, 11 skipped; lint 0 errors; build PASS. Not owner-accepted.
+
 ## Local verification · 19 December 2026 (not owner-accepted)
 
 Evidence is from this workstation on 2026-12-19 against the working tree after the knowledge-reconciliation changes. Historical 18 December counts below are unchanged. No phase is marked owner-accepted.
@@ -48,7 +50,7 @@ Evidence is from the current local repo and Vitest/typecheck/build runs on this 
 | P0-1 Real LLM roles | PARTIAL | `src/lib/ai/llm-roles.ts`, `resolveLLMProviderId` defaults to Ollama when `OLLAMA_MODEL` is set; mock banner in `CreatorDashboard` and Creative Director API; genuine generation blocked without Ollama on this PC |
 | P0-2 Retention script engine | DONE (local) | `src/lib/script/*`, workflow persists `ScriptDraft` / `ScriptCritique`, Vitest `lints.test.ts`, `critic.test.ts` |
 | P0-3 Word-timed captions | PARTIAL | `src/lib/captions/ass.ts`, `align.ts`; approximate default; measured only with optional `LOCAL_ALIGN_URL` |
-| P0-4 EDL compiler | PARTIAL | `src/lib/edit/edl.ts`, `compile.ts`, `templates/explainer-short.json`; unit tests; standard render still uses timeline concat until EDL wired per project |
+| P0-4 EDL compiler | DONE (local, 2026-12-20) | Live executor `src/lib/edit/live.ts` renders standard projects and Random Rooms episodes from a validated EDL; EDL persisted to `EditDecisionList` and `edl.json`; `compile.ts` retired. Not owner-accepted |
 | P0-5 Voice router | DONE (local) | `src/lib/voice/router.ts`, `synthesize.ts` delegates; Windows speech fallback; Hindi fails closed |
 | P0-6 Measured QC | PARTIAL | `src/lib/quality/measure.ts` integrated in `verify-media.ts`; loudness/black/silence/freeze probes when FFmpeg runs |
 | P0-7 Rights + motion cards | PARTIAL | `AssetLicense` model, `assets/license.ts`, `motion-cards.ts` SVG snapshots; stock/Pexels adapter not enabled |

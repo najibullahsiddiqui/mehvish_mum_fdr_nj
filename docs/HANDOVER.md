@@ -2,11 +2,20 @@
 
 Live resume document for any AI coding agent. Update it after every significant batch. No secrets here.
 
-Last updated: 2026-12-20 by Claude Code (took over from Cursor, which stopped when its credits ran out).
+Last updated: 2026-12-20 (session 2) by Claude Code. Session 1 took over from Cursor, which stopped when its credits ran out.
 
 ## Current objective
 
-Finish the owner-authorized new-workstation setup and local AI activation for the CreatorPilot local studio (scope CP2-D14), then close the measured-quality gaps on real local renders. Free local software and model downloads are authorized. Paid APIs, push, deploy, and publishing are not.
+Session 2 batch (owner request, 2026-12-20): protect data on the failing `D:` volume, make Rex and Glitch consistent from reference pictures, pace narration per scene, run every render through a persisted live EDL, raise creative quality (transitions, camera, sound), and deliver a 45 to 60 s short plus a Random Rooms episode for manual review. Scope stays CP2-D14: local only, no paid APIs, no push, deploy or publishing, no automatic keyframe approval.
+
+## STORAGE WARNING: read first
+
+`chkdsk D:` (read-only, 2026-12-20, 70 min) found **corruption in files and directories and in the volume bitmap**, 0 KB in bad sectors. Windows reports the volume as `Warning` / "Full Repair Needed" and the dirty bit is set. A corrupt bitmap means new writes can land on clusters that belong to existing files. `D:` also holds about 773 GB in 4.96 million files outside CreatorPilot.
+
+- Since this was found, new media, image caches and new models are written to **`C:/CreatorPilot-Staging`** (`media`, `cache/openvino`, `models/segmentation`, `logs`). Models already on `D:` are only read. `.env` was not changed; the staging root is passed per command (see `docs/ai/ENGINEERING_COMMANDS.md`).
+- Irreplaceable CreatorPilot data is backed up and checksum-verified at `C:/CreatorPilot-SafetyBackup/2026-12-20` (database dump, 254/254 media files). That is the same laptop; an off-machine copy is still needed.
+- Still writing to `D:`: the Kokoro (8880) and alignment (8091) sidecars append logs to `D:/CreatorPilot-Storage/logs`; they were not started by Claude Code and were left running.
+- Owner decision needed: back up the rest of `D:` to another healthy drive, then run `chkdsk D: /f` (needs every process using `D:` stopped: Ollama, the Python sidecars, the app). After repair, move `C:/CreatorPilot-Staging/media` into `D:/CreatorPilot-Storage/media`, update the stored paths (they are absolute), and move `models/segmentation` and `cache/openvino` back.
 
 ## Where Cursor stopped
 
@@ -20,7 +29,7 @@ Cursor's last commit is `655b61c` ("latest imple", 2026-12-20 12:34 +0530). It a
 ## Workstation
 
 - Dell Latitude 7420, Windows 11 Pro, Intel Iris Xe (shared memory), 16 GB RAM. Free RAM is often 1 to 3 GB while sidecars run.
-- `C:` about 29 GB free. External `D:` One Touch, exFAT, 1.8 TB, about 1 TB free. Windows reported the `D:` volume health as `Warning` on 2026-12-20 (earlier `Healthy`). Do not format it. Back up important outputs.
+- `C:` about 23 GB free after staging (`C:/CreatorPilot-Staging` about 1.9 GB, safety backup under `C:/CreatorPilot-SafetyBackup`). External `D:` One Touch, exFAT, 1.8 TB, about 1 TB free, volume corrupted (see STORAGE WARNING). Do not format it.
 - PostgreSQL 15 service `postgresql-x64-15` running. Application database `creatorpilot`.
 
 ## Installed providers and models (verified 2026-12-20)
@@ -36,7 +45,8 @@ All weights are on `D:/CreatorPilot-Storage`. No partial downloads were found.
 | TTS last resort | Windows speech `scripts/windows-speech.ps1` | System voices | Working |
 | Alignment | faster-whisper sidecar `scripts/sidecars/align_server.py` | `Systran/faster-whisper-base` | Working, port 8091 |
 | Render | FFmpeg 9.1 (WinGet Gyan) | — | Working |
-| Image generation | OpenVINO GenAI 2026.5.1 sidecar `scripts/sidecars/image_server.py` (telemetry opted out) | `OpenVINO/LCM_Dreamshaper_v7-int8-ov` (MIT, 2.3 GB) in `models/image/`, compiled-kernel cache 1.6 GB in `cache/openvino/` | Working, port 8092, Iris Xe GPU, about 10 s per warm 512x896 image |
+| Image generation | OpenVINO GenAI 2026.5.1 sidecar `scripts/sidecars/image_server.py` (telemetry opted out) | `OpenVINO/LCM_Dreamshaper_v7-int8-ov` (MIT, 2.3 GB) in `models/image/` on `D:`; text-to-image, img2img and composite share one set of weights | Working, port 8092, Iris Xe GPU, about 10 s per warm 512x896 image, 28 s warm img2img |
+| Character cutout | U2-Net ONNX (`u2net.onnx`, Apache-2.0, 176 MB, MD5 `60024c5c889badc19c04ad937298a77b` matches rembg's published hash), run by the image sidecar on CPU onnxruntime 1.32 | `C:/CreatorPilot-Staging/models/segmentation/u2net/` (move to `D:` after repair) | Working, about 0.5 s per cutout |
 
 ## Active configuration (keys only, values in `.env`)
 
@@ -58,6 +68,10 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 - Image sidecar benchmark on Iris Xe GPU at 512x896, 4 steps: first-ever call 203 s (kernel compile), cached cold load + image 28 s, warm image 9.5 s. Free RAM with model loaded about 3.4 GB after Ollama unload.
 - Real render with AI pictures: QC copy `cmxvk95x9000050yz6lx38mbm`, 6/6 scene images on GPU (71 s), total 139 s, all measured checks PASS (-15.0 LUFS, -1.4 dBTP).
 - Real renders after batch 1 (`scripts/qc-verify-render.ts`): short `cmxvjmoi70000xoyzp1oc3m2m` PASS all measured checks at -14.7 LUFS; long `cmxvjos9a0000noyz84dmulp0` PASS at -14.8 LUFS, 148 s; short `cmxvjtqtk0000xkyzzsb7hn8x` PASS with burned karaoke ASS (24 lines, 10 above 17 chars/s, reported).
+- 2026-12-20 session 2: typecheck PASS, lint 0 errors / 7 warnings, `npm test` 353 passed, 11 skipped (87 files passed, 3 skipped). `npm run build` PASS with the known Turbopack tracing warnings.
+- **45 to 60 s short for review:** project `cmxvdsrh00008wcyzrcnbvdmb` ("The night the neighborhood generator failed"), render `cmxvmy499000108yzmh2egold`, 49.6 s, 720x1280, file `C:/CreatorPilot-Staging/media/projects/cmxvdsrh00008wcyzrcnbvdmb/renders/cmxvdw2hg000c6wyzgchzx5m6/short/final.mp4`. Every measured check PASS: -14.3 LUFS, -1.4 dBTP, black/silence/freeze 0. Five AI scene pictures, Kokoro voice, measured karaoke captions (35 lines, 9 above 17 chars/s, peak 20.3). EDL `cmxvmy3zu000008yzijblkbk4` v1 stored, 10 clips, 18 capabilities applied. No scene needed re-voicing (all read at 13.7 to 16.6 chars/s).
+- **Random Rooms review draft:** `RR_EP_0002` "Quiet Tea Evening", `C:/CreatorPilot-Staging/media/random-rooms/random-rooms/episodes/RR_EP_0002/review/2026-12-20T09-36-03-503Z/review.mp4` with `review.json` and `edl.json`. 15.3 s, every measured check PASS, measured captions, watermark "REVIEW DRAFT - keyframes not approved". Built from reference-guided keyframes `cmxvnf4s80001cwyzkwyib7jk`, `cmxvng30r0003cwyztubfutgd`, `cmxvnh2as0005cwyzuxsc2iav`, `cmxvnhz7k0007cwyz8r6lzn63` (all READY, not approved) and voices recast to Rex `am_puck`, Glitch `bf_emma`. Reference candidates (READY, not primary): Rex `cmxvn2byw00007cyzavj6o1ja`, `cmxvn2nea00017cyzr7cawanf`, `cmxvn2yqk00027cyz1zc0t059`; Glitch `cmxvn3aof00037cyzb8yensbc`, `cmxvn3mnm00047cyzfxod501l`, `cmxvn3xsm00057cyzsbum5uv6`. An earlier run of the same script (before U2-Net) left four more READY keyframes and voices; they are superseded, not deleted.
+- Live EDL smoke test on the earlier AI-image short (no DB writes): 33 s, all measured checks PASS after two fixes (see failed attempts).
 
 ## Failed attempts and causes
 
@@ -71,26 +85,36 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 - Single-pass `loudnorm` landed at -15.3 LUFS on a short. A measured linear second pass now lands within -14 ±1.
 - Manifest validation failed when scene durations became fractional. Chapter offsets and duration are now rounded.
 - Measured QC on 2026-12-20 renders: `silence_segment` (8 gaps of 0.6 to 1.15 s at scene boundaries, caused by `ceil(spoken + 0.35)` scene padding), `freeze_segment` (static `color` + `drawtext` slides), and loudness (-25.5 LUFS against a -14 ±1 target, no normalization). Diagnosed by Claude Code on 2026-12-20 on project `cmxvdsrh00008wcyzrcnbvdmb`.
+- Session 2, live EDL: the music bed stopped when the last voice line ended because `sidechaincompress` ends with its key input, leaving 0.8 s of digital silence; the key is now padded to the full length. A long music fade-out after the last word also measured as dead air; the fade is now 0.5 s.
+- Session 2, live EDL: a hard cut followed by a crossfade failed ("First input link main timebase (1/1000000) do not match ... (1/30)"); every clip and cut now ends with `settb=1/fps`.
+- Session 2, the first in-place short failed because the drawtext font path in `standard-render.ts` lost one escape level (`C\:` instead of `C\\:` in source).
+- Session 2, reference keyframes: the colour key on reference sheets left background patches (sheets come back with gradient or dark backgrounds even when the prompt asks for flat gray) and img2img turned one patch into an extra grey robot. A gradient-following key leaked into grey bodies. Fixed with U2-Net segmentation.
+- Session 2, `safeMediaSegment` flattens `references/rex` into one folder named `references-rex`. Harmless, left as is.
 
 ## Pending tasks (in order)
 
-1. DONE 2026-12-20: standard render measured QC (see test results).
-2. DONE 2026-12-20: local OpenVINO image provider active for standard renders, provenance recorded, export disclosure added.
-3. DONE 2026-12-20: Random Rooms `openvino-local` provider for keyframes and keyframe-motion clips; cockpit unlocks both stages with honest labels.
-4. DONE 2026-12-20: EDL compiler retired as a render path (defects listed in `docs/ai/KNOWN_ISSUES.md`); code kept unwired.
-5. Owner review: approve or reject the `READY` local keyframe for `RR_EP_0002`, then generate its keyframe-motion clip from the cockpit and render the episode.
-6. Character consistency for local keyframes: an IP-Adapter or img2img pass with the character reference sheets is not available in OpenVINO GenAI `Text2ImagePipeline`. Evaluate `Image2ImagePipeline` with the primary character reference as init image.
-7. Slower Kokoro speed (for example 0.9) so fewer caption lines exceed 17 chars/s. Needs an owner decision because it lengthens videos.
+1. DONE 2026-12-20: standard render measured QC.
+2. DONE 2026-12-20: local OpenVINO image provider, provenance, export disclosure.
+3. DONE 2026-12-20: Random Rooms `openvino-local` keyframes and keyframe-motion clips.
+4. DONE session 2: live EDL engine for standard renders and Random Rooms episodes, EDL persisted (`EditDecisionList` + `edl.json` + manifest `edit`). The old compiler stays retired.
+5. DONE session 2: reference-guided Random Rooms keyframes (plate, U2-Net cutout composite, img2img 0.42) and local reference candidates.
+6. DONE session 2: adaptive narration pacing per scene (replaces a global 0.9 speed); format-aware caption chunking; short word budget.
+7. DONE session 2: creative pass: camera language per role, alternating camera moves, wide/tight cuts on long stills, hook punch-in and impact, slide and dissolve transitions with whooshes, original procedural music ducked under the voice, progress bar, distinct default character voices.
+8. OWNER: storage repair decision (see STORAGE WARNING).
+9. OWNER: in the Random Rooms cockpit, mark one Rex and one Glitch reference candidate primary (Rex candidate 2 matches the hoodie brief best; none matches "compact rounded"), then review the four READY keyframes. Approve or regenerate; nothing was approved.
+10. OWNER: watch the short and the review draft. The short's hook line is cut off in the script itself ("a sudden power…"); fix the script if wanted. The rice script (`cmxvd7uk70000wcyz1xxb625s`) suggests storing cooked rice in a paper bag, which is unsafe advice; it was not used.
+11. ENGINEERING: after a primary reference exists, regenerate `RR_EP_0002` keyframes and compare consistency (`npx tsx scripts/produce-random-rooms-review.ts RR_EP_0002`).
+12. ENGINEERING: character sheet prompt should push "compact rounded" proportions for Rex harder; LCM Dreamshaper tends to tall humanoid robots.
 
 ## Latest local Git checkpoint
 
-`ad00bfa` (Claude Code, batch 3), followed by a docs-only handover commit. Earlier: `ed0dbe5` batch 2, `51ed072` batch 1, `0dac2bb` handover files, `655b61c` Cursor's last commit. Update this line after each batch.
+Session 2: `c61d648` backup, `954fc0c` reference-guided keyframes, `6785270` live EDL + pacing + sound, `da55961` framings, budget, review draft, `9e98069` U2-Net cutout, then a docs commit. Session 1: `ad00bfa`, `ed0dbe5`, `51ed072`, `0dac2bb`. Cursor's last: `655b61c`. Update this line after each batch.
 
 ## Exact next action
 
-Engineering: pending task 6. Prototype `openvino_genai.Image2ImagePipeline` in `scripts/sidecars/image_server.py` (new `/img2img` endpoint, same model folder) using the primary `CHARACTER_REFERENCE` asset as the init image at strength about 0.6, then compare Rex consistency across three shots against the text-to-image keyframe `cmxvkny690001m0yz0vqdca1q`. Owner: tasks 5 and 7.
+Owner first: the storage decision and the reference primaries (tasks 8 and 9). Engineering, if `D:` is still unrepaired, keep passing the `C:/CreatorPilot-Staging` roots. Next engineering step is task 12: strengthen `characterSheetPrompt` in `src/lib/random-rooms/local-references.ts` with proportion words taken from the character's visual description (for Rex: small, rounded body, short legs, big round head), generate three new candidates per character, and compare them with the current ones before the owner picks primaries.
 
-Runtime note: the image sidecar was left running on port 8092 at the end of the 2026-12-20 session (model unloaded, idle). Kokoro 8880, alignment 8091, and Ollama 11434 were also running. The app on 3132 was not running.
+Runtime note (end of session 2): image sidecar running on 8092 with the staging roots (`CREATORPILOT_STORAGE_ROOT=C:/CreatorPilot-Staging`, model read from `D:`), model unloaded when idle. Kokoro 8880, alignment 8091 and Ollama 11434 were running from before. The app on 3132 was not running.
 
 Previous next action (done): pending task 3. Read `src/lib/random-rooms/production-service.ts` and the keyframe/media generation path (`MEDIA_GENERATION_PROVIDER`, ComfyUI provider) and add an `openvino-local` image provider that calls `src/lib/image/local-image.ts`. Keep the image sidecar out of RAM while Kokoro runs (generate keyframes, unload, then voice).
 

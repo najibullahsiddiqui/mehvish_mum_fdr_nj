@@ -5,7 +5,9 @@
 Current local operating scope is CP2-D14: private, local-first, manual export. Live detail is in [docs/ai/CURRENT_STATE.md](ai/CURRENT_STATE.md) and the resume plan is in [docs/HANDOVER.md](HANDOVER.md).
 
 - Local studio runs on this workstation at `http://localhost:3132` with PostgreSQL 15, FFmpeg 9.1, Ollama `qwen2.5:3b`, `nomic-embed-text`, Kokoro and Piper speech, and faster-whisper alignment. Models live on the external `D:/CreatorPilot-Storage` volume.
-- No local image or video generation model is active. Scene pictures are FFmpeg slides or motion cards, not AI images.
+- Local AI pictures come from OpenVINO LCM Dreamshaper on the Iris Xe iGPU; Random Rooms keyframes are reference-guided. No image-to-video model runs on this laptop.
+- Every render runs through a validated, persisted live EDL with camera moves, transitions, original procedural music and two-pass loudness. Narration pacing adapts per scene.
+- The external `D:` volume has file-system corruption (read-only `chkdsk`, session 2). New media is staged on `C:/CreatorPilot-Staging` until the owner repairs it. See [HANDOVER](HANDOVER.md).
 - Phases CP2-03 through CP2-09 are `IN_PROGRESS`. None is owner-accepted.
 - Paid providers, cloud GPU, login, deploy, and automatic publishing stay off.
 
