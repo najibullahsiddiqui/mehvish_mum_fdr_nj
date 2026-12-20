@@ -17,6 +17,8 @@ Project CP2-SCOPE-1.0 | 2026-12-13 | Source of truth for phase status
 
 Cursor stopped at `655b61c` after the workstation AI setup. Claude Code resumed from a clean tree. Baseline: typecheck PASS, `npm test` 278 passed, 11 skipped. Live resume plan, installed models, failed attempts, and next action are in [docs/HANDOVER.md](../HANDOVER.md). Measured QC on render `cmxvdsrh00008wcyzrcnbvdmb` failed silence (8 boundary gaps), freeze (static slides), and loudness (-25.5 LUFS). Fix is CP2-06 work in progress.
 
+Batch 1 (CP2-05/CP2-06): measured QC now passes on genuine renders. Short `cmxvjmoi70000xoyzp1oc3m2m` -14.7 LUFS and long `cmxvjos9a0000noyz84dmulp0` -14.8 LUFS, 148 s, with black, silence, and freeze at 0. Karaoke ASS captions are burned for measured timing. Two probe bugs were fixed: silence ran as a video filter, and loudness was parsed from the wrong stream. `npm test` 298 passed, 11 skipped. Not owner-accepted.
+
 ## Local verification · 19 December 2026 (not owner-accepted)
 
 Evidence is from this workstation on 2026-12-19 against the working tree after the knowledge-reconciliation changes. Historical 18 December counts below are unchanged. No phase is marked owner-accepted.

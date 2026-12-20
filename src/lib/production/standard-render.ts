@@ -10,9 +10,10 @@ import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
 import { buildRenderManifest } from "@/lib/render/manifest";
 import { buildRenderTimeline } from "@/lib/render/plan";
 import { probeAudioDuration, probePlayableVideo } from "@/lib/render/probe";
+import { compressLongPauses, sceneDurationForSpeech, trimSpeechEdges } from "@/lib/render/audio-trim";
 import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
 import { alignWordsToAudio } from "@/lib/captions/align";
-import { buildAssKaraoke } from "@/lib/captions/ass";
+import { buildAssKaraokeWithStats, chunkCaptionLines } from "@/lib/captions/ass";
 import { assertResourcesForHeavyJob, recordBenchmark } from "@/lib/runtime/resource-manager";
 
 const execFileAsync = promisify(execFile);
@@ -43,14 +44,28 @@ function escapeDrawtext(value: string) {
   return value.replace(/\\/g, "\\\\").replace(/:/g, "\\:").replace(/'/g, "\\'").slice(0, 80);
 }
 
-async function makeSlide(ffmpegPath: string, outputPath: string, width: number, height: number, text: string, durationSec: number, color: string) {
+const SLIDE_PALETTES = [
+  ["0x1e3a8a", "0x0f172a", "0x312e81"],
+  ["0x7c2d12", "0x1c1917", "0x9a3412"],
+] as const;
+
+/**
+ * Text slide over a slowly moving gradient. The motion keeps measured freeze checks honest
+ * for a real moving picture. It is an FFmpeg slide, not an AI image.
+ */
+export function slideSourceFilter(width: number, height: number, durationSec: number, paletteIndex: number) {
+  const [c0, c1, c2] = SLIDE_PALETTES[paletteIndex % SLIDE_PALETTES.length];
+  return `gradients=s=${width}x${height}:d=${durationSec.toFixed(3)}:r=30:c0=${c0}:c1=${c1}:c2=${c2}:n=3:speed=0.02:type=linear`;
+}
+
+async function makeSlide(ffmpegPath: string, outputPath: string, width: number, height: number, text: string, durationSec: number, paletteIndex: number) {
   const font = process.platform === "win32" ? "C\\\\:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
   await execFileAsync(
     ffmpegPath,
     [
       "-y",
       "-f", "lavfi",
-      "-i", `color=c=${color}:s=${width}x${height}:d=${durationSec}:r=30`,
+      "-i", slideSourceFilter(width, height, durationSec, paletteIndex),
       "-vf", `drawtext=fontfile=${font}:text='${escapeDrawtext(text)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80`,
       "-c:v", "libx264",
       "-pix_fmt", "yuv420p",
@@ -66,7 +81,8 @@ function spokenNarration(text: string) {
 }
 
 function slideTitle(text: string) {
-  const words = spokenNarration(text).replace(/['"\\:]/g, "").split(" ");
+  // Typographic apostrophe keeps contractions readable without drawtext quote escaping.
+  const words = spokenNarration(text).replace(/'/g, "\u2019").replace(/["\\:]/g, "").split(" ");
   let line = "";
   for (const word of words) {
     const next = `${line} ${word}`.trim();
@@ -131,9 +147,11 @@ export async function renderStandardProject(input: {
       outputPath: voice,
     });
     voiceSource = speech.provider;
+    await trimSpeechEdges({ ffmpegPath, audioPath: voice, probeDuration: (filePath) => probeAudioDuration(filePath, ffmpegPath) });
+    await compressLongPauses({ ffmpegPath, audioPath: voice });
     const spokenSec = await probeAudioDuration(voice, ffmpegPath);
     if (!(spokenSec > 0.2)) throw new HttpError("Spoken narration did not produce a usable audio duration.", 422);
-    const sceneDuration = Math.max(2, Math.ceil(spokenSec + 0.35));
+    const sceneDuration = sceneDurationForSpeech(spokenSec);
     const aligned = await alignWordsToAudio({
       text: narration,
       audioPath: voice,
@@ -148,7 +166,7 @@ export async function renderStandardProject(input: {
         endMs: word.endMs + timelineCursorMs,
       })),
     });
-    await makeSlide(ffmpegPath, clip, size.width, size.height, slideTitle(text), sceneDuration, index % 2 === 0 ? "0x1e3a8a" : "0x7c2d12");
+    await makeSlide(ffmpegPath, clip, size.width, size.height, slideTitle(text), sceneDuration, index);
     scenes.push({
       id: `scene-${index + 1}`,
       durationSec: sceneDuration,
@@ -163,7 +181,7 @@ export async function renderStandardProject(input: {
         localVoicePath: voice,
       }],
     });
-    timelineCursorMs += sceneDuration * 1000;
+    timelineCursorMs += Math.round(sceneDuration * 1000);
   }
   const timeline = buildRenderTimeline(scenes);
   const outputPath = path.join(directory, "final.mp4");
@@ -174,20 +192,30 @@ export async function renderStandardProject(input: {
   const manifestPath = path.join(directory, "manifest.json");
   const measured = alignedLines.length > 0 && alignedLines.every((line) => line.timing === "measured");
   let burnedAss: string | null = null;
+  let captionStats: { lines: number; maxCps: number; linesOverCap: number; cpsCap: number } | null = null;
+  let captionFallback: string | null = null;
   try {
-    const ass = buildAssKaraoke({
-      lines: alignedLines.map((line) => ({ words: line.words })),
+    // Short on-screen lines per scene. Measured lines that read faster than the cap are reported, not dropped;
+    // approximate timing stays strict and falls back to SRT.
+    const captionLines = alignedLines.flatMap((line, index) =>
+      chunkCaptionLines(line.words, { nextStartMs: alignedLines[index + 1]?.words[0]?.startMs }),
+    );
+    const built = buildAssKaraokeWithStats({
+      lines: captionLines,
       platform: format === "long" ? "long" : "shorts",
       timingKind: measured ? "measured" : "approximate",
+      cpsPolicy: measured ? "report" : "throw",
     });
-    await writeFile(assPath, ass, "utf8");
+    await writeFile(assPath, built.ass, "utf8");
     burnedAss = assPath;
-  } catch {
+    captionStats = built.stats;
+  } catch (error) {
     burnedAss = null;
+    captionFallback = error instanceof Error ? error.message : "ASS caption build failed.";
   }
   await writeFile(
     timingPath,
-    `${JSON.stringify({ timing: measured ? "measured" : "approximate", lines: alignedLines }, null, 2)}\n`,
+    `${JSON.stringify({ timing: measured ? "measured" : "approximate", burned: burnedAss ? "ass-karaoke" : "srt", captionStats, captionFallback, lines: alignedLines }, null, 2)}\n`,
     "utf8",
   );
   const encoded = await encodeTimeline({
@@ -223,13 +251,13 @@ export async function renderStandardProject(input: {
     aspectRatio: size.aspectRatio,
     width: size.width,
     height: size.height,
-    durationMs: timeline.durationMs,
+    durationMs: Math.round(timeline.durationMs),
     engine: "standard",
     provider: "local-ffmpeg",
     output: { path: outputPath, checksum, mimeType: "video/mp4" },
     thumbnail: { path: thumbnailPath, checksum: await sha256File(thumbnailPath), mimeType: "image/jpeg" },
     chapters: scenes.map((scene, index) => ({
-      startMs: scenes.slice(0, index).reduce((total, item) => total + item.durationSec, 0) * 1000,
+      startMs: Math.round(scenes.slice(0, index).reduce((total, item) => total + item.durationSec, 0) * 1000),
       title: texts[index]?.slice(0, 40) || `Scene ${index + 1}`,
     })),
     provenance: {

@@ -51,16 +51,21 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 ## Test results
 
 - 2026-12-20 baseline at `655b61c`: `npm run typecheck` PASS. `npm test` 278 passed, 11 skipped (79 files passed, 3 skipped).
+- 2026-12-20 after batch 1: typecheck PASS, lint 0 errors / 7 warnings, `npm test` 298 passed, 11 skipped (81 files passed, 3 skipped).
+- Real renders after batch 1 (`scripts/qc-verify-render.ts`): short `cmxvjmoi70000xoyzp1oc3m2m` PASS all measured checks at -14.7 LUFS; long `cmxvjos9a0000noyz84dmulp0` PASS at -14.8 LUFS, 148 s; short `cmxvjtqtk0000xkyzzsb7hn8x` PASS with burned karaoke ASS (24 lines, 10 above 17 chars/s, reported).
 
 ## Failed attempts and causes
 
 - Cursor 2026-12-19: `local:start` failed because `Start-Process npm` is not Win32. Fixed by using `npm.cmd`.
 - Cursor 2026-12-20: Stable Diffusion via ComfyUI judged impractical on Iris Xe with about 3 GB free RAM. ComfyUI was not installed.
+- FFmpeg 9.1 `silenceremove` with `stop_periods=-1` did not shorten inner Kokoro pauses. Replaced with `silencedetect` + `aselect` cuts in `src/lib/render/audio-trim.ts`.
+- Single-pass `loudnorm` landed at -15.3 LUFS on a short. A measured linear second pass now lands within -14 ±1.
+- Manifest validation failed when scene durations became fractional. Chapter offsets and duration are now rounded.
 - Measured QC on 2026-12-20 renders: `silence_segment` (8 gaps of 0.6 to 1.15 s at scene boundaries, caused by `ceil(spoken + 0.35)` scene padding), `freeze_segment` (static `color` + `drawtext` slides), and loudness (-25.5 LUFS against a -14 ±1 target, no normalization). Diagnosed by Claude Code on 2026-12-20 on project `cmxvdsrh00008wcyzrcnbvdmb`.
 
 ## Pending tasks (in order)
 
-1. Fix standard render QC: tight scene timing, gentle motion on slides, loudness normalization. Re-render one project and re-measure.
+1. DONE 2026-12-20: standard render measured QC (see test results).
 2. Activate a local image provider that fits Iris Xe (OpenVINO on CPU/iGPU) with weights on `D:`, label provenance as AI-generated, and use the images as scene backgrounds behind the slide text.
 3. Let Random Rooms advance past keyframes when a local render path is used, without claiming AI keyframes.
 4. Wire or retire the EDL compiler for standard renders.
@@ -71,4 +76,4 @@ See the [implementation tracker](delivery/IMPLEMENTATION_TRACKER.md). CP2-00 con
 
 ## Exact next action
 
-Start pending task 1 in `src/lib/production/standard-render.ts` and `src/lib/render/encode.ts`.
+Pending task 2: install `openvino-genai` into the `D:` Python venv (dry run resolved openvino 2026.5.1 with no conflicts), opt out of OpenVINO telemetry, download `OpenVINO/LCM_Dreamshaper_v7-int8-ov` into `D:/CreatorPilot-Storage/models/image/`, add an image sidecar beside `scripts/sidecars/kokoro_server.py`, and benchmark GPU vs CPU at 512x512, 4 steps.

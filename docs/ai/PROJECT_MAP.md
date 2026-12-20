@@ -28,12 +28,12 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/ai/` | Generation runner, LLM roles, quality profiles, studio readiness |
 | `src/lib/providers/` | Mock, Claude, Ollama, Qwen registry and guards |
 | `src/lib/script/` | Beats, critic, rewrite, lints, variants |
-| `src/lib/captions/` | ASS captions and optional alignment |
+| `src/lib/captions/` | ASS karaoke captions, caption line chunking, optional alignment |
 | `src/lib/edit/` | EDL schema and FFmpeg compiler |
 | `src/lib/voice/` and `src/lib/tts/` | Voice router and Windows / Kokoro speech |
 | `src/lib/production/` | Standard short and long render |
-| `src/lib/render/` | FFmpeg plan, encode, probe, Random Rooms render |
-| `src/lib/quality/` | Gates, server media verification, measured probes |
+| `src/lib/render/` | FFmpeg plan, encode (two-pass loudness to -14 LUFS), narration edge trim and pause compression (`audio-trim.ts`), probe, Random Rooms render |
+| `src/lib/quality/` | Gates, server media verification, measured probes (`measure.ts`: loudness, true peak, black, silence, freeze) |
 | `src/lib/export/` | Manual export package and ZIP |
 | `src/lib/workflow/` | Queue, lease, produce executor |
 | `src/lib/discovery/` | Manual, import, history, fixture, optional RSS |
@@ -60,4 +60,4 @@ Use this to find code. Do not treat it as a full file list.
 
 ## Scripts worth knowing
 
-Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. PostgreSQL binaries: `scripts/pg-bin.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`. Embedding smoke: `scripts/verify-embeddings.ts`. Local Random Rooms produce helper: `scripts/produce-local-random-rooms.ts`.
+Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. PostgreSQL binaries: `scripts/pg-bin.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`. Embedding smoke: `scripts/verify-embeddings.ts`. Local Random Rooms produce helper: `scripts/produce-local-random-rooms.ts`. Measured QC check on a labeled project copy: `scripts/qc-verify-render.ts`.

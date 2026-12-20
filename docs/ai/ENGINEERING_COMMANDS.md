@@ -50,6 +50,13 @@ npm run test:db
 
 Do not point those race tests at `creatorpilot` on this machine.
 
+Measured QC on a real render. This clones the project and its latest genuine script into a new `[QC verify]` project, renders it, and prints the measured checks. The source project and its media are not touched:
+
+```powershell
+npx tsx scripts/qc-verify-render.ts <projectId> short
+npx tsx scripts/qc-verify-render.ts --measure <path-to-final.mp4>
+```
+
 Embedding smoke:
 
 ```powershell

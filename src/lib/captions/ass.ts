@@ -30,6 +30,50 @@ export function approximateWordTimings(text: string, startMs: number, endMs: num
   });
 }
 
+export const CAPTION_MAX_CPS = 17;
+
+export type CaptionLine = { words: WordTiming[]; displayEndMs?: number };
+
+/**
+ * Splits word timings into short on-screen caption lines. Breaks after sentence punctuation,
+ * or when a line would exceed maxWords or maxChars. Each line is held after its last word,
+ * up to the next line's start, until it meets the reading-speed cap where room allows.
+ */
+export function chunkCaptionLines(
+  words: WordTiming[],
+  options: { maxWords?: number; maxChars?: number; maxCps?: number; maxHoldMs?: number; nextStartMs?: number } = {},
+): CaptionLine[] {
+  const maxWords = options.maxWords ?? 6;
+  const maxChars = options.maxChars ?? 28;
+  const maxCps = options.maxCps ?? CAPTION_MAX_CPS;
+  const maxHoldMs = options.maxHoldMs ?? 600;
+  const groups: WordTiming[][] = [];
+  let current: WordTiming[] = [];
+  for (const word of words) {
+    const textLength = [...current, word].map((w) => w.word).join(" ").length;
+    if (current.length && (current.length >= maxWords || textLength > maxChars)) {
+      groups.push(current);
+      current = [];
+    }
+    current.push(word);
+    if (/[.!?;:]$/.test(word.word)) {
+      groups.push(current);
+      current = [];
+    }
+  }
+  if (current.length) groups.push(current);
+
+  return groups.map((group, index) => {
+    const start = group[0]!.startMs;
+    const lastEnd = group[group.length - 1]!.endMs;
+    const next = groups[index + 1]?.[0]?.startMs ?? options.nextStartMs ?? lastEnd + maxHoldMs;
+    const chars = group.map((w) => w.word).join("").length;
+    const readableEnd = start + (chars / maxCps) * 1000;
+    const displayEndMs = Math.max(lastEnd, Math.min(readableEnd, next, lastEnd + maxHoldMs));
+    return { words: group, displayEndMs: Math.round(displayEndMs) };
+  });
+}
+
 function assTime(ms: number) {
   const cs = Math.max(0, Math.round(ms / 10));
   const h = Math.floor(cs / 360000);
@@ -40,12 +84,27 @@ function assTime(ms: number) {
 }
 
 export function buildAssKaraoke(input: {
-  lines: Array<{ words: WordTiming[] }>;
+  lines: CaptionLine[];
   platform: keyof typeof PLAY_RES;
   timingKind: CaptionTimingKind;
   marginBottomPercent?: number;
   marginRightPercent?: number;
+  /** throw (default) refuses fast lines. report keeps them and counts them in the returned stats. */
+  cpsPolicy?: "throw" | "report";
 }) {
+  return buildAssKaraokeWithStats(input).ass;
+}
+
+export function buildAssKaraokeWithStats(input: {
+  lines: CaptionLine[];
+  platform: keyof typeof PLAY_RES;
+  timingKind: CaptionTimingKind;
+  marginBottomPercent?: number;
+  marginRightPercent?: number;
+  cpsPolicy?: "throw" | "report";
+}) {
+  let maxCps = 0;
+  let linesOverCap = 0;
   const res = PLAY_RES[input.platform] ?? PLAY_RES.shorts;
   const marginV = Math.round(res.y * ((input.marginBottomPercent ?? 20) / 100));
   const marginR = Math.round(res.x * ((input.marginRightPercent ?? 12) / 100));
@@ -69,9 +128,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     .map((line) => {
       if (!line.words.length) return "";
       const start = line.words[0]!.startMs;
-      const end = line.words[line.words.length - 1]!.endMs;
-      if (charsPerSecond(line.words, start, end) > 17) {
-        throw new Error("Caption reading speed exceeds 17 characters per second.");
+      const end = Math.max(line.words[line.words.length - 1]!.endMs, line.displayEndMs ?? 0);
+      const cps = charsPerSecond(line.words, start, end);
+      maxCps = Math.max(maxCps, cps);
+      if (cps > CAPTION_MAX_CPS) {
+        if ((input.cpsPolicy ?? "throw") === "throw") {
+          throw new Error(`Caption reading speed exceeds ${CAPTION_MAX_CPS} characters per second.`);
+        }
+        linesOverCap += 1;
       }
       const karaoke = line.words
         .map((w) => {
@@ -84,7 +148,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     })
     .filter(Boolean)
     .join("\n");
-  return `${header}${events}\n`;
+  return {
+    ass: `${header}${events}\n`,
+    stats: { lines: input.lines.length, maxCps: Math.round(maxCps * 10) / 10, linesOverCap, cpsCap: CAPTION_MAX_CPS },
+  };
 }
 
 export function assertNoOverlaps(lines: Array<{ words: WordTiming[] }>) {

@@ -22,6 +22,28 @@ export type MeasuredQualityReport = {
   truePeakDb?: number;
 };
 
+export const SEGMENT_PROBES = [
+  { code: "black_segment", stream: "video", filter: "blackdetect=d=0.5:pix_th=0.10", marker: "black_start" },
+  { code: "silence_segment", stream: "audio", filter: "silencedetect=noise=-35dB:d=0.6", marker: "silence_start" },
+  { code: "freeze_segment", stream: "video", filter: "freezedetect=n=-60dB:d=0.6", marker: "freeze_start" },
+] as const;
+
+/** FFmpeg arguments for one segment probe. Audio filters must go through -af, video filters through -vf. */
+export function segmentProbeArgs(mediaPath: string, probe: (typeof SEGMENT_PROBES)[number]) {
+  return ["-hide_banner", "-i", mediaPath, probe.stream === "audio" ? "-af" : "-vf", probe.filter, "-f", "null", "-"];
+}
+
+/** Reads the ebur128 summary. FFmpeg prints it on stderr. */
+export function parseEbur128Summary(output: string) {
+  const summary = output.includes("Summary:") ? output.slice(output.lastIndexOf("Summary:")) : output;
+  const integrated = summary.match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
+  const peak = summary.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/);
+  return {
+    loudnessLUFS: integrated ? Number(integrated[1]) : undefined,
+    truePeakDb: peak ? Number(peak[1]) : undefined,
+  };
+}
+
 export async function runFfmpegMeasurement(input: {
   ffmpegPath: string;
   ffprobePath: string;
@@ -34,15 +56,15 @@ export async function runFfmpegMeasurement(input: {
   let truePeakDb: number | undefined;
 
   try {
-    const { stdout } = await execFileAsync(
+    const { stdout, stderr } = await execFileAsync(
       input.ffmpegPath,
-      ["-hide_banner", "-i", input.mediaPath, "-af", "ebur128=framelog=quiet", "-f", "null", "-"],
+      ["-hide_banner", "-nostats", "-i", input.mediaPath, "-af", "ebur128=framelog=quiet:peak=true", "-f", "null", "-"],
       { timeout: 120_000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
     );
-    const integrated = stdout.match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
-    const peak = stdout.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/);
-    if (integrated) loudnessLUFS = Number(integrated[1]);
-    if (peak) truePeakDb = Number(peak[1]);
+    ({ loudnessLUFS, truePeakDb } = parseEbur128Summary(`${stdout}\n${stderr}`));
+    if (loudnessLUFS === undefined) {
+      checks.push({ kind: "deterministic", code: "loudness_lufs", pass: false, message: "Loudness summary was not found." });
+    }
     if (typeof loudnessLUFS === "number") {
       checks.push({
         kind: "deterministic",
@@ -65,18 +87,15 @@ export async function runFfmpegMeasurement(input: {
     checks.push({ kind: "deterministic", code: "loudness_lufs", pass: false, message: "Could not measure loudness." });
   }
 
-  for (const [code, filter] of [
-    ["black_segment", "blackdetect=d=0.5:pix_th=0.10"],
-    ["silence_segment", "silencedetect=noise=-35dB:d=0.6"],
-    ["freeze_segment", "freezedetect=n=-60dB:d=0.6"],
-  ] as const) {
+  for (const probe of SEGMENT_PROBES) {
+    const code = probe.code;
     try {
       const { stderr } = await execFileAsync(
         input.ffmpegPath,
-        ["-hide_banner", "-i", input.mediaPath, "-vf", filter, "-f", "null", "-"],
+        segmentProbeArgs(input.mediaPath, probe),
         { timeout: 120_000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
       );
-      const hits = (stderr.match(/black_start|silence_start|freeze_start/g) || []).length;
+      const hits = (stderr.match(new RegExp(probe.marker, "g")) || []).length;
       checks.push({
         kind: "deterministic",
         code,

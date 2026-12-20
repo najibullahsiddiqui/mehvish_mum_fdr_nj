@@ -9,7 +9,9 @@ Verified from source and the 2026-12-20 local run.
 - After Ollama is unloaded, free RAM was about 3.3 GB while the studio and sidecars were running. That is below a practical Stable Diffusion 1.5 CPU budget.
 - Caption timing is approximate unless `LOCAL_ALIGN_ENABLED=true` and `LOCAL_ALIGN_URL` returns word times. The local sidecar does return measured times when it is running.
 - Standard and Random Rooms renders still use `buildRenderTimeline`. `compileEdlToFfmpeg` is not the default render path.
-- The 2026-12-20 produce renders passed playable media, caption, and duration checks. Measured `silence_segment` and `freeze_segment` probes failed. `measuredPassed` was false.
+- Renders made before 2026-12-20 13:30 fail measured QC (silence, freeze, loudness). Standard renders after the batch-1 fix pass every measured probe. Old renders were not re-rendered in place.
+- Kokoro narrates fast. On QC copy `cmxvjtqtk0000xkyzzsb7hn8x`, 10 of 24 caption lines read above 17 chars/s (peak 22.5). Measured lines are burned and the count is reported in `caption-timing.json`. A slower default voice speed is not set.
+- Standard slides are moving gradients with text. They are FFmpeg slides, not AI images.
 - Random Rooms `RR_EP_0002` used local FFmpeg motion cards. Those pictures are not AI-generated images.
 - Premium adapters stay off by default.
 - `local-tone` renders are rejected by `src/lib/quality/verify-media.ts`.
@@ -30,6 +32,5 @@ Verified from source and the 2026-12-20 local run.
 ## Pending remediation
 
 - Wire or explicitly retire the EDL path for standard renders.
-- Measured silence and freeze failures on local renders remain open.
 - Random Rooms UI still expects ComfyUI keyframes before later stages unlock.
 - A 7B local LLM was not installed. Free RAM is usually too low while sidecars are resident.

@@ -23,13 +23,19 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Resource manager checks RAM, disk, and external storage, and unloads Ollama before later heavy jobs when free RAM is low.
 - `tsx` workers and database scripts load `.env` when a key is unset. `local:start` copies `.env`, checks storage, and starts sidecars when the runtime is present.
 
+## Verified 2026-12-20 afternoon (Claude Code)
+
+- Measured QC now passes on genuine Ollama + Kokoro renders: short QC copy `cmxvjmoi70000xoyzp1oc3m2m` (50.6 s, -14.7 LUFS, -1.5 dBTP) and long QC copy `cmxvjos9a0000noyz84dmulp0` (148.2 s, -14.8 LUFS, -1.4 dBTP). Black, silence, and freeze each 0.
+- Fixes: narration edge trim and inner pause compression to 0.4 s, frame-aligned scene timing, moving gradient slides, two-pass loudness to -14 LUFS in the shared encoder, `silencedetect` now runs as an audio filter, and the ebur128 summary is read from stderr. Before these fixes the silence probe could never pass and loudness was never recorded.
+- Karaoke ASS captions are burned for measured timing, split into short lines. Before this fix the ASS step always threw on whole-scene lines and the render fell back to one SRT cue per scene, cut at 180 characters.
+- `npm test`: 298 passed, 11 skipped. Typecheck PASS. Lint 0 errors, 7 warnings.
+
 ## Not complete
 
 - ComfyUI is not running. Image generation weights are not installed. Standard and Random Rooms pictures are local motion cards, not AI images.
 - Image-to-video, Wan, LTX-Video, and lip sync are not practical on Intel Iris Xe with 16 GB RAM.
 - Caption word timing is measured only while the alignment sidecar is running.
 - Standard and Random Rooms renders still use `buildRenderTimeline`. The EDL compiler is not the default path.
-- Produced shorts and the long-form render passed playable/caption/duration checks. Measured `silence_segment` and `freeze_segment` probes still failed.
 - P1 features are partial. P2 and P3 premium adapters are off by default.
 - Phases CP2-03 through CP2-09 remain `IN_PROGRESS`. None of this verification is owner acceptance.
 
