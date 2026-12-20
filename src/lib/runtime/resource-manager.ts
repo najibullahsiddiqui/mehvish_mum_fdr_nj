@@ -23,7 +23,8 @@ export async function readResourceSnapshot(): Promise<ResourceSnapshot> {
   const storageRoot = process.env.CREATORPILOT_STORAGE_ROOT?.trim() || process.env.MEDIA_ROOT?.trim() || null;
   let freeDiskGb = 0;
   let storageAvailable = false;
-  const diskTarget = storageRoot || process.cwd();
+  // Free space matters where new files are written: the write root when one is set.
+  const diskTarget = process.env.CREATORPILOT_WRITE_ROOT?.trim() || storageRoot || process.cwd();
   try {
     const disk = await statfs(diskTarget);
     freeDiskGb = Math.round(((Number(disk.bavail) * Number(disk.bsize)) / 1024 ** 3) * 10) / 10;
@@ -87,7 +88,7 @@ export async function assertResourcesForHeavyJob(kind: "llm" | "tts" | "align" |
 }
 
 export async function recordBenchmark(name: string, payload: Record<string, unknown>) {
-  const root = process.env.CREATORPILOT_STORAGE_ROOT?.trim() || process.env.OUTPUT_ROOT?.trim() || path.resolve("outputs");
+  const root = process.env.CREATORPILOT_WRITE_ROOT?.trim() || process.env.CREATORPILOT_STORAGE_ROOT?.trim() || process.env.OUTPUT_ROOT?.trim() || path.resolve("outputs");
   const directory = path.join(root, "logs");
   await mkdir(directory, { recursive: true });
   const file = path.join(directory, "benchmarks.jsonl");

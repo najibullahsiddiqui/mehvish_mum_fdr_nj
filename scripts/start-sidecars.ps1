@@ -35,7 +35,19 @@ if (-not $env:HF_HOME) { $env:HF_HOME = Join-Path $storage "models\huggingface" 
 if (-not $env:HF_HUB_CACHE) { $env:HF_HUB_CACHE = Join-Path $storage "models\huggingface\hub" }
 if (-not $env:TORCH_HOME) { $env:TORCH_HOME = Join-Path $storage "models\torch" }
 
-$logDir = Join-Path $storage "logs"
+# CREATORPILOT_WRITE_ROOT moves every write (logs, caches, new media) off the model volume, for example
+# while that volume needs repair. Models are still read from CREATORPILOT_STORAGE_ROOT.
+$writeRoot = $env:CREATORPILOT_WRITE_ROOT
+if ($writeRoot) {
+  New-Item -ItemType Directory -Force -Path $writeRoot | Out-Null
+  $env:PYTHONDONTWRITEBYTECODE = "1"
+  $env:HF_HUB_OFFLINE = "1"
+  if (-not $env:LOCAL_IMAGE_CACHE_DIR) { $env:LOCAL_IMAGE_CACHE_DIR = Join-Path $writeRoot "cache\openvino" }
+  if (-not $env:LOCAL_SEGMENT_MODEL) { $env:LOCAL_SEGMENT_MODEL = Join-Path $writeRoot "models\segmentation\u2net\u2net.onnx" }
+  $logDir = Join-Path $writeRoot "logs"
+} else {
+  $logDir = Join-Path $storage "logs"
+}
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 function Start-Sidecar($name, $script, $port) {

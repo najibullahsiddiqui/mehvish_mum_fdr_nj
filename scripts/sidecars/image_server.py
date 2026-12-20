@@ -27,13 +27,18 @@ from flask import Flask, Response, jsonify, request
 from PIL import Image, ImageFilter
 
 STORAGE = Path(os.environ.get("CREATORPILOT_STORAGE_ROOT", "")).expanduser()
+# Optional second root for writes (staging while the storage volume is under repair). Inputs may come from either.
+WRITE_ROOT = Path(os.environ.get("CREATORPILOT_WRITE_ROOT", "")).expanduser()
 DEFAULT_MODEL = STORAGE / "models" / "image" / "lcm-dreamshaper-v7-int8-ov" if STORAGE.parts else Path("models/image/lcm-dreamshaper-v7-int8-ov")
 MODEL_DIR = Path(os.environ.get("LOCAL_IMAGE_MODEL_DIR") or DEFAULT_MODEL)
 MODEL_ID = os.environ.get("LOCAL_IMAGE_MODEL_ID", "OpenVINO/LCM_Dreamshaper_v7-int8-ov")
 MODEL_LICENSE = os.environ.get("LOCAL_IMAGE_MODEL_LICENSE", "MIT")
 DEVICE = os.environ.get("LOCAL_IMAGE_DEVICE", "GPU").upper()
-CACHE_DIR = os.environ.get("LOCAL_IMAGE_CACHE_DIR") or str((STORAGE / "cache" / "openvino") if STORAGE.parts else Path("cache/openvino"))
-SEGMENT_MODEL = os.environ.get("LOCAL_SEGMENT_MODEL") or str((STORAGE / "models" / "segmentation" / "u2net" / "u2net.onnx") if STORAGE.parts else Path("models/segmentation/u2net/u2net.onnx"))
+CACHE_DIR = os.environ.get("LOCAL_IMAGE_CACHE_DIR") or str(((WRITE_ROOT if WRITE_ROOT.parts else STORAGE) / "cache" / "openvino") if (WRITE_ROOT.parts or STORAGE.parts) else Path("cache/openvino"))
+SEGMENT_MODEL = os.environ.get("LOCAL_SEGMENT_MODEL") or next(
+    (str(root / "models" / "segmentation" / "u2net" / "u2net.onnx") for root in (STORAGE, WRITE_ROOT) if root.parts and (root / "models" / "segmentation" / "u2net" / "u2net.onnx").exists()),
+    "models/segmentation/u2net/u2net.onnx",
+)
 IDLE_UNLOAD_SEC = float(os.environ.get("LOCAL_IMAGE_IDLE_SEC", "180"))
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("LOCAL_IMAGE_PORT", "8092"))
@@ -84,9 +89,9 @@ def _safe_path(value: object) -> Path:
     if not value or not STORAGE.parts:
         raise ValueError("a storage path is required")
     resolved = Path(str(value)).expanduser().resolve()
-    root = STORAGE.resolve()
-    if root != resolved and root not in resolved.parents:
-        raise ValueError("path is outside CREATORPILOT_STORAGE_ROOT")
+    roots = [STORAGE.resolve()] + ([WRITE_ROOT.resolve()] if WRITE_ROOT.parts else [])
+    if not any(root == resolved or root in resolved.parents for root in roots):
+        raise ValueError("path is outside CREATORPILOT_STORAGE_ROOT and CREATORPILOT_WRITE_ROOT")
     if not resolved.is_file():
         raise ValueError("file not found")
     return resolved
