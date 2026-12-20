@@ -5,18 +5,21 @@ import { promisify } from "node:util";
 import { HttpError } from "@/lib/api";
 import { resolveMediaPath } from "@/lib/media/storage";
 import { prisma } from "@/lib/prisma";
-import { encodeTimeline, sha256File } from "@/lib/render/encode";
+import { sha256File } from "@/lib/render/encode";
 import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
 import { buildRenderManifest } from "@/lib/render/manifest";
-import { buildRenderTimeline } from "@/lib/render/plan";
+import { captionsToSrt } from "@/lib/render/plan";
 import { probeAudioDuration, probePlayableVideo } from "@/lib/render/probe";
-import { compressLongPauses, sceneDurationForSpeech, trimSpeechEdges } from "@/lib/render/audio-trim";
+import { compressLongPauses, trimSpeechEdges } from "@/lib/render/audio-trim";
 import { synthesizeLocalSpeech } from "@/lib/tts/synthesize";
+import { adaptiveSpeed, captionLimitsForFormat, speechRateCps, targetCpsForScene, type ScenePacing } from "@/lib/voice/pacing";
 import { alignWordsToAudio } from "@/lib/captions/align";
 import { buildAssKaraokeWithStats, chunkCaptionLines } from "@/lib/captions/ass";
 import { assertResourcesForHeavyJob, recordBenchmark } from "@/lib/runtime/resource-manager";
-import { buildScenePrompt, generateLocalImage, imageSizeForFrame, localImageHealth, stableSeed, unloadLocalImageModel, type LocalImageResult } from "@/lib/image/local-image";
-import { kenBurnsFilter, renderKenBurnsClip } from "@/lib/render/ken-burns";
+import { buildScenePrompt, generateLocalImage, imageSizeForFrame, localImageHealth, sceneShotLanguage, stableSeed, unloadLocalImageModel, type LocalImageResult } from "@/lib/image/local-image";
+import { kenBurnsFilter } from "@/lib/render/ken-burns";
+import { executeEdl } from "@/lib/edit/live";
+import { buildStoryEdl, type StorySceneInput } from "@/lib/edit/story";
 
 const execFileAsync = promisify(execFile);
 
@@ -60,23 +63,16 @@ export function slideSourceFilter(width: number, height: number, durationSec: nu
   return `gradients=s=${width}x${height}:d=${durationSec.toFixed(3)}:r=30:c0=${c0}:c1=${c1}:c2=${c2}:n=3:speed=0.02:type=linear`;
 }
 
-async function makeSlide(ffmpegPath: string, outputPath: string, width: number, height: number, text: string, durationSec: number, paletteIndex: number) {
-  const font = process.platform === "win32" ? "C\\\\:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+/** Moving gradient background clip. The EDL executor draws the title over it. */
+async function makeSlide(ffmpegPath: string, outputPath: string, width: number, height: number, durationSec: number, paletteIndex: number) {
   await execFileAsync(
     ffmpegPath,
-    [
-      "-y",
-      "-f", "lavfi",
-      "-i", slideSourceFilter(width, height, durationSec, paletteIndex),
-      "-vf", `drawtext=fontfile=${font}:text='${escapeDrawtext(text)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80`,
-      "-c:v", "libx264",
-      "-pix_fmt", "yuv420p",
-      "-an",
-      outputPath,
-    ],
+    ["-y", "-f", "lavfi", "-i", slideSourceFilter(width, height, durationSec, paletteIndex), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-an", outputPath],
     { timeout: 60_000, windowsHide: true },
   );
 }
+
+const TITLE_FONT = process.platform === "win32" ? "C\\:/Windows/Fonts/arialbd.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
 
 /** Push-in over a generated picture with a boxed title. */
 export function imageSlideFilter(width: number, height: number, durationSec: number, title: string, font: string) {
@@ -84,19 +80,6 @@ export function imageSlideFilter(width: number, height: number, durationSec: num
     kenBurnsFilter(width, height, durationSec),
     `drawtext=fontfile=${font}:text='${escapeDrawtext(title)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80:box=1:boxcolor=black@0.45:boxborderw=14`,
   ].join(",");
-}
-
-async function makeImageSlide(ffmpegPath: string, imagePath: string, outputPath: string, width: number, height: number, text: string, durationSec: number) {
-  const font = process.platform === "win32" ? "C\\\\:/Windows/Fonts/arial.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-  await renderKenBurnsClip({
-    ffmpegPath,
-    imagePath,
-    outputPath,
-    width,
-    height,
-    durationSec,
-    extraFilter: `drawtext=fontfile=${font}:text='${escapeDrawtext(text)}':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=80:box=1:boxcolor=black@0.45:boxborderw=14`,
-  });
 }
 
 /** Deterministic per-scene seed so a re-render of the same revision repeats its pictures. */
@@ -146,23 +129,7 @@ export async function renderStandardProject(input: {
   const directory = resolveMediaPath(["projects", project.id, "renders", revisionId, format]);
   await mkdir(directory, { recursive: true });
 
-  const scenes: Array<{
-    id: string;
-    durationSec: number;
-    shots: Array<{ id: string; sceneId: string; durationSec: number; localVideoPath: string }>;
-    dialogue: Array<{
-      id: string;
-      sceneId: string;
-      shotId: string;
-      captionText: string;
-      startOffsetMs: number;
-      durationEstimateMs: number;
-      localVoicePath: string;
-    }>;
-  }> = [];
   let voiceSource = "windows-speech";
-  const alignedLines: Array<{ words: Array<{ word: string; startMs: number; endMs: number }>; timing: "measured" | "approximate" }> = [];
-  let timelineCursorMs = 0;
   // Pictures first, then free the image model before speech, so both are never resident in RAM together.
   const sceneImages: Array<LocalImageResult | null> = texts.map(() => null);
   const imageErrors: string[] = [];
@@ -174,7 +141,12 @@ export async function renderStandardProject(input: {
     for (const [index, text] of texts.entries()) {
       try {
         sceneImages[index] = await generateLocalImage({
-          prompt: buildScenePrompt({ narration: spokenNarration(text), visualNote: visualNotes[index], topic: project.topic }),
+          prompt: buildScenePrompt({
+            narration: spokenNarration(text),
+            visualNote: visualNotes[index],
+            topic: project.topic,
+            shot: sceneShotLanguage(index, texts.length),
+          }),
           width: imageSize.width,
           height: imageSize.height,
           seed: sceneSeed(revisionId, index),
@@ -187,76 +159,87 @@ export async function renderStandardProject(input: {
     await unloadLocalImageModel();
   }
 
+  // Voice every scene and align its words. Timing on the final timeline is decided by the edit below.
+  const pacing: ScenePacing[] = [];
+  const voiced: Array<{ narration: string; voicePath: string; spokenSec: number; timing: "measured" | "approximate"; words: Array<{ word: string; startMs: number; endMs: number }> }> = [];
   for (const [index, text] of texts.entries()) {
-    const clip = path.join(directory, `scene-${index + 1}.mp4`);
     const voice = path.join(directory, `voice-${index + 1}.wav`);
     const narration = spokenNarration(text);
-    const speech = await synthesizeLocalSpeech({
-      text: narration,
-      voice: input.voice,
-      speed: input.speed,
-      language: project.language,
-      outputPath: voice,
+    // Voice, clean the edges and long pauses, then measure the pace. A scene that reads faster than a
+    // readable caption pace is re-voiced once, only as slow as needed. An explicit owner speed is kept as is.
+    const voiceOnce = async (speed: number | undefined) => {
+      const speech = await synthesizeLocalSpeech({ text: narration, voice: input.voice, speed, language: project.language, outputPath: voice });
+      voiceSource = speech.provider;
+      await trimSpeechEdges({ ffmpegPath, audioPath: voice, probeDuration: (filePath) => probeAudioDuration(filePath, ffmpegPath) });
+      await compressLongPauses({ ffmpegPath, audioPath: voice });
+      return probeAudioDuration(voice, ffmpegPath);
+    };
+    const startSpeed = input.speed ?? 1;
+    let spokenSec = await voiceOnce(input.speed);
+    const targetCps = targetCpsForScene(index);
+    const initialCps = speechRateCps(narration, spokenSec);
+    const slower = input.speed === undefined ? adaptiveSpeed({ measuredCps: initialCps, currentSpeed: startSpeed, targetCps }) : null;
+    if (slower !== null) spokenSec = await voiceOnce(slower);
+    pacing.push({
+      scene: index + 1,
+      targetCps,
+      initialCps: Math.round(initialCps * 10) / 10,
+      finalCps: Math.round(speechRateCps(narration, spokenSec) * 10) / 10,
+      speed: slower ?? startSpeed,
+      revoiced: slower !== null,
     });
-    voiceSource = speech.provider;
-    await trimSpeechEdges({ ffmpegPath, audioPath: voice, probeDuration: (filePath) => probeAudioDuration(filePath, ffmpegPath) });
-    await compressLongPauses({ ffmpegPath, audioPath: voice });
-    const spokenSec = await probeAudioDuration(voice, ffmpegPath);
     if (!(spokenSec > 0.2)) throw new HttpError("Spoken narration did not produce a usable audio duration.", 422);
-    const sceneDuration = sceneDurationForSpeech(spokenSec);
-    const aligned = await alignWordsToAudio({
-      text: narration,
-      audioPath: voice,
-      startMs: 0,
-      endMs: Math.round(spokenSec * 1000),
-    });
-    alignedLines.push({
-      timing: aligned.timing,
-      words: aligned.words.map((word) => ({
-        word: word.word,
-        startMs: word.startMs + timelineCursorMs,
-        endMs: word.endMs + timelineCursorMs,
-      })),
-    });
-    const sceneImage = sceneImages[index];
-    if (sceneImage) {
-      await makeImageSlide(ffmpegPath, sceneImage.path, clip, size.width, size.height, slideTitle(text), sceneDuration);
-    } else {
-      await makeSlide(ffmpegPath, clip, size.width, size.height, slideTitle(text), sceneDuration, index);
-    }
-    scenes.push({
-      id: `scene-${index + 1}`,
-      durationSec: sceneDuration,
-      shots: [{ id: `shot-${index + 1}`, sceneId: `scene-${index + 1}`, durationSec: sceneDuration, localVideoPath: clip }],
-      dialogue: [{
-        id: `line-${index + 1}`,
-        sceneId: `scene-${index + 1}`,
-        shotId: `shot-${index + 1}`,
-        captionText: narration.slice(0, 180),
-        startOffsetMs: 0,
-        durationEstimateMs: Math.round(spokenSec * 1000),
-        localVoicePath: voice,
-      }],
-    });
-    timelineCursorMs += Math.round(sceneDuration * 1000);
+    const aligned = await alignWordsToAudio({ text: narration, audioPath: voice, startMs: 0, endMs: Math.round(spokenSec * 1000) });
+    voiced.push({ narration, voicePath: voice, spokenSec, timing: aligned.timing, words: aligned.words.map(({ word, startMs, endMs }) => ({ word, startMs, endMs })) });
   }
-  const timeline = buildRenderTimeline(scenes);
+
+  // Editing decisions: one EDL decides clip lengths, overlaps, camera, sound and where each line lands.
   const outputPath = path.join(directory, "final.mp4");
   const thumbnailPath = path.join(directory, "thumbnail.jpg");
   const captionsPath = path.join(directory, "captions.srt");
   const assPath = path.join(directory, "captions.ass");
   const timingPath = path.join(directory, "caption-timing.json");
   const manifestPath = path.join(directory, "manifest.json");
-  const measured = alignedLines.length > 0 && alignedLines.every((line) => line.timing === "measured");
+  const edlPath = path.join(directory, "edl.json");
+  const measured = voiced.length > 0 && voiced.every((line) => line.timing === "measured");
+  const storyScenes: StorySceneInput[] = texts.map((text, index) => {
+    const image = sceneImages[index];
+    return {
+      assetPath: image ? image.path : path.join(directory, `scene-${index + 1}.mp4`),
+      kind: image ? "image" : "video",
+      rights: image ? "ai-generated" : "original",
+      // The hook carries its title. Picture scenes after it let the captions speak; plain slides keep a title.
+      title: index === 0 || !image ? slideTitle(text) : undefined,
+      voicePath: voiced[index]!.voicePath,
+      spokenSec: voiced[index]!.spokenSec,
+    };
+  });
+  const draft = buildStoryEdl({ templateId: `standard-${format}-story-v1`, width: size.width, height: size.height, platform: format === "long" ? "long" : "shorts", scenes: storyScenes, captions: { timing: measured ? "measured" : "approximate" } });
+  for (const [index, clip] of draft.edl.video.entries()) {
+    if (clip.kind === "video") await makeSlide(ffmpegPath, clip.assetPath, size.width, size.height, clip.durationSec, index);
+  }
+
+  const alignedLines = voiced.map((line, index) => {
+    const offsetMs = Math.round(draft.scenes[index]!.voiceStartSec * 1000);
+    return { timing: line.timing, words: line.words.map((word) => ({ word: word.word, startMs: word.startMs + offsetMs, endMs: word.endMs + offsetMs })) };
+  });
+  const captionLines = alignedLines.flatMap((line, index) =>
+    chunkCaptionLines(line.words, { ...captionLimitsForFormat(format), nextStartMs: alignedLines[index + 1]?.words[0]?.startMs }),
+  );
+  await writeFile(
+    captionsPath,
+    captionsToSrt(captionLines.filter((line) => line.words.length).map((line) => ({
+      text: line.words.map((word) => word.word).join(" "),
+      startMs: line.words[0]!.startMs,
+      endMs: Math.max(line.words[line.words.length - 1]!.endMs, line.displayEndMs ?? 0),
+    }))),
+    "utf8",
+  );
   let burnedAss: string | null = null;
   let captionStats: { lines: number; maxCps: number; linesOverCap: number; cpsCap: number } | null = null;
   let captionFallback: string | null = null;
   try {
-    // Short on-screen lines per scene. Measured lines that read faster than the cap are reported, not dropped;
-    // approximate timing stays strict and falls back to SRT.
-    const captionLines = alignedLines.flatMap((line, index) =>
-      chunkCaptionLines(line.words, { nextStartMs: alignedLines[index + 1]?.words[0]?.startMs }),
-    );
+    // Measured lines that read faster than the cap are reported, not dropped; approximate timing stays strict and falls back to SRT.
     const built = buildAssKaraokeWithStats({
       lines: captionLines,
       platform: format === "long" ? "long" : "shorts",
@@ -272,24 +255,39 @@ export async function renderStandardProject(input: {
   }
   await writeFile(
     timingPath,
-    `${JSON.stringify({ timing: measured ? "measured" : "approximate", burned: burnedAss ? "ass-karaoke" : "srt", captionStats, captionFallback, lines: alignedLines }, null, 2)}\n`,
+    `${JSON.stringify({ timing: measured ? "measured" : "approximate", burned: burnedAss ? "ass-karaoke" : "srt", captionStats, captionFallback, pacing, lines: alignedLines }, null, 2)}\n`,
     "utf8",
   );
-  const encoded = await encodeTimeline({
-    ffmpegPath,
-    videoPaths: timeline.videoPaths,
-    voices: timeline.voices,
-    captions: timeline.captions,
-    concatPath: path.join(directory, "timeline.ffconcat"),
-    subtitlesPath: captionsPath,
-    assPath: burnedAss,
-    partialPath: path.join(directory, ".final.partial.mp4"),
-    outputPath,
+  const edl = buildStoryEdl({
+    templateId: draft.edl.templateId,
     width: size.width,
     height: size.height,
-    fps: 30,
-    preset: "ultrafast",
-    videoCrf: 28,
+    platform: draft.edl.platform,
+    scenes: storyScenes,
+    captions: burnedAss ? { assPath: burnedAss, timing: measured ? "measured" : "approximate" } : { srtPath: captionsPath, timing: measured ? "measured" : "approximate" },
+  }).edl;
+
+  const encoded = await executeEdl({
+    ffmpegPath,
+    edl,
+    outputPath,
+    partialPath: path.join(directory, ".final.partial.mp4"),
+    preset: "veryfast",
+    crf: 23,
+    fontFile: TITLE_FONT,
+  });
+  // The EDL that produced this render is the record of the edit: file next to the render and a database row.
+  await writeFile(edlPath, `${JSON.stringify(edl, null, 2)}\n`, "utf8");
+  const edlVersion = (await prisma.editDecisionList.count({ where: { projectId: project.id, revisionId } })) + 1;
+  const edlRecord = await prisma.editDecisionList.create({
+    data: {
+      projectId: project.id,
+      revisionId,
+      version: edlVersion,
+      templateId: edl.templateId,
+      timeline: JSON.parse(JSON.stringify({ edl, applied: encoded.plan.applied, output: { path: outputPath, checksum: encoded.checksum } })),
+      validatedAt: new Date(),
+    },
   });
   await recordBenchmark("standard-render", {
     projectId: project.id,
@@ -301,36 +299,54 @@ export async function renderStandardProject(input: {
     imageDevice: sceneImages.find(Boolean)?.device ?? null,
     imageMs: sceneImages.reduce((total, image) => total + (image?.elapsedMs ?? 0), 0),
     imageErrors: imageErrors.length,
+    edlVersion,
+    edit: encoded.plan.applied.join(" "),
   });
 
-  await execFileAsync(ffmpegPath, ["-y", "-i", outputPath, "-frames:v", "1", thumbnailPath], { timeout: 15_000, windowsHide: true });
+  // Thumbnail from the hook after the punch-in settles, not the first frame.
+  await execFileAsync(ffmpegPath, ["-y", "-ss", "0.6", "-i", outputPath, "-frames:v", "1", thumbnailPath], { timeout: 15_000, windowsHide: true });
   const probe = await probePlayableVideo(outputPath, ffmpegPath);
   const checksum = encoded.checksum;
+  const starts = encoded.plan.clipStartsSec;
   const manifest = buildRenderManifest({
     kind: "render-manifest",
     format,
     aspectRatio: size.aspectRatio,
     width: size.width,
     height: size.height,
-    durationMs: Math.round(timeline.durationMs),
+    durationMs: Math.round(encoded.plan.durationSec * 1000),
     engine: "standard",
     provider: "local-ffmpeg",
     output: { path: outputPath, checksum, mimeType: "video/mp4" },
     thumbnail: { path: thumbnailPath, checksum: await sha256File(thumbnailPath), mimeType: "image/jpeg" },
-    chapters: scenes.map((scene, index) => ({
-      startMs: Math.round(scenes.slice(0, index).reduce((total, item) => total + item.durationSec, 0) * 1000),
-      title: texts[index]?.slice(0, 40) || `Scene ${index + 1}`,
+    chapters: texts.map((text, index) => ({
+      startMs: Math.round((starts[index] ?? 0) * 1000),
+      title: text.slice(0, 40) || `Scene ${index + 1}`,
     })),
+    edit: {
+      edlId: edlRecord.id,
+      edlVersion,
+      edlPath,
+      edlChecksum: await sha256File(edlPath),
+      templateId: edl.templateId,
+      applied: encoded.plan.applied,
+    },
     provenance: {
       rights: "original",
       generatedAt: new Date().toISOString(),
       ffmpeg: "local-ffmpeg",
       syntheticMedia: sceneImages.some(Boolean),
       sources: [
-        ...(await Promise.all(timeline.videoPaths.map(async (sourcePath) => ({
+        ...(await Promise.all(edl.video.filter((clip) => clip.kind === "video").map(async (clip) => ({
           role: "video" as const,
-          path: sourcePath,
-          checksum: await sha256File(sourcePath),
+          path: clip.assetPath,
+          checksum: await sha256File(clip.assetPath),
+          rights: "original" as const,
+        })))),
+        ...(await Promise.all(voiced.map(async (line) => ({
+          role: "voice" as const,
+          path: line.voicePath,
+          checksum: await sha256File(line.voicePath),
           rights: "original" as const,
         })))),
         ...(await Promise.all(sceneImages.filter((image): image is LocalImageResult => Boolean(image)).map(async (image) => ({
@@ -370,5 +386,5 @@ export async function renderStandardProject(input: {
     },
   });
 
-  return { render: saved, probe, manifest, voiceSource };
+  return { render: saved, probe, manifest, voiceSource, edl: { id: edlRecord.id, version: edlVersion, applied: encoded.plan.applied } };
 }

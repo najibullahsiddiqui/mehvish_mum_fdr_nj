@@ -55,10 +55,10 @@ export function parseLoudnormJson(output: string): LoudnormMeasurement | null {
 }
 
 /** Second loudnorm pass with measured values, linear when the measured range allows it. */
-export function loudnormSecondPassFilter(measured: LoudnormMeasurement, targetLufs: number) {
+export function loudnormSecondPassFilter(measured: LoudnormMeasurement, targetLufs: number, truePeakDb = -1.5) {
   const lra = Math.min(20, Math.max(11, Math.ceil(Number(measured.input_lra) + 1)));
   return [
-    `loudnorm=I=${targetLufs}:TP=-1.5:LRA=${lra}`,
+    `loudnorm=I=${targetLufs}:TP=${truePeakDb}:LRA=${lra}`,
     `measured_I=${measured.input_i}`,
     `measured_TP=${measured.input_tp}`,
     `measured_LRA=${measured.input_lra}`,
@@ -72,12 +72,12 @@ export function loudnormSecondPassFilter(measured: LoudnormMeasurement, targetLu
  * Measures the mixed audio and applies a linear second loudnorm pass when the first pass missed the target.
  * Failure keeps the single-pass result, which is already normalized.
  */
-async function refineLoudness(ffmpegPath: string, mediaPath: string, targetLufs: number) {
+export async function refineLoudness(ffmpegPath: string, mediaPath: string, targetLufs: number, truePeakDb = -1.5) {
   const refinedPath = `${mediaPath}.loud.mp4`;
   try {
     const { stderr } = await execFileAsync(
       ffmpegPath,
-      ["-hide_banner", "-nostats", "-i", mediaPath, "-vn", "-af", `loudnorm=I=${targetLufs}:TP=-1.5:LRA=11:print_format=json`, "-f", "null", "-"],
+      ["-hide_banner", "-nostats", "-i", mediaPath, "-vn", "-af", `loudnorm=I=${targetLufs}:TP=${truePeakDb}:LRA=11:print_format=json`, "-f", "null", "-"],
       { timeout: 10 * 60_000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
     );
     const measured = parseLoudnormJson(stderr);
@@ -88,7 +88,7 @@ async function refineLoudness(ffmpegPath: string, mediaPath: string, targetLufs:
         "-hide_banner", "-y", "-i", mediaPath,
         "-map", "0:v", "-map", "0:a",
         "-c:v", "copy",
-        "-af", loudnormSecondPassFilter(measured, targetLufs),
+        "-af", loudnormSecondPassFilter(measured, targetLufs, truePeakDb),
         "-c:a", "aac", "-b:a", "192k",
         "-movflags", "+faststart",
         "-f", "mp4", refinedPath,

@@ -48,6 +48,17 @@ export const renderManifestSchema = z.object({
       title: z.string().min(1),
     }),
   ),
+  /** The edit decision list that produced this render. */
+  edit: z
+    .object({
+      edlId: z.string().min(1),
+      edlVersion: z.number().int().positive(),
+      edlPath: z.string().min(1),
+      edlChecksum: z.string().min(1),
+      templateId: z.string().min(1),
+      applied: z.array(z.string()),
+    })
+    .optional(),
   provenance: z.object({
     rights: z.literal("original"),
     generatedAt: z.string().min(1),

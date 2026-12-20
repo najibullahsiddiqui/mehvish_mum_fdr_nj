@@ -16,10 +16,12 @@ import {
 } from "@/lib/random-rooms/generation-safety";
 import { assertRenderConfigured, getRenderConfig } from "@/lib/render/config";
 import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
-import { encodeTimeline, sha256File } from "@/lib/render/encode";
+import { sha256File } from "@/lib/render/encode";
+import { buildEpisodeEdl } from "@/lib/edit/episode";
+import { executeEdl } from "@/lib/edit/live";
 import { dimensionsForAspect } from "@/lib/render/format";
 import { buildRenderManifest } from "@/lib/render/manifest";
-import { buildRenderTimeline } from "@/lib/render/plan";
+import { captionsToSrt } from "@/lib/render/plan";
 
 const execFileAsync = promisify(execFile);
 const RENDERABLE_ASSET_STATUSES = ["READY", "APPROVED"];
@@ -111,19 +113,20 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
 
   if (missingShots.length) throw new HttpError(`Generate and sync local video assets first: ${missingShots.join(", ")}.`, 422);
 
-  const timeline = buildRenderTimeline(scenes);
-  if (!timeline.videoPaths.length) throw new HttpError("Episode has no shot video clips to render.", 422);
-  for (const videoPath of timeline.videoPaths) await ensureFile(videoPath, "Video clip");
-  for (const voice of timeline.voices) await ensureFile(voice.localPath, "Voice asset");
-
   const renderDir = episodeMediaDirectory(episode.series.slug, episode.code, "renders");
+  const dimensions = dimensionsForAspect(episode.targetAspectRatio, { width: config.width, height: config.height });
+  // The edit is decided before the job starts, so a bad plan never leaves a running job behind.
+  const draft = buildEpisodeEdl({ templateId: "random-rooms-episode-v1", width: dimensions.width, height: dimensions.height, fps: config.fps, scenes, srtPath: path.join(renderDir, "pending.srt") });
+  if (!draft.edl.video.length) throw new HttpError("Episode has no shot video clips to render.", 422);
+  for (const clip of draft.edl.video) await ensureFile(clip.assetPath, "Video clip");
+  for (const voice of draft.edl.voices) await ensureFile(voice.path, "Voice asset");
   await mkdir(renderDir, { recursive: true });
 
-  const dimensions = dimensionsForAspect(episode.targetAspectRatio, { width: config.width, height: config.height });
+  const unapprovedClips = episode.scenes.flatMap((scene) => scene.shots).filter((shot) => shot.mediaAssets[0]?.status !== "APPROVED").length;
   const renderInput = {
-    clips: timeline.videoPaths.length,
-    voices: timeline.voices.length,
-    captions: timeline.captions.length,
+    clips: draft.edl.video.length,
+    voices: draft.edl.voices.length,
+    captions: draft.captions.length,
     width: dimensions.width,
     height: dimensions.height,
     fps: config.fps,
@@ -161,24 +164,22 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
     throw error;
   }
 
-  const { concatPath, subtitlesPath, partialPath, outputPath, manifestPath, thumbnailPath } = renderArtifactPaths(renderDir, episode.code, job.id);
+  const { subtitlesPath, partialPath, outputPath, manifestPath, thumbnailPath } = renderArtifactPaths(renderDir, episode.code, job.id);
+  const edlPath = outputPath.replace(/\.mp4$/, ".edl.json");
 
   try {
-    const encoded = await encodeTimeline({
+    const { edl, captions } = buildEpisodeEdl({ templateId: "random-rooms-episode-v1", width: dimensions.width, height: dimensions.height, fps: config.fps, scenes, srtPath: subtitlesPath });
+    if (captions.length) await writeFile(subtitlesPath, captionsToSrt(captions), "utf8");
+    const encoded = await executeEdl({
       ffmpegPath,
-      videoPaths: timeline.videoPaths,
-      voices: timeline.voices,
-      captions: timeline.captions,
-      concatPath,
-      subtitlesPath,
-      partialPath,
+      edl,
       outputPath,
-      width: dimensions.width,
-      height: dimensions.height,
-      fps: config.fps,
+      partialPath,
       preset: config.preset,
-      videoCrf: config.videoCrf,
+      crf: config.videoCrf,
+      fontFile: process.platform === "win32" ? "C\\\\:/Windows/Fonts/arialbd.ttf" : "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     });
+    await writeFile(edlPath, `${JSON.stringify(edl, null, 2)}\n`, "utf8");
     await execFileAsync(ffmpegPath, ["-y", "-i", outputPath, "-frames:v", "1", thumbnailPath], {
       timeout: 30_000,
       windowsHide: true,
@@ -186,8 +187,8 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
     const ffmpegVersion = (await execFileAsync(ffmpegPath, ["-version"], { timeout: 5000, windowsHide: true })).stdout.split(/\r?\n/)[0] || "ffmpeg";
     const sourceEntries = await Promise.all(
       [
-        ...timeline.videoPaths.map((sourcePath) => ({ role: "video" as const, path: sourcePath })),
-        ...timeline.voices.map((voice) => ({ role: "voice" as const, path: voice.localPath })),
+        ...edl.video.map((clip) => ({ role: "video" as const, path: clip.assetPath })),
+        ...edl.voices.map((voice) => ({ role: "voice" as const, path: voice.path })),
         { role: "thumbnail" as const, path: thumbnailPath },
       ].map(async (source) => ({
         ...source,
@@ -195,12 +196,10 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
         rights: "original" as const,
       })),
     );
-    let chapterOffsetMs = 0;
+    const starts = encoded.plan.clipStartsSec;
     const chapters = episode.scenes.map((scene) => {
-      const chapter = { startMs: chapterOffsetMs, title: scene.title || `Scene ${scene.sceneNumber}` };
-      const shotMs = scene.shots.reduce((total, shot) => total + Math.max(1, shot.durationSec) * 1000, 0);
-      chapterOffsetMs += Math.max(Math.max(1, scene.durationSec) * 1000, shotMs);
-      return chapter;
+      const firstClip = edl.video.findIndex((clip) => clip.id === scene.shots[0]?.id);
+      return { startMs: Math.round((starts[Math.max(0, firstClip)] ?? 0) * 1000), title: scene.title || `Scene ${scene.sceneNumber}` };
     });
     const manifest = buildRenderManifest({
       kind: "render-manifest",
@@ -208,7 +207,7 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
       aspectRatio: dimensions.aspectRatio,
       width: dimensions.width,
       height: dimensions.height,
-      durationMs: timeline.durationMs,
+      durationMs: Math.round(encoded.plan.durationSec * 1000),
       engine: "cinematic",
       provider: "local-ffmpeg",
       output: { path: outputPath, checksum: encoded.checksum, mimeType: "video/mp4" },
@@ -232,14 +231,20 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
         model: "ffmpeg",
         localPath: outputPath,
         mimeType: "video/mp4",
-        durationSec: timeline.durationMs / 1000,
+        durationSec: encoded.plan.durationSec,
         width: dimensions.width,
         height: dimensions.height,
         checksum: encoded.checksum,
         metadata: {
-          captions: timeline.captions.length,
-          voices: timeline.voices.length,
-          clips: timeline.videoPaths.length,
+          captions: captions.length,
+          captionTiming: "approximate",
+          voices: edl.voices.length,
+          clips: edl.video.length,
+          edlPath,
+          edit: encoded.plan.applied,
+          // Clips not yet approved by the owner make this a review draft. Release still requires an approved final.
+          reviewDraft: unapprovedClips > 0,
+          unapprovedClips,
           manifestPath,
           thumbnailPath,
           provenance: manifest.provenance,
