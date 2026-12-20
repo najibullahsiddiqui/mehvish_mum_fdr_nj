@@ -18,6 +18,13 @@ const BACKUP_ROOT = path.resolve(process.env.BACKUP_ROOT?.trim() || path.join("l
 const MEDIA_BACKUP = path.join(BACKUP_ROOT, "media");
 const MEDIA_RESTORE = path.resolve("local-backups", "restore-media");
 const DUMP_PATH = path.join(BACKUP_ROOT, "creatorpilot.sql");
+// Current media lives under MEDIA_ROOT (external storage on this workstation). The legacy repo
+// "outputs" folder is used only when MEDIA_ROOT is unset.
+const MEDIA_SOURCE = path.resolve(process.env.MEDIA_ROOT?.trim() || "outputs");
+
+function driveOf(target: string) {
+  return path.parse(path.resolve(target)).root.toLowerCase();
+}
 
 function loadDatabaseUrl() {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
@@ -87,10 +94,16 @@ async function backup() {
   await writeFile(DUMP_PATH, sanitized);
   const dumpChecksum = createHash("sha256").update(sanitized).digest("hex");
 
-  if (existsSync("outputs")) {
+  let sourceHashes: Array<{ path: string; checksum: string }> = [];
+  if (existsSync(MEDIA_SOURCE)) {
     await mkdir(MEDIA_BACKUP, { recursive: true });
-    await cp("outputs", MEDIA_BACKUP, { recursive: true });
+    await cp(MEDIA_SOURCE, MEDIA_BACKUP, { recursive: true });
+    sourceHashes = await hashTree(MEDIA_SOURCE);
   }
+  const backupHashes = existsSync(MEDIA_BACKUP) ? await hashTree(MEDIA_BACKUP) : [];
+  const backupByPath = new Map(backupHashes.map((file) => [file.path, file.checksum]));
+  const mismatched = sourceHashes.filter((file) => backupByPath.get(file.path) !== file.checksum).map((file) => file.path);
+  if (mismatched.length) throw new Error(`Media backup checksum mismatch for ${mismatched.length} file(s), first: ${mismatched[0]}`);
 
   await assertCreatorpilotPresent(psql, connection, pgEnv);
   const evidence = {
@@ -99,9 +112,15 @@ async function backup() {
     dumpPath: DUMP_PATH,
     dumpBytes: (await stat(DUMP_PATH)).size,
     dumpChecksum,
-    mediaFiles: (await hashTree(MEDIA_BACKUP)).length,
+    mediaSource: MEDIA_SOURCE,
+    mediaFiles: backupHashes.length,
+    mediaVerifiedAgainstSource: sourceHashes.length,
+    mediaChecksumsPath: path.join(BACKUP_ROOT, "media-checksums.json"),
+    // A backup on the same drive as the media does not protect against that drive failing.
+    sameDriveAsMedia: driveOf(BACKUP_ROOT) === driveOf(MEDIA_SOURCE),
     creatorpilotPreserved: true,
   };
+  await writeFile(path.join(BACKUP_ROOT, "media-checksums.json"), `${JSON.stringify(sourceHashes, null, 2)}\n`);
   await writeFile(path.join(BACKUP_ROOT, "backup.json"), `${JSON.stringify(evidence, null, 2)}\n`);
   console.log(JSON.stringify(evidence, null, 2));
 }
