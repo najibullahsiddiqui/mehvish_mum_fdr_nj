@@ -33,6 +33,7 @@ MODEL_ID = os.environ.get("LOCAL_IMAGE_MODEL_ID", "OpenVINO/LCM_Dreamshaper_v7-i
 MODEL_LICENSE = os.environ.get("LOCAL_IMAGE_MODEL_LICENSE", "MIT")
 DEVICE = os.environ.get("LOCAL_IMAGE_DEVICE", "GPU").upper()
 CACHE_DIR = os.environ.get("LOCAL_IMAGE_CACHE_DIR") or str((STORAGE / "cache" / "openvino") if STORAGE.parts else Path("cache/openvino"))
+SEGMENT_MODEL = os.environ.get("LOCAL_SEGMENT_MODEL") or str((STORAGE / "models" / "segmentation" / "u2net" / "u2net.onnx") if STORAGE.parts else Path("models/segmentation/u2net/u2net.onnx"))
 IDLE_UNLOAD_SEC = float(os.environ.get("LOCAL_IMAGE_IDLE_SEC", "180"))
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("LOCAL_IMAGE_PORT", "8092"))
@@ -45,6 +46,7 @@ _state: dict = {"i2i": None, "t2i": None, "shape": None, "device": None, "last_u
 
 def _clear():
     _state.update(i2i=None, t2i=None, shape=None, device=None)
+    _segment["session"] = None
 
 
 def _load(width: int, height: int):
@@ -120,24 +122,69 @@ def _model_headers(device: str, seed: int, steps: int, elapsed_ms: int, mode: st
     }
 
 
-def cutout(image: Image.Image, tolerance: float = 42.0) -> Image.Image:
-    """Removes a plain background by growing a region from the border over pixels near the border colour."""
-    rgb = np.asarray(image.convert("RGB")).astype(np.float32)
+def background_mask(rgb: np.ndarray, tolerance: float = 42.0, step: float = 10.0, loose: float = 110.0) -> np.ndarray:
+    """True where a pixel belongs to the background, grown from the border.
+
+    A pixel joins when it touches the background and is either near the median border colour or
+    differs only a little from its background neighbour. The neighbour rule follows gradients and
+    vignettes that a single colour key misses; the loose limit stops it from leaking into the subject.
+    """
     h, w, _ = rgb.shape
     band = max(2, int(min(h, w) * 0.03))
     border = np.concatenate([rgb[:band].reshape(-1, 3), rgb[-band:].reshape(-1, 3), rgb[:, :band].reshape(-1, 3), rgb[:, -band:].reshape(-1, 3)])
-    background = np.median(border, axis=0)
-    near = (np.linalg.norm(rgb - background, axis=2) < tolerance).astype(np.uint8) * 255
-    near_img = Image.fromarray(near, "L")
-    seed = np.zeros((h, w), np.uint8)
-    seed[:band], seed[-band:], seed[:, :band], seed[:, -band:] = 255, 255, 255, 255
-    region = Image.fromarray(np.minimum(seed, near), "L")
-    for _ in range(600):
-        grown = Image.fromarray(np.minimum(np.asarray(region.filter(ImageFilter.MaxFilter(5))), np.asarray(near_img)), "L")
-        if np.array_equal(np.asarray(grown), np.asarray(region)):
+    distance = np.linalg.norm(rgb - np.median(border, axis=0), axis=2)
+    allowed = distance < loose
+    near = distance < tolerance
+    region = np.zeros((h, w), bool)
+    region[:band], region[-band:], region[:, :band], region[:, -band:] = True, True, True, True
+    region &= allowed
+    shifts = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    for _ in range(4 * (h + w)):
+        grown = region.copy()
+        for dy, dx in shifts:
+            neighbour = np.roll(region, (dy, dx), axis=(0, 1))
+            neighbour_rgb = np.roll(rgb, (dy, dx), axis=(0, 1))
+            smooth = np.linalg.norm(rgb - neighbour_rgb, axis=2) < step
+            grown |= neighbour & allowed & (near | smooth)
+        if np.array_equal(grown, region):
             break
         region = grown
-    alpha = Image.fromarray(255 - np.asarray(region), "L").filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
+    return region
+
+
+_segment = {"session": None}
+
+
+def subject_mask(image: Image.Image) -> Image.Image | None:
+    """Salient-subject mask from U2-Net (Apache-2.0) on the CPU, or None when the model is absent."""
+    if not Path(SEGMENT_MODEL).exists():
+        return None
+    import onnxruntime as ort  # already present for Kokoro
+
+    if _segment["session"] is None:
+        _segment["session"] = ort.InferenceSession(SEGMENT_MODEL, providers=["CPUExecutionProvider"])
+    session = _segment["session"]
+    pixels = np.asarray(image.convert("RGB").resize((320, 320), Image.LANCZOS)).astype(np.float32)
+    pixels = pixels / max(float(pixels.max()), 1e-6)
+    pixels = (pixels - np.array([0.485, 0.456, 0.406], np.float32)) / np.array([0.229, 0.224, 0.225], np.float32)
+    batch = pixels.transpose(2, 0, 1)[None].astype(np.float32)
+    prediction = session.run(None, {session.get_inputs()[0].name: batch})[0][0, 0]
+    low, high = float(prediction.min()), float(prediction.max())
+    normalized = (prediction - low) / max(high - low, 1e-6)
+    # Firm up the soft edge so faint halos do not carry background into the composite.
+    firm = np.clip((normalized - 0.15) / 0.7, 0, 1)
+    return Image.fromarray((firm * 255).astype(np.uint8), "L").resize(image.size, Image.LANCZOS)
+
+
+def cutout(image: Image.Image, tolerance: float = 42.0) -> Image.Image:
+    """Cuts the character out of its reference sheet: U2-Net when installed, else a background key from the border."""
+    mask = subject_mask(image)
+    if mask is None:
+        full = image.convert("RGB")
+        small = full.resize((max(1, full.width // 2), max(1, full.height // 2)), Image.BILINEAR)
+        region = background_mask(np.asarray(small).astype(np.float32), tolerance, loose=70.0)
+        mask = Image.fromarray((~region).astype(np.uint8) * 255, "L").resize(full.size, Image.BILINEAR)
+    alpha = mask.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
     rgba = image.convert("RGBA")
     rgba.putalpha(alpha)
     box = alpha.point(lambda v: 255 if v > 24 else 0).getbbox()
