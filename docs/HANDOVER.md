@@ -4,6 +4,16 @@ Live resume document for any AI coding agent. Update it after every significant 
 
 Last updated: 2026-12-20 19:40 (session 3) by Claude Code. Session 1 took over from Cursor, which stopped when its credits ran out.
 
+## Update 2026-12-26: explainer engine (read first)
+
+Owner direction: CreatorPilot is the base to make production grade for their channel (stick-figure history and money explainers, "How They Got By" is only a proposed name). Models and similar files belong on `D:`. Owner writes in Hinglish.
+
+- New: `src/lib/explainer/` (scene script schema, checks: unsourced figures, unknown sources, repeated 5-word phrases, long scenes), `scripts/render/stickfigure.py` (pycairo, 1920x1080), `scripts/produce-explainer.ts`, pilot script `content/explainers/rome-days-wage-pilot.json`.
+- Drawing venv: `C:/CreatorPilot-Staging/runtimes/draw-venv` (pycairo 1.29.2), override with `STICKFIGURE_PYTHON`. Move to `D:` once it is clean.
+- Verified: contact sheet and a silent 72.8 s preview rendered; typecheck PASS. **Not verified:** voice, caption timing, final mux and loudness, because `D:` returned "Access is denied" while the owner's chkdsk was running.
+- `D:` was "Dirty / Full Repair Needed" on 2026-12-26 and chkdsk reported many corrupt directories. Do not write to it until a check comes back clean or the owner accepts the risk.
+- Next: when `D:` is back, `scripts/start-sidecars.ps1`, then `npx tsx scripts/produce-explainer.ts content/explainers/rome-days-wage-pilot.json`; watch it; then list explainers in `/library`, then 8 to 12 minute scripts.
+
 ## Current objective
 
 Session 3 (owner request, 2026-12-20): the owner watched the session 2 short and found it technically fine but **not creatively acceptable**. Phases in priority order: (1) data safety on the corrupted `D:` volume, (2) usability: an in-app media library with player, gallery, folder/path/download/ZIP actions and clear draft/approved/exported status, (3) a reusable creative workflow (hook variants, script validation, safety and claim checks, shot-level prompts, image defect rejection, consistency, dynamic editing, caption emphasis, beat-matched sound, multiple content styles), (4) a creative quality gate separate from technical QC, with evidence and no virality claims, plus targeted regeneration, (5) better Random Rooms characters and comedy, (6) three showcase videos with script, storyboard, EDL, quality report, MP4 and publishing pack, playable in the dashboard. Owner acceptance is not claimed until the owner watches them.

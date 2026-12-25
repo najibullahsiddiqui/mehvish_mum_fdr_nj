@@ -62,3 +62,5 @@ Use this to find code. Do not treat it as a full file list.
 ## Scripts worth knowing
 
 Backup: `npm run local:backup`. Restore onto disposable `cp2_local_restore`: `npm run local:restore`. Both call `scripts/local-current-backup-restore.ts` with `backup` or `restore`. Isolated DB tests: `scripts/ensure-cp2-sql.ts`, `scripts/migrate-cp2-sql.ts`, `scripts/test-cp2-sql.ts`. PostgreSQL binaries: `scripts/pg-bin.ts`. Windows speech helper: `scripts/windows-speech.ps1`. Hardware snapshot: `scripts/hardware-recheck.ts`. Embedding smoke: `scripts/verify-embeddings.ts`. Local Random Rooms produce helper: `scripts/produce-local-random-rooms.ts`. Measured QC check on a labeled project copy: `scripts/qc-verify-render.ts`. Local Random Rooms keyframe check: `scripts/verify-local-keyframe.ts`. Live EDL smoke test: `scripts/verify-live-edl.ts`. Random Rooms review draft (watermarked keyframe animatic): `scripts/produce-random-rooms-review.ts`. Shared push-in motion: `src/lib/render/ken-burns.ts`.
+
+- Explainer videos: `src/lib/explainer/`, `scripts/render/stickfigure.py`, `scripts/produce-explainer.ts`, scripts in `content/explainers/`.

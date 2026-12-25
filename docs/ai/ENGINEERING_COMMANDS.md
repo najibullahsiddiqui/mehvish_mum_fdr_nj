@@ -128,3 +128,10 @@ npm run local:restore
 ## Do not run by default
 
 Paid provider calls, restore into `creatorpilot`, and any publish command. Model downloads need owner authorization. This workstation already has authorized local Ollama, Kokoro, Piper, and Whisper weights on external storage.
+
+## Explainer videos (code-drawn)
+
+```
+npx tsx scripts/produce-explainer.ts content/explainers/<id>.json --stills   # contact sheet only
+npx tsx scripts/produce-explainer.ts content/explainers/<id>.json            # needs Kokoro sidecar
+```
