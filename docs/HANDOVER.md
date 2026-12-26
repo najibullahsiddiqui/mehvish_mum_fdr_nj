@@ -9,10 +9,10 @@ Last updated: 2026-12-20 19:40 (session 3) by Claude Code. Session 1 took over f
 Owner direction: CreatorPilot is the base to make production grade for their channel (stick-figure history and money explainers, "How They Got By" is only a proposed name). Models and similar files belong on `D:`. Owner writes in Hinglish.
 
 - New: `src/lib/explainer/` (scene script schema, checks: unsourced figures, unknown sources, repeated 5-word phrases, long scenes), `scripts/render/stickfigure.py` (pycairo, 1920x1080), `scripts/produce-explainer.ts`, pilot script `content/explainers/rome-days-wage-pilot.json`.
-- Drawing venv: `C:/CreatorPilot-Staging/runtimes/draw-venv` (pycairo 1.29.2), override with `STICKFIGURE_PYTHON`. Move to `D:` once it is clean.
+- Drawing venv: `D:/CreatorPilot-Storage/runtimes/draw-venv` (pycairo 1.29.2), override with `STICKFIGURE_PYTHON`.
 - Verified: full voiced render of the pilot, `final.mp4` 66.1 s, 1920x1080, -14.2 LUFS, true peak -1.5 dB, 40 measured caption lines; 15 frames inspected. Typecheck PASS. Owner has not reviewed it yet.
 - Full `npm test`: 388 passed, 11 skipped, 1 failed (`orphan-cleanup.test.ts`, Windows junction, ENOTEMPTY; untouched code, not checked against the previous commit).
-- `D:` read-only chkdsk (owner, 2026-12-26) found corruption in files, directories and the volume bitmap; nothing was fixed. Still Dirty / Full Repair Needed. Do not write to it until the owner backs up and runs `chkdsk D: /f`, or accepts the risk. Sidecars were stopped after the render.
+- `D:` repaired on 2026-12-26 by the owner (chkdsk): Healthy, not dirty, Ollama blobs match their SHA-256. Staging media, CLIP, U2-Net and experiments were copied to `D:` and compared byte for byte; `.env` points back to `D:` (previous copy in `C:/CreatorPilot-SafetyBackup/env-before-D-2026-12-26.bak`). The pilot was re-rendered from `D:` (66.2 s). `C:/CreatorPilot-Staging` is kept until the owner agrees to delete it. The older render of one project is in its `short.older` folder. `D:/FOUND.000` to `FOUND.002` hold fragments chkdsk recovered; not inspected.
 - Next: owner reviews the pilot; then list explainers in `/library`, then 8 to 12 minute scripts.
 
 ## Current objective
