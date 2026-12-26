@@ -10,9 +10,10 @@ Owner direction: CreatorPilot is the base to make production grade for their cha
 
 - New: `src/lib/explainer/` (scene script schema, checks: unsourced figures, unknown sources, repeated 5-word phrases, long scenes), `scripts/render/stickfigure.py` (pycairo, 1920x1080), `scripts/produce-explainer.ts`, pilot script `content/explainers/rome-days-wage-pilot.json`.
 - Drawing venv: `C:/CreatorPilot-Staging/runtimes/draw-venv` (pycairo 1.29.2), override with `STICKFIGURE_PYTHON`. Move to `D:` once it is clean.
-- Verified: contact sheet and a silent 72.8 s preview rendered; typecheck PASS. **Not verified:** voice, caption timing, final mux and loudness, because `D:` returned "Access is denied" while the owner's chkdsk was running.
-- `D:` was "Dirty / Full Repair Needed" on 2026-12-26 and chkdsk reported many corrupt directories. Do not write to it until a check comes back clean or the owner accepts the risk.
-- Next: when `D:` is back, `scripts/start-sidecars.ps1`, then `npx tsx scripts/produce-explainer.ts content/explainers/rome-days-wage-pilot.json`; watch it; then list explainers in `/library`, then 8 to 12 minute scripts.
+- Verified: full voiced render of the pilot, `final.mp4` 66.1 s, 1920x1080, -14.2 LUFS, true peak -1.5 dB, 40 measured caption lines; 15 frames inspected. Typecheck PASS. Owner has not reviewed it yet.
+- Full `npm test`: 388 passed, 11 skipped, 1 failed (`orphan-cleanup.test.ts`, Windows junction, ENOTEMPTY; untouched code, not checked against the previous commit).
+- `D:` read-only chkdsk (owner, 2026-12-26) found corruption in files, directories and the volume bitmap; nothing was fixed. Still Dirty / Full Repair Needed. Do not write to it until the owner backs up and runs `chkdsk D: /f`, or accepts the risk. Sidecars were stopped after the render.
+- Next: owner reviews the pilot; then list explainers in `/library`, then 8 to 12 minute scripts.
 
 ## Current objective
 
