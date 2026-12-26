@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { readFile, rename, rm } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { clipStartsSec, edlDurationSec, transitionInto, transitionStyleInto, type EditDecisionList, type EdlClip, GRADES, MUSIC_MOODS, SFX_KINDS, TRANSITION_STYLES } from "@/lib/edit/edl";
 import { refineLoudness } from "@/lib/render/encode";
@@ -403,8 +403,16 @@ export function buildLiveRenderArgs(edl: EditDecisionList, options: LiveRenderOp
 
 export async function executeEdl(input: { ffmpegPath: string; edl: EditDecisionList; outputPath: string } & LiveRenderOptions) {
   const plan = buildLiveRenderArgs(input.edl, input);
+  // A long video's filter graph does not fit on a Windows command line, so it goes in a file.
+  const graphFile = `${input.partialPath}.filters.txt`;
+  const args = [...plan.args];
+  const graphAt = args.indexOf("-filter_complex");
+  if (graphAt >= 0 && args.join(" ").length > 24_000) {
+    await writeFile(graphFile, args[graphAt + 1]!);
+    args.splice(graphAt, 2, "-/filter_complex", graphFile);
+  }
   try {
-    await execFileAsync(input.ffmpegPath, plan.args, { timeout: 30 * 60_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true });
+    await execFileAsync(input.ffmpegPath, args, { timeout: 30 * 60_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true });
     const refined = plan.applied.includes("loudness")
       ? await refineLoudness(input.ffmpegPath, input.partialPath, input.edl.loudness.targetLUFS, input.edl.loudness.truePeakDb)
       : false;

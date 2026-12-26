@@ -1,4 +1,7 @@
 import "../src/lib/env/load-local-env";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { resolveMediaPath } from "../src/lib/media/storage";
 import { sweepWorkflowWorker } from "../src/lib/workflow/executor";
 
 const intervalMs = Number(process.env.WORKFLOW_RUNNER_INTERVAL_MS || 4000);
@@ -17,6 +20,15 @@ async function tick() {
     running = false;
   }
 }
+
+// The dashboard reads this to tell whether queued videos will be picked up.
+const heartbeat = resolveMediaPath(["studio", "worker.json"]);
+async function beat() {
+  await mkdir(path.dirname(heartbeat), { recursive: true });
+  await writeFile(heartbeat, JSON.stringify({ workerId, at: new Date().toISOString() }));
+}
+void beat().catch(() => undefined);
+setInterval(() => void beat().catch(() => undefined), 10_000);
 
 console.log(`[workflow-runner] started; worker=${workerId}; interval=${intervalMs}ms`);
 void tick();

@@ -1,13 +1,17 @@
-"""Draws an explainer timeline as hand-drawn stick figures with pycairo.
+"""Draws a studio storyboard frame by frame with pycairo: stick figures, props, cast puppets and
+picture backgrounds with camera movement.
 
   python stickfigure.py timeline.json --video silent.mp4 --ffmpeg ffmpeg
-  python stickfigure.py timeline.json --stills sheet.png
+  python stickfigure.py timeline.json --stills folder
+  python stickfigure.py timeline.json --thumbnail thumbnail.png
 
-timeline.json: {"fps": 24, "scenes": [{"background", "elements", "durationSec"}]}
+timeline.json: {"width", "height", "fps", "scenes": [{"id", "background" | "image", "foreground",
+"elements", "camera", "transition", "speech": [[start, end]], "onScreenText", "durationSec"}]}
 """
 import argparse
 import json
 import math
+import os
 import random
 import subprocess
 import zlib
@@ -74,7 +78,7 @@ class Pen:
         x.fill()
 
 
-def face(pen, cx, cy, s, mood, blink):
+def face(pen, cx, cy, s, mood, blink, mouth=0.0):
     x = pen.x
     for e in (-25, 25):
         if blink:
@@ -85,6 +89,15 @@ def face(pen, cx, cy, s, mood, blink):
             x.set_source_rgb(*INK)
             x.fill()
     bend = {"happy": 14, "flat": 0, "sad": -14}[mood]
+    if mouth > 0.05:
+        x.save()
+        x.translate(cx, cy + 34 * s)
+        x.scale(18 * s, max(2.0, 17 * s * mouth))
+        x.arc(0, 0, 1, 0, 2 * math.pi)
+        x.restore()
+        x.set_source_rgb(*INK)
+        x.fill()
+        return
     pen.line([(cx - 22 * s, cy + 30 * s), (cx, cy + (30 + bend) * s), (cx + 22 * s, cy + 30 * s)], 7 * s, 1)
 
 
@@ -99,7 +112,15 @@ def man(pen, el, t, q):
     if pose == "walk":
         cx += 420 * q
         swing = math.sin(t * 9) * 34
-    bob = math.sin(t * 2.2 + cx) * 3
+    enter = 1.0
+    if pose == "enter":
+        # Walks in from the nearer edge, then stands and talks.
+        enter = min(1.0, t / 1.1)
+        side = -260 if cx < W / 2 else W + 260
+        cx = side + (cx - side) * enter
+        swing = math.sin(t * 11) * 34 if enter < 1 else 0.0
+    bob = math.sin(t * 2.2 + el["x"]) * 3
+    talking = el.get("talking") and el.get("_talk")
 
     def P(a, b):
         return (cx + a * s, cy + b * s)
@@ -107,7 +128,7 @@ def man(pen, el, t, q):
     pen.line([P(-22, 150), P(-32 + swing, 270), P(-55 + swing, 272)])
     pen.line([P(22, 150), P(32 - swing, 270), P(55 - swing, 272)])
     pen.line([P(-28, 10 + bob), P(28, 10 + bob), P(58, 170), P(-58, 170)], 9, 2.5, True, COLORS[el.get("color", "red")])
-    raised = pose == "raise"
+    raised = pose == "raise" or (talking and int(t / 1.6) % 2 == 1)
     wave = math.sin(t * 10) * 14 if raised else 0
     pen.line([P(-30, 30 + bob), P(-85, 100), P(-95, 150)])
     if raised:
@@ -116,7 +137,8 @@ def man(pen, el, t, q):
         pen.line([P(30, 30 + bob), P(85, 100), P(95, 150)])
     head = P(0, -65 + bob)
     pen.circle(*head, 72 * s)
-    face(pen, head[0], head[1], s, mood, (t + cx * 0.01) % 3.4 < 0.12)
+    mouth = abs(math.sin(t * 13)) if talking else 0.0
+    face(pen, head[0], head[1], s, mood, (t + el["x"] * 0.01) % 3.4 < 0.12, mouth)
 
 
 def column(pen, el, t, q):
@@ -211,8 +233,11 @@ def sack(pen, el, t, q):
 
 def label(pen, el, t, q):
     night = el.get("_night")
-    pen.text(el.get("text", ""), el["x"], el.get("y", 200), el.get("size", 70), (1, 1, 1) if night else INK,
-             INK if night else (1, 1, 1))
+    text, size = el.get("text", ""), el.get("size", 70)
+    pen.x.select_font_face("Arial", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    pen.x.set_font_size(size)
+    size *= min(1.0, W * 0.9 / max(1.0, pen.x.text_extents(text).width))
+    pen.text(text, el["x"], el.get("y", 200), size, (1, 1, 1) if night else INK, INK if night else (1, 1, 1))
 
 
 def tally(pen, el, t, q):
@@ -374,38 +399,126 @@ DRAW.update({"woman": woman, "crowd": crowd, "house": house, "table": table, "br
              "cross": cross, "check": check, "fire": fire})
 
 
+_images = {}
+
+
+def load(path):
+    """PNG pictures are decoded once and kept while the render runs."""
+    if path not in _images:
+        _images[path] = cairo.ImageSurface.create_from_png(path)
+    return _images[path]
+
+
+def trimmed(path):
+    """A cut-out fills the whole reference frame; crop it to the pixels that are not transparent."""
+    key = path + "#trim"
+    if key not in _images:
+        image = load(path)
+        width, height, stride = image.get_width(), image.get_height(), image.get_stride()
+        data = bytes(image.get_data())
+        alpha = [data[y * stride + 3:y * stride + width * 4:4] for y in range(height)]
+        rows = [y for y, row in enumerate(alpha) if max(row) > 40]
+        columns = [x for x in range(width) if any(alpha[y][x] > 40 for y in rows[::2])]
+        if rows and columns:
+            crop = cairo.ImageSurface(cairo.FORMAT_ARGB32, columns[-1] - columns[0] + 1, rows[-1] - rows[0] + 1)
+            ctx = cairo.Context(crop)
+            ctx.set_source_surface(image, -columns[0], -rows[0])
+            ctx.paint()
+            image = crop
+        _images[key] = image
+    return _images[key]
+
+
+def sprite(pen, el, t, q):
+    """A cast member cut out of its reference picture: it hops in, leans and squashes while speaking."""
+    image = trimmed(el["path"])
+    height = el.get("height", H * 0.5)
+    k = height / image.get_height()
+    talking = el.get("talking") and el.get("_talk")
+    cx, feet = el["x"], el.get("y", GROUND + 14)
+    if el.get("enter"):
+        u = min(1.0, t / 0.9)
+        side = -image.get_width() * k if cx < W / 2 else W + image.get_width() * k
+        cx = side + (cx - side) * u
+        feet -= abs(math.sin(u * math.pi * 3)) * height * 0.08
+    hop = abs(math.sin(t * 7.5)) * height * 0.035 if talking else 0.0
+    squash = 1 + (math.sin(t * 15) * 0.035 if talking else math.sin(t * 2 + cx) * 0.008)
+    tilt = math.sin(t * 6) * 0.035 if talking else math.sin(t * 1.3 + cx) * 0.008
+    x = pen.x
+    x.save()
+    x.new_path()
+    x.save()
+    x.translate(cx, GROUND + 14)
+    x.scale(image.get_width() * k * 0.36, height * 0.035)
+    x.arc(0, 0, 1, 0, 2 * math.pi)
+    x.restore()
+    x.set_source_rgba(0, 0, 0, 0.28)
+    x.fill()
+    x.translate(cx, feet - hop)
+    x.rotate(tilt)
+    x.scale(k / squash, k * squash)
+    if el.get("flip"):
+        x.scale(-1, 1)
+    x.set_source_surface(image, -image.get_width() / 2, -image.get_height())
+    x.paint()
+    x.restore()
+
+
+DRAW["sprite"] = sprite
+
+
 def pop(u):
     u = max(0.0, min(1.0, u))
     return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2
 
 
-def draw_scene(ctx, scene, index, t, duration):
-    q = t / duration
-    sky, floor = SKIES[scene["background"]]
-    night = scene["background"] == "night"
-    camera = scene.get("camera", "in")
-    zoom = {"none": 1.0, "in": 1 + 0.05 * q, "out": 1.05 - 0.05 * q, "left": 1.06, "right": 1.06}[camera]
-    pan = {"left": 40 - 80 * q, "right": -40 + 80 * q}.get(camera, 0.0)
+def cover(ctx, image, zoom, pan):
+    """Fills the frame with a picture, keeping its shape, then moves the camera over it."""
+    k = max(W / image.get_width(), H / image.get_height()) * zoom
     ctx.save()
     ctx.translate(W / 2 + pan, H / 2)
-    ctx.scale(zoom, zoom)
-    ctx.translate(-W / 2, -H / 2)
-    ctx.set_source_rgb(*sky)
+    ctx.scale(k, k)
+    ctx.set_source_surface(image, -image.get_width() / 2, -image.get_height() / 2)
+    ctx.get_source().set_filter(cairo.FILTER_GOOD)
     ctx.paint()
+    ctx.restore()
+
+
+def draw_scene(ctx, scene, index, t, duration):
+    q = t / duration
+    camera = scene.get("camera", "in")
+    zoom = {"none": 1.0, "in": 1 + 0.07 * q, "out": 1.07 - 0.07 * q, "left": 1.08, "right": 1.08}[camera]
+    pan = {"left": W * (0.02 - 0.04 * q), "right": W * (-0.02 + 0.04 * q)}.get(camera, 0.0)
     pen = Pen(ctx, zlib.crc32(f"{index}:{int(t * 4)}".encode()))
-    ctx.rectangle(-40, GROUND, W + 80, H)
-    ctx.set_source_rgb(*floor)
-    ctx.fill()
-    pen.line([(-20, GROUND), (W / 2, GROUND + 2), (W + 20, GROUND)], 8, 2)
-    if night:
-        pen.circle(1700, 170, 75, (0.98, 0.93, 0.70))
-        for a, b in ((180, 120), (520, 80), (900, 300), (1180, 90), (1480, 260)):
-            ctx.arc(a, b, 5, 0, 2 * math.pi)
-            ctx.set_source_rgb(1, 1, 0.85)
-            ctx.fill()
-    for el in scene["elements"]:
+    talking = any(a <= t <= b for a, b in scene.get("speech", []))
+    night = scene.get("background") == "night"
+    elements = scene.get("elements", [])
+
+    ctx.save()
+    if scene.get("image"):
+        cover(ctx, load(scene["image"]), zoom, pan)
+        if scene.get("foreground"):
+            # The cut-out subject travels further than the plate behind it, which reads as depth.
+            cover(ctx, load(scene["foreground"]), 1 + (zoom - 1) * 2.2, pan * 1.8)
+    else:
+        sky, floor = SKIES[scene["background"]]
+        ctx.translate(W / 2 + pan, H / 2)
+        ctx.scale(zoom, zoom)
+        ctx.translate(-W / 2, -H / 2)
+        ctx.set_source_rgb(*sky)
+        ctx.paint()
+        ctx.rectangle(-W, GROUND, W * 3, H)
+        ctx.set_source_rgb(*floor)
+        ctx.fill()
+        pen.line([(-20, GROUND), (W / 2, GROUND + 2), (W + 20, GROUND)], 8, 2)
+        if night:
+            pen.circle(W * 0.88, H * 0.14, 70, (0.98, 0.93, 0.70))
+            for a, b in ((0.09, 0.11), (0.27, 0.07), (0.47, 0.25), (0.61, 0.08), (0.77, 0.2)):
+                ctx.arc(W * a, H * b, 5, 0, 2 * math.pi)
+                ctx.set_source_rgb(1, 1, 0.85)
+                ctx.fill()
+    for el in elements:
         start = el.get("at", 0.0) * duration
-        # Coin groups animate themselves; everything else with "at" pops in.
         grouped = el["type"] == "coins" and el.get("count", 1) > 1
         if t < start:
             continue
@@ -416,9 +529,12 @@ def draw_scene(ctx, scene, index, t, duration):
             ctx.translate(ax, ay)
             ctx.scale(max(k, 0.01), max(k, 0.01))
             ctx.translate(-ax, -ay)
-        DRAW[el["type"]](pen, {**el, "_night": night}, t, q)
+        DRAW[el["type"]](pen, {**el, "_night": night, "_talk": talking}, t, q)
         ctx.restore()
     ctx.restore()
+    title = scene.get("onScreenText")
+    if title and t < 2.6:
+        label(pen, {"text": title.upper()[:40], "x": W / 2, "y": H * 0.085, "size": min(W, H) * 0.05, "_night": True}, t, q)
 
 
 def surface_for(scene, index, t, duration):
@@ -427,119 +543,96 @@ def surface_for(scene, index, t, duration):
     return surface
 
 
-def stills(timeline, out):
-    """Two frames per scene (middle and end), one row per scene."""
-    scenes = timeline["scenes"]
-    tw, th = 640, 360
-    sheet = cairo.ImageSurface(cairo.FORMAT_ARGB32, tw * 2, th * len(scenes))
-    ctx = cairo.Context(sheet)
-    for i, scene in enumerate(scenes):
+TRANSITION_SEC = 0.35
+
+
+def frame_for(scenes, i, local):
+    """One frame, blended with the previous scene's last frame while a transition runs."""
+    scene = scenes[i]
+    current = surface_for(scene, i, local, scene["durationSec"])
+    kind = scene.get("transition", "cut")
+    if i == 0 or kind == "cut" or local >= TRANSITION_SEC:
+        return current
+    u = local / TRANSITION_SEC
+    before = scenes[i - 1]
+    out = surface_for(before, i - 1, before["durationSec"] - 0.001, before["durationSec"])
+    ctx = cairo.Context(out)
+    if kind == "slide":
+        ctx.set_source_surface(current, W * (1 - u) ** 2, 0)
+        ctx.paint()
+    else:
+        ctx.set_source_surface(current, 0, 0)
+        ctx.paint_with_alpha(u)
+    return out
+
+
+def scaled(surface, width):
+    height = round(width * H / W)
+    small = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    ctx = cairo.Context(small)
+    ctx.scale(width / W, height / H)
+    ctx.set_source_surface(surface, 0, 0)
+    ctx.paint()
+    return small
+
+
+def stills(timeline, folder):
+    """One preview picture per scene, for the storyboard page."""
+    os.makedirs(folder, exist_ok=True)
+    for i, scene in enumerate(timeline["scenes"]):
         d = scene["durationSec"]
-        for col, q in enumerate((0.35, 0.97)):
-            frame = surface_for(scene, i, q * d, d)
-            ctx.save()
-            ctx.translate(col * tw, i * th)
-            ctx.scale(tw / W, th / H)
-            ctx.set_source_surface(frame, 0, 0)
-            ctx.paint()
-            ctx.restore()
-    sheet.write_to_png(out)
+        scaled(surface_for({**scene, "onScreenText": ""}, i, d * 0.85, d), 480).write_to_png(os.path.join(folder, f"{scene['id']}.png"))
 
 
-PW, PH = 1080, 1920
-
-
-HALF_WIDTHS = {"bed": 340, "temple": 400, "house": 270, "table": 240, "scroll": 240, "stall": 260, "balance": 370,
-               "tree": 200, "man": 110, "woman": 110, "sun": 160, "cup": 100, "coins": 80, "label": 0}
-
-
-def half_width(el):
-    """How far an element reaches sideways from its x, for framing the vertical cut."""
-    scale = el.get("scale", 1.0)
-    if el["type"] == "label":
-        return len(el.get("text", "")) * el.get("size", 70) * 0.34
-    if el["type"] in ("coins", "crowd") and el.get("count", 1) > 1:
-        return (min(el.get("count", 1), 8) - 1) / 2 * (170 if el["type"] == "coins" else 190) * scale + 90 * scale
-    return HALF_WIDTHS.get(el["type"], 150) * scale
-
-
-def portrait_surface(scene, index, t, duration):
-    """The wide scene cropped to its drawn elements and placed in the middle of a tall frame."""
-    spans = [half_width(el) for el in scene["elements"]]
-    left = min(el["x"] - half for el, half in zip(scene["elements"], spans))
-    right = max(el["x"] + half for el, half in zip(scene["elements"], spans))
-    # The push below trims a little from each side, so the crop leaves room for it.
-    width = min(W, max(1080, (right - left) * 1.1 + 60))
-    centre = min(max((left + right) / 2, width / 2), W - width / 2)
-    top = 1250 - GROUND * PW / width
-    # A slow push on the tall frame; the wide scene's own move is too small to see once shrunk.
-    scale = PW / width * (1 + 0.07 * t / duration)
-    wide = surface_for(scene, index, t, duration)
-    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, PW, PH)
-    ctx = cairo.Context(surface)
-    sky, floor = SKIES[scene["background"]]
-    ctx.set_source_rgb(*sky)
-    ctx.paint()
-    ctx.set_source_rgb(*floor)
-    ctx.rectangle(0, 1250, PW, PH - 1250)
-    ctx.fill()
-    ctx.translate(PW / 2, top)
-    ctx.scale(scale, scale)
-    ctx.translate(-centre, 0)
-    ctx.set_source_surface(wide, 0, 0)
-    ctx.paint()
-    return surface
-
-
-def video(timeline, out, ffmpeg, portrait=False):
+def video(timeline, out, ffmpeg):
     fps = timeline["fps"]
-    size = f"{PW}x{PH}" if portrait else f"{W}x{H}"
-    render = portrait_surface if portrait else surface_for
+    scenes = timeline["scenes"]
     proc = subprocess.Popen(
-        [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", size, "-r", str(fps),
-         "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", out],
+        [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}", "-r", str(fps),
+         "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", out],
         stdin=subprocess.PIPE)
     # Frame numbers come from the running total, so rounding never drifts the picture from the voice.
     start = 0.0
     done = 0
-    for i, scene in enumerate(timeline["scenes"]):
-        d = scene["durationSec"]
-        end = round((start + d) * fps)
+    for i, scene in enumerate(scenes):
+        end = round((start + scene["durationSec"]) * fps)
         for f in range(done, end):
-            proc.stdin.write(bytes(render(scene, i, max(0.0, f / fps - start), d).get_data()))
+            proc.stdin.write(bytes(frame_for(scenes, i, max(0.0, f / fps - start)).get_data()))
         done = end
-        start += d
+        start += scene["durationSec"]
     proc.stdin.close()
     if proc.wait() != 0:
         raise SystemExit("ffmpeg failed while encoding the drawing")
 
 
 def thumbnail(timeline, out):
-    """The first scene, fully drawn, at YouTube thumbnail size."""
-    frame = surface_for({**timeline["scenes"][0], "camera": "none"}, 0, 1.0, 1.0)
-    small = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1280, 720)
-    ctx = cairo.Context(small)
-    ctx.scale(1280 / W, 720 / H)
-    ctx.set_source_surface(frame, 0, 0)
-    ctx.paint()
-    small.write_to_png(out)
+    """The first scene, fully drawn, with its on-screen text large."""
+    scene = {**timeline["scenes"][0], "camera": "none", "onScreenText": "", "speech": []}
+    frame = surface_for(scene, 0, 30.0, 30.0)
+    title = timeline.get("title")
+    if title:
+        pen = Pen(cairo.Context(frame), 7)
+        label(pen, {"text": title.upper()[:38], "x": W / 2, "y": H * 0.16, "size": min(W, H) * 0.1, "_night": True}, 0, 0)
+    scaled(frame, 1280 if W > H else 720).write_to_png(out)
 
 
 def main():
+    global W, H, GROUND
     parser = argparse.ArgumentParser()
     parser.add_argument("timeline")
     parser.add_argument("--video")
     parser.add_argument("--stills")
     parser.add_argument("--thumbnail")
-    parser.add_argument("--portrait", action="store_true")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args()
     with open(args.timeline, encoding="utf-8") as handle:
         timeline = json.load(handle)
+    W, H = timeline.get("width", W), timeline.get("height", H)
+    GROUND = 1330 if H > W else 850
     if args.stills:
         stills(timeline, args.stills)
     if args.video:
-        video(timeline, args.video, args.ffmpeg, args.portrait)
+        video(timeline, args.video, args.ffmpeg)
     if args.thumbnail:
         thumbnail(timeline, args.thumbnail)
 

@@ -10,6 +10,7 @@ import { loadChannelPromptContext } from "@/lib/channels/policy-store";
 import { serializeChannel, serializeProject } from "@/lib/serializers";
 import { getProjectOrThrow } from "@/lib/project-query";
 import type { Prisma } from "@/generated/prisma/client";
+import { executeStudioRun } from "@/lib/studio/pipeline";
 import { claimWorkflow, completeWorkflow, beginWorkflowExecution, renewWorkflowLease } from "@/lib/workflow/store";
 
 export const PRODUCE_STEPS = ["research", "script", "render", "quality", "upload_pack", "export"] as const;
@@ -268,6 +269,8 @@ export async function sweepWorkflowWorker(workerId: string) {
     let outcome: "known" | "paused" | "cancelled" | "review" = "known";
     if (claimed.kind === "produce") {
       outcome = await executeProduceRun(claimed);
+    } else if (claimed.kind === "studio") {
+      outcome = await executeStudioRun(claimed);
     }
     if (outcome === "paused" || outcome === "review") {
       await prisma.workflowRun.updateMany({

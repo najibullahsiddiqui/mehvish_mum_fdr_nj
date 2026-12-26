@@ -1,8 +1,0 @@
-{
-  "items": [
-    { "date": "2027-01-04", "title": "What did a day's wage buy in ancient Rome?", "format": "wage", "status": "script", "scriptId": "rome-days-wage", "note": "Proposed date. Change it if your launch day differs." },
-    { "date": "2027-01-11", "title": "A day in the life of a Roman water carrier", "format": "day-in-life", "status": "idea", "note": "Needs research." },
-    { "date": "2027-01-18", "title": "How did people wake up before alarm clocks?", "format": "how-did-they", "status": "idea", "note": "Needs research." },
-    { "date": "2027-01-25", "title": "Were Roman soldiers really paid in salt?", "format": "myth-check", "status": "idea", "note": "Needs research." }
-  ]
-}
