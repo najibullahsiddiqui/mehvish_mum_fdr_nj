@@ -206,3 +206,5 @@ Previous next action (done): install `openvino-genai` into the `D:` Python venv 
 - Owner picked voice and pace as the first thing to improve. Scripts now have `speed`, `pause` and `say` (respelling) fields; the Rome script respells the coin `as`, `denarius` and `Falernian` (checked by phonemes, not by ear).
 - Current read measured at about 175 words per minute (am_michael, speed 0.95).
 - Five audition samples are in `media/explainers/rome-days-wage/audition/`. Next action: owner picks one, then set it in the script and re-render. The existing final.mp4 still has the old read.
+
+Owner chose sample C (am_fenrir, speed 0.88, pause 0.6). Rome video and Short re-rendered with it. The silence gate now ignores only the scripted pauses on scene boundaries. Next action: owner watches the new final.mp4.

@@ -2,7 +2,9 @@
  "id": "rome-days-wage",
  "title": "What did a day's wage buy in ancient Rome?",
  "format": "wage",
- "voice": "am_michael",
+ "voice": "am_fenrir",
+ "speed": 0.88,
+ "pause": 0.6,
  "say": {"denarius":"dinarius","one as":"one ass","an as":"an ass","Falernian":"falurnian"},
  "titleOptions": [
   "What did a day's wage buy in ancient Rome?",

@@ -18,11 +18,12 @@ import { chunkStyledCaptions, type TimedWord } from "../src/lib/creative/caption
 import { explainerAss } from "../src/lib/explainer/captions";
 import { FORMATS } from "../src/lib/explainer/formats";
 import { chapterList, videoDescription } from "../src/lib/explainer/package";
+import { unplannedSilences } from "../src/lib/explainer/pauses";
 import { spokenText } from "../src/lib/explainer/speech";
 import { checkExplainerScript, estimateSeconds, explainerScriptSchema, scriptWarnings, type ExplainerScript } from "../src/lib/explainer/script";
 import { resolveMediaPath } from "../src/lib/media/storage";
-import { runFfmpegMeasurement } from "../src/lib/quality/measure";
-import { compressLongPauses, trimSpeechEdges } from "../src/lib/render/audio-trim";
+import { runFfmpegMeasurement, segmentProbeArgs, SEGMENT_PROBES } from "../src/lib/quality/measure";
+import { compressLongPauses, parseSilenceSpans, trimSpeechEdges } from "../src/lib/render/audio-trim";
 import { refineLoudness } from "../src/lib/render/encode";
 import { resolveFfmpegBinary } from "../src/lib/render/ffmpeg-bin";
 import { probeAudioDuration } from "../src/lib/render/probe";
@@ -131,6 +132,16 @@ async function main() {
     );
     await refineLoudness(ffmpegPath!, file(`${name}.mp4`), -14);
     const measured = await runFfmpegMeasurement({ ffmpegPath: ffmpegPath!, ffprobePath: ffprobePath!, mediaPath: file(`${name}.mp4`), plannedDurationSec: cursor });
+    // Pauses between scenes are part of the script, so only other silences fail.
+    const silence = measured.checks.find((check) => check.code === "silence_segment");
+    const probe = SEGMENT_PROBES.find((item) => item.code === "silence_segment")!;
+    const { stderr } = await run(ffmpegPath!, segmentProbeArgs(file(`${name}.mp4`), probe), { windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    const ends = [...starts.slice(1), cursor];
+    const unplanned = unplannedSilences(parseSilenceSpans(stderr), ends, script.pause);
+    if (silence && !silence.message) {
+      Object.assign(silence, { pass: unplanned.length === 0, value: unplanned.length, threshold: `0 silences other than the ${script.pause} s scene pauses` });
+      measured.passed = measured.checks.every((check) => check.pass);
+    }
     // The estimate that let the script through can be wrong, so the real running time is checked too.
     const format = FORMATS[portrait ? "short" : script.format];
     const withinLength = cursor >= format.minSec && cursor <= format.maxSec;
