@@ -13,6 +13,8 @@ export type FormatId = keyof typeof FORMATS;
 
 /** Kokoro am_michael at speed 0.95, measured on a 39 scene Rome render. */
 export const WORDS_PER_SEC = 2.9;
+/** The reading speed WORDS_PER_SEC was measured at. */
+export const BASE_SPEED = 0.95;
 export const SCENE_TAIL_SEC = 0.35;
 export const MAX_HOOK_WORDS = 25;
 export const MAX_SHORT_SEC = 60;

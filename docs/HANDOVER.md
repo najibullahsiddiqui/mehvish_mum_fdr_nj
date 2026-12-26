@@ -200,3 +200,9 @@ Previous next action (session 2, done in part): strengthen `characterSheetPrompt
 Previous next action (done): pending task 3. Read `src/lib/random-rooms/production-service.ts` and the keyframe/media generation path (`MEDIA_GENERATION_PROVIDER`, ComfyUI provider) and add an `openvino-local` image provider that calls `src/lib/image/local-image.ts`. Keep the image sidecar out of RAM while Kokoro runs (generate keyframes, unload, then voice).
 
 Previous next action (done): install `openvino-genai` into the `D:` Python venv (dry run resolved openvino 2026.5.1 with no conflicts), opt out of OpenVINO telemetry, download `OpenVINO/LCM_Dreamshaper_v7-int8-ov` into `D:/CreatorPilot-Storage/models/image/`, add an image sidecar beside `scripts/sidecars/kokoro_server.py`, and benchmark GPU vs CPU at 512x512, 4 steps.
+
+## Update 2026-12-26: voice and pace
+
+- Owner picked voice and pace as the first thing to improve. Scripts now have `speed`, `pause` and `say` (respelling) fields; the Rome script respells the coin `as`, `denarius` and `Falernian` (checked by phonemes, not by ear).
+- Current read measured at about 175 words per minute (am_michael, speed 0.95).
+- Five audition samples are in `media/explainers/rome-days-wage/audition/`. Next action: owner picks one, then set it in the script and re-render. The existing final.mp4 still has the old read.

@@ -4,7 +4,7 @@
  * no line may be repeated.
  */
 import { z } from "zod";
-import { FORMATS, MAX_HOOK_WORDS, MAX_SHORT_SEC, SCENE_TAIL_SEC, WORDS_PER_SEC, type FormatId } from "@/lib/explainer/formats";
+import { BASE_SPEED, FORMATS, MAX_HOOK_WORDS, MAX_SHORT_SEC, SCENE_TAIL_SEC, WORDS_PER_SEC, type FormatId } from "@/lib/explainer/formats";
 
 const element = z.object({
   type: z.enum(["man", "column", "temple", "bed", "stall", "coins", "cup", "sack", "label", "tally",
@@ -29,6 +29,12 @@ export const explainerScriptSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(1).max(100),
   voice: z.string().default("am_michael"),
+  /** Kokoro reading speed; lower is slower. */
+  speed: z.number().min(0.7).max(1.2).default(BASE_SPEED),
+  /** Silence after each scene, in seconds. */
+  pause: z.number().min(0.1).max(1.5).default(SCENE_TAIL_SEC),
+  /** Respellings for words the voice gets wrong, keyed by the written word or phrase. */
+  say: z.record(z.string().min(1), z.string().min(1)).default({}),
   format: z.enum(formatIds).default("sample"),
   titleOptions: z.array(z.string().max(100)).default([]),
   tags: z.array(z.string().max(40)).default([]),
@@ -93,8 +99,9 @@ export function checkExplainerScript(script: ExplainerScript): ScriptProblem[] {
   return problems;
 }
 
-export function estimateSeconds(scenes: Array<{ narration: string }>) {
-  return scenes.reduce((total, scene) => total + words(scene.narration).length / WORDS_PER_SEC + SCENE_TAIL_SEC, 0);
+export function estimateSeconds(scenes: Array<{ narration: string }>, speed = BASE_SPEED, pause = SCENE_TAIL_SEC) {
+  const wordsPerSec = (WORDS_PER_SEC * speed) / BASE_SPEED;
+  return scenes.reduce((total, scene) => total + words(scene.narration).length / wordsPerSec + pause, 0);
 }
 
 /** Format rules: beat order, hook length, running time and the vertical cut. */
@@ -113,14 +120,14 @@ function checkShape(script: ExplainerScript): ScriptProblem[] {
     for (const beat of beats) if (!script.scenes.some((scene) => scene.beat === beat)) problems.push({ scene: "script", code: "missing-beat", evidence: beat });
     const hook = script.scenes.filter((scene) => scene.beat === "hook").flatMap((scene) => words(scene.narration));
     if (hook.length > MAX_HOOK_WORDS) problems.push({ scene: "hook", code: "long-hook", evidence: `${hook.length} words` });
-    const seconds = Math.round(estimateSeconds(script.scenes));
+    const seconds = Math.round(estimateSeconds(script.scenes, script.speed, script.pause));
     if (seconds < format.minSec || seconds > format.maxSec) problems.push({ scene: "script", code: "length", evidence: `about ${seconds} s, allowed ${format.minSec} to ${format.maxSec}` });
   }
   if (script.short) {
     const picked = script.short.scenes.map((id) => script.scenes.find((scene) => scene.id === id));
     const missing = script.short.scenes.filter((_, index) => !picked[index]);
     if (missing.length) problems.push({ scene: "short", code: "short-cut", evidence: `unknown scene ${missing.join(", ")}` });
-    const seconds = estimateSeconds(picked.filter((scene) => scene !== undefined));
+    const seconds = estimateSeconds(picked.filter((scene) => scene !== undefined), script.speed, script.pause);
     if (seconds > MAX_SHORT_SEC) problems.push({ scene: "short", code: "short-cut", evidence: `about ${Math.round(seconds)} s` });
   }
   return problems;

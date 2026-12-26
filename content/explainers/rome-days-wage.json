@@ -3,6 +3,7 @@
  "title": "What did a day's wage buy in ancient Rome?",
  "format": "wage",
  "voice": "am_michael",
+ "say": {"denarius":"dinarius","one as":"one ass","an as":"an ass","Falernian":"falurnian"},
  "titleOptions": [
   "What did a day's wage buy in ancient Rome?",
   "You earned one coin in ancient Rome. Was it enough?",

@@ -16,8 +16,9 @@ import { promisify } from "node:util";
 import { alignWordsToAudio } from "../src/lib/captions/align";
 import { chunkStyledCaptions, type TimedWord } from "../src/lib/creative/captions";
 import { explainerAss } from "../src/lib/explainer/captions";
-import { FORMATS, SCENE_TAIL_SEC } from "../src/lib/explainer/formats";
+import { FORMATS } from "../src/lib/explainer/formats";
 import { chapterList, videoDescription } from "../src/lib/explainer/package";
+import { spokenText } from "../src/lib/explainer/speech";
 import { checkExplainerScript, estimateSeconds, explainerScriptSchema, scriptWarnings, type ExplainerScript } from "../src/lib/explainer/script";
 import { resolveMediaPath } from "../src/lib/media/storage";
 import { runFfmpegMeasurement } from "../src/lib/quality/measure";
@@ -29,20 +30,26 @@ import { synthesizeLocalSpeech } from "../src/lib/tts/synthesize";
 
 const run = promisify(execFile);
 const FPS = 24;
-const SPEED = 0.95;
+/** Voice and pace candidates for --audition; the first one is what the script uses now. */
+const AUDITIONS = [
+  { name: "B-michael-slow", voice: "am_michael", speed: 0.86, pause: 0.6 },
+  { name: "C-fenrir-slow", voice: "am_fenrir", speed: 0.88, pause: 0.6 },
+  { name: "D-george-british", voice: "bm_george", speed: 0.9, pause: 0.6 },
+  { name: "E-heart-female", voice: "af_heart", speed: 0.9, pause: 0.6 },
+];
 
 type Scene = ExplainerScript["scenes"][number];
 type Voiced = Scene & { durationSec: number; audioPath: string; words: TimedWord[]; measured: boolean };
 
 async function main() {
   const [scriptPath, flag] = process.argv.slice(2);
-  if (!scriptPath) throw new Error("Usage: produce-explainer.ts <script.json> [--check|--stills]");
+  if (!scriptPath) throw new Error("Usage: produce-explainer.ts <script.json> [--check|--stills|--audition]");
   const script = explainerScriptSchema.parse(JSON.parse(await readFile(scriptPath, "utf8")));
   for (const warning of scriptWarnings(script)) console.log(`warning ${warning.scene}: ${warning.code} (${warning.evidence})`);
   const problems = checkExplainerScript(script);
   if (problems.length) throw new Error(`Script blocked:\n${problems.map((p) => `  ${p.scene}: ${p.code} ${p.evidence}`).join("\n")}`);
   if (flag === "--check") {
-    console.log(`script passes (${script.scenes.length} scenes, about ${Math.round(estimateSeconds(script.scenes))} s)`);
+    console.log(`script passes (${script.scenes.length} scenes, about ${Math.round(estimateSeconds(script.scenes, script.speed, script.pause))} s)`);
     return;
   }
 
@@ -70,17 +77,18 @@ async function main() {
     return;
   }
 
-  /** A scene is voiced again only when its words, voice or speed changed. */
-  async function voice(scene: Scene): Promise<Voiced> {
-    const key = createHash("sha256").update(`${script.voice}|${SPEED}|${scene.narration}`).digest("hex").slice(0, 16);
+  /** A scene is voiced again only when its spoken words, voice or speed changed. */
+  async function voice(scene: Scene, delivery: { voice: string; speed: number; pause: number } = script): Promise<Voiced> {
+    const text = spokenText(scene.narration, script.say);
+    const key = createHash("sha256").update(`${delivery.voice}|${delivery.speed}|${text}`).digest("hex").slice(0, 16);
     const audioPath = path.join(voiceDirectory, `${key}.wav`);
     const cachePath = path.join(voiceDirectory, `${key}.json`);
     const cached = await readFile(cachePath, "utf8").then((text) => JSON.parse(text) as { spoken: number; words: TimedWord[]; measured: boolean }).catch(() => null);
     // Approximate timing is retried, in case the alignment sidecar has come back.
     if (cached?.measured && (await stat(audioPath).catch(() => null))) {
-      return { ...scene, durationSec: cached.spoken + SCENE_TAIL_SEC, audioPath, words: cached.words, measured: true };
+      return { ...scene, durationSec: cached.spoken + delivery.pause, audioPath, words: cached.words, measured: true };
     }
-    const speech = await synthesizeLocalSpeech({ text: scene.narration, voice: script.voice, speed: SPEED, language: "en", outputPath: audioPath });
+    const speech = await synthesizeLocalSpeech({ text, voice: delivery.voice, speed: delivery.speed, language: "en", outputPath: audioPath });
     // A fallback voice would change the channel's sound without anyone noticing.
     if (speech.provider !== "local-tts") throw new Error(`Kokoro did not answer (got ${speech.provider}). Start it with scripts/start-sidecars.ps1.`);
     await trimSpeechEdges({ ffmpegPath: ffmpegPath!, audioPath, probeDuration: (p) => probeAudioDuration(p, ffmpegPath!) });
@@ -89,7 +97,7 @@ async function main() {
     const aligned = await alignWordsToAudio({ text: scene.narration, audioPath, startMs: 0, endMs: Math.round(spoken * 1000) });
     const measured = aligned.timing !== "approximate";
     await writeFile(cachePath, JSON.stringify({ spoken, words: aligned.words, measured }));
-    return { ...scene, durationSec: spoken + SCENE_TAIL_SEC, audioPath, words: aligned.words, measured };
+    return { ...scene, durationSec: spoken + delivery.pause, audioPath, words: aligned.words, measured };
   }
 
   async function assemble(scenes: Voiced[], name: "final" | "short") {
@@ -129,6 +137,25 @@ async function main() {
     measured.checks.push({ kind: "deterministic", code: "format_length", pass: withinLength, value: Math.round(cursor), threshold: Number.isFinite(format.maxSec) ? `${format.minSec} to ${format.maxSec} s` : "no limit" });
     measured.passed = measured.passed && withinLength;
     return { starts, seconds: cursor, timing, measured };
+  }
+
+  if (flag === "--audition") {
+    // The hook plus the scenes with the hardest words, read the same way by each candidate.
+    const hard = script.scenes.filter((scene) => spokenText(scene.narration, script.say) !== scene.narration);
+    const sample = [...new Set([script.scenes[0]!, ...hard.slice(0, 3)])];
+    const folder = path.join(directory, "audition");
+    await mkdir(folder, { recursive: true });
+    for (const candidate of [{ name: "A-current", voice: script.voice, speed: script.speed, pause: script.pause }, ...AUDITIONS]) {
+      const parts: Voiced[] = [];
+      for (const scene of sample) parts.push(await voice(scene, candidate));
+      const pads = parts.map((_, i) => `[${i}:a]apad=pad_dur=${candidate.pause}[a${i}]`).join(";");
+      const join = `${parts.map((_, i) => `[a${i}]`).join("")}concat=n=${parts.length}:v=0:a=1,loudnorm=I=-14:TP=-1.5[out]`;
+      const output = path.join(folder, `${candidate.name}.mp3`);
+      await run(ffmpegPath, ["-y", "-loglevel", "error", ...parts.flatMap((part) => ["-i", part.audioPath]),
+        "-filter_complex", `${pads};${join}`, "-map", "[out]", "-ar", "48000", "-b:a", "160k", output], { windowsHide: true });
+      console.log(`${output} (${(await probeAudioDuration(output, ffmpegPath)).toFixed(1)} s)`);
+    }
+    return;
   }
 
   try {

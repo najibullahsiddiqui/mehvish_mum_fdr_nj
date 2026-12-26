@@ -137,3 +137,6 @@ npx tsx scripts/produce-explainer.ts content/explainers/<id>.json            # n
 ```
 
 Explainer Studio: `npm run dev -- -p 3132`, then `http://localhost:3132/studio`. Script rules only: `npx tsx scripts/produce-explainer.ts <script.json> --check`. Outputs: `MEDIA_ROOT/explainers/<id>/` (`final.mp4`, `short.mp4`, `thumbnail.png`, `description.txt`, `quality.json`).
+
+Voice and pace samples (needs the Kokoro sidecar): `npx tsx scripts/produce-explainer.ts content/explainers/<id>.json --audition` writes mp3 files to `<MEDIA_ROOT>/explainers/<id>/audition/`.
+Script fields `voice`, `speed` (default 0.95), `pause` (seconds after each scene, default 0.35) and `say` (respellings used only for speech; captions keep the written words).
