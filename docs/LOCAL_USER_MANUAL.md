@@ -18,6 +18,17 @@ The dashboard **Creative Director** panel builds a production plan (hooks, beats
 
 `CONTENT_QUALITY_PROFILE` defaults to `lightweight_local`. `high_quality_story` and `cinematic_random_rooms` refuse mock text and colored plates. They stay blocked until a real model is installed and selected.
 
+## Content Studio
+
+Open `http://localhost:3132/studio` (the app, worker and sidecars start with `npm run local:start`).
+
+1. Type a topic, or type a subject and press **Discover topics** (ordered by Wikipedia readers in the last 30 days).
+2. Choose platform, category, visual style, length, voice, and whether to stop at the storyboard for review.
+3. Press **Make video**. The page shows each step. **Pause**, **Resume**, **Cancel** and **Retry from the failed step** work between scenes.
+4. Open the video to watch it, read the checks, change a single scene and regenerate, **Approve**, and download the MP4, thumbnail, captions and publishing pack.
+
+Explainer and history videos take facts from one Wikipedia article; check them before publishing. Nothing is uploaded.
+
 ## Workflow
 
 1. Create or switch a channel.

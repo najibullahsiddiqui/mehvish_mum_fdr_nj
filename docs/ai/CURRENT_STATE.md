@@ -1,5 +1,9 @@
 # Current state
 
+## 2026-12-26: Content Studio 2.0
+
+Dashboard `/studio` makes videos from a topic through the database workflow (`studio` runs, `src/lib/studio/`). The older sections below describe the state on 2026-12-20. Details and limits: top of `docs/HANDOVER.md`. Not owner-accepted.
+
 Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f268e43a0981fdabf8a3f9f52c3675094c20087b`. The working tree contains uncommitted local-ops, sidecar, resource-manager, and knowledge updates from this setup. No phase is owner-accepted by this verification.
 
 ## Verified 2026-12-20

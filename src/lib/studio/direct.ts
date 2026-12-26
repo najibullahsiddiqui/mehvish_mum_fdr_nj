@@ -22,7 +22,14 @@ const PROPS: Array<[RegExp, string]> = [
   [/\b(market|shop|trade|merchant|sell|bought)\w*/i, "stall"],
   [/\b(forest|tree|farm|field|garden|nature|land)\w*/i, "tree"],
   [/\b(fire|burn|volcano|erupt|heat|furnace)\w*/i, "fire"],
-  [/\b(night|lamp|candle|light|electric)\w*/i, "lamp"],
+  [/\b(night|lamp|candle|oil lamp)\w*/i, "lamp"],
+  [/\b(black hole|galaxy|orbit|singularity|event horizon)\w*/i, "vortex"],
+  [/\b(planet|space|astronom|moon|universe|mars|jupiter|saturn)\w*/i, "planet"],
+  [/\b(world|earth|countr|empire|global|continent|map|region)\w*/i, "globe"],
+  [/\b(time|year|century|centuries|decade|hour|age|clock|first|later)\w*/i, "clock"],
+  [/\b(machine|engine|system|build|built|industr|engineer|mechani|technolog)\w*/i, "gear"],
+  [/\b(idea|theory|predict|discover|propos|know|learn|science|physic)\w*/i, "bulb"],
+  [/\b(river|sea|ocean|wave|flood|rain|aqueduct)\w*/i, "waves"],
   [/\b(sun|day|summer|star|solar|sky)\w*/i, "sun"],
   [/\b(compare|balance|justice|weigh|equal|versus|than|court)\w*/i, "balance"],
   [/\b(sleep|bed|rest|dream|woke|wake)\w*/i, "bed"],
@@ -30,7 +37,7 @@ const PROPS: Array<[RegExp, string]> = [
 ];
 const CROWD = /\b(people|soldiers?|army|romans|workers|citizens|crowd|population|they|everyone|families|humans|slaves|merchants)\b/i;
 const WOMAN = /\b(she|her|woman|women|queen|mother|girl|empress)\b/i;
-const BIG_FIGURE = /\b\d[\d,.]*(\s*(BC|BCE|AD|CE|percent|%|million|billion|thousand|years|km|miles|metres|meters|feet))?/;
+const BIG_FIGURE = /\b\d[\d,.]*(st|nd|rd|th)?(\s*(century|BC|BCE|AD|CE|percent|%|million|billion|thousand|years|km|miles|metres|meters|feet))\b|\b\d{3,}[\d,.]*/;
 
 const STOP = new Set("the a an of to in on at and or but for with from by is are was were be been it its this that these those as not only also than then so which who what when where how into over under most more some such their his her they them you your we our can could would will about after before because while during between through".split(" "));
 
@@ -38,6 +45,8 @@ const STOP = new Set("the a an of to in on at and or but for with from by is are
 export function keyPhrase(narration: string) {
   const figure = BIG_FIGURE.exec(narration)?.[0]?.replace(/[.,]$/, "");
   if (figure) return figure.toUpperCase();
+  const names = narration.replace(/^\W*\w+/, "").match(/[A-Z][a-z]+(?:[ -][A-Z][a-z]+)+/);
+  if (names) return names[0].toUpperCase().slice(0, 28);
   const content = words(narration.replace(/[^A-Za-z' -]/g, " ")).filter((word) => word.length > 3 && !STOP.has(word.toLowerCase()));
   const proper = content.slice(1).filter((word) => /^[A-Z]/.test(word));
   const picked = proper.length ? proper.slice(0, 2) : [...content].sort((a, b) => b.length - a.length).slice(0, 2);
@@ -49,11 +58,13 @@ function mood(emotion: string): StoryboardScene["mood"] {
   return known.find((item) => item === emotion) ?? (emotion === "humor" ? "playful" : "warmth");
 }
 
-function drawnElements(line: { narration: string; speaker?: string }, index: number, style: "stick" | "infographic", width: number, ground: number, speakers: string[]): Element[] {
+function drawnElements(line: { narration: string; speaker?: string; caption?: string }, index: number, style: "stick" | "infographic", width: number, ground: number, speakers: string[]): Element[] {
   const portrait = width < 1200;
   const at = (fraction: number) => Math.round(width * fraction);
   const text = line.narration;
-  const phrase = keyPhrase(text);
+  // A heading only when there is something worth reading: a figure, a name or the writer's own words.
+  const strong = BIG_FIGURE.test(text) || /^\W*\w+.*\s[A-Z][a-z]+[ -][A-Z][a-z]+/.test(text);
+  const phrase = strong ? keyPhrase(text) : (line.caption?.toUpperCase() ?? "");
   const props = PROPS.filter(([pattern]) => pattern.test(text)).map(([, type]) => type).slice(0, style === "infographic" ? 3 : 2);
   const elements: Element[] = [];
   const labelY = portrait ? ground - 800 : 210;
@@ -72,7 +83,7 @@ function drawnElements(line: { narration: string; speaker?: string }, index: num
   if (style === "infographic") {
     const spots = [[0.5], [0.3, 0.7], [0.2, 0.5, 0.8]][Math.max(0, props.length - 1)]!;
     props.forEach((type, i) => elements.push(place(type, spots[i]!, 0.2 + i * 0.18)));
-    if (!props.length) elements.push({ type: "crowd", x: at(0.5), count: 5, scale: portrait ? 0.6 : 0.7, at: 0.2 });
+    if (!props.length) elements.push(place((["bulb", "globe", "scroll", "clock", "gear"] as const)[index % 5]!, 0.5, 0.2));
     return elements;
   }
   // Stick figures: someone who talks and moves, beside what they are talking about.
@@ -123,7 +134,7 @@ export function direct(script: StudioScript, request: StudioRequest, puppets: Pu
       camera: (["in", "left", "out", "right"] as const)[index % 4]!,
       animation: "",
       transition: index === 0 ? "cut" : newSection ? (sectionIndex % 2 ? "slide" : "fade") : "cut",
-      onScreenText: newSection && index > 0 && speakers.length === 0 ? line.beat : "",
+      onScreenText: newSection && index > 0 && speakers.length === 0 && !/^(introduction|hook|payoff)$/i.test(line.beat) ? line.beat : "",
       sfx: index === 0 ? "impact" : line.beat === "Payoff" || line.beat === "payoff" ? "riser" : newSection ? "whoosh" : "none",
       mood: mood(line.emotion),
       background: SKIES[sectionIndex % SKIES.length]!,
@@ -131,7 +142,8 @@ export function direct(script: StudioScript, request: StudioRequest, puppets: Pu
       seed: 1000 + index,
     };
     if (style.kind === "picture") {
-      scene.imagePrompt = `${line.visual.replace(/["“”]/g, "").slice(0, 160)}, ${framing === "close" ? "close-up" : framing === "wide" ? "wide view" : "medium shot"}, ${style.look}`;
+      // The topic leads, or the image model draws something unrelated for an abstract line.
+      scene.imagePrompt = `${request.topic.slice(0, 60)}, ${line.visual.replace(/["“”]/g, "").slice(0, 160)}, ${framing === "close" ? "close-up" : framing === "wide" ? "wide view" : "medium shot"}, ${style.look}`;
       scene.animation = `camera ${scene.camera} over a still picture`;
     } else if (request.style === "puppet") {
       const cast = puppets.slice(0, 2);
@@ -140,7 +152,8 @@ export function direct(script: StudioScript, request: StudioRequest, puppets: Pu
         type: "sprite",
         path: item.imagePath,
         x: Math.round(platform.width * (list.length === 1 ? 0.5 : i === 0 ? 0.28 : 0.72)),
-        height: Math.round(platform.height * (list.length === 1 ? 0.5 : 0.36)),
+        // The one speaking stands a little bigger.
+        height: Math.round(platform.height * (list.length === 1 ? 0.5 : item.name === line.speaker ? 0.39 : 0.33)),
         talking: item.name === line.speaker,
         flip: false,
         enter: index === 0,

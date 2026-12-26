@@ -429,6 +429,17 @@ def trimmed(path):
     return _images[key]
 
 
+def drift(ctx, t):
+    """Soft specks that float behind drawn scenes, so a quiet scene is never a still frame."""
+    for i in range(14):
+        x = (i * 397 + t * (18 + i % 5 * 7)) % (W + 80) - 40
+        y = (i * 211 + math.sin(t * 0.8 + i) * 30) % max(1, GROUND - 120) + 60
+        ctx.new_path()
+        ctx.arc(x, y, 7 + i % 4 * 3, 0, 2 * math.pi)
+        ctx.set_source_rgba(0.45, 0.35, 0.22, 0.22)
+        ctx.fill()
+
+
 def sprite(pen, el, t, q):
     """A cast member cut out of its reference picture: it hops in, leans and squashes while speaking."""
     image = trimmed(el["path"])
@@ -467,6 +478,84 @@ def sprite(pen, el, t, q):
 DRAW["sprite"] = sprite
 
 
+def vortex(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", GROUND - 300)
+    for i in range(5):
+        r = (210 - i * 30) * s
+        x = pen.x
+        x.save()
+        x.translate(cx, cy)
+        x.scale(1, 0.45)
+        x.rotate(t * (0.6 + i * 0.35))
+        x.new_path()
+        x.arc(0, 0, r, 0, math.pi * 1.5)
+        x.restore()
+        x.set_source_rgb(0.90, 0.55 + i * 0.06, 0.20)
+        x.set_line_width(14 * s)
+        x.stroke()
+    pen.circle(cx, cy, 70 * s, (0.05, 0.04, 0.08), 8)
+
+
+def planet(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", GROUND - 320)
+    pen.circle(cx, cy, 120 * s, COLORS["blue"], 9)
+    ring = [(cx + 210 * s * math.cos(a / 8 * math.pi), cy + 45 * s * math.sin(a / 8 * math.pi)) for a in range(9)]
+    pen.line(ring, 10, 2)
+    a = t * 1.4
+    pen.circle(cx + 220 * s * math.cos(a), cy + 120 * s * math.sin(a), 26 * s, STONE, 6)
+
+
+def globe(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", GROUND - 300)
+    pen.circle(cx, cy, 160 * s, COLORS["blue"], 9)
+    for k in range(3):
+        w = 160 * s * math.cos(t * 0.8 + k * math.pi / 3)
+        pen.line([(cx, cy - 160 * s), (cx + w, cy), (cx, cy + 160 * s)], 5, 1)
+    pen.line([(cx - 160 * s, cy), (cx + 160 * s, cy)], 5, 1)
+
+
+def clock(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", GROUND - 320)
+    pen.circle(cx, cy, 140 * s, (0.98, 0.97, 0.93), 12)
+    for hand, length, speed in ((0, 100, 2.4), (1, 65, 0.2)):
+        a = t * speed - math.pi / 2
+        pen.line([(cx, cy), (cx + length * s * math.cos(a), cy + length * s * math.sin(a))], 12 - hand * 2, 1)
+
+
+def gear(pen, el, t, q):
+    s, cy = el.get("scale", 1.0), el.get("y", GROUND - 300)
+    for dx, dy, r, direction in ((-70, 0, 120, 1), (110, 80, 80, -1.5)):
+        cx = el["x"] + dx * s
+        pts = []
+        for k in range(32):
+            a = t * 0.7 * direction + k * math.pi / 16
+            rr = r * s * (1.0 if k % 4 < 2 else 0.78)
+            pts.append((cx + rr * math.cos(a), cy + dy * s + rr * math.sin(a)))
+        pen.line(pts, 8, 1, True, STONE)
+        pen.circle(cx, cy + dy * s, r * 0.28 * s, COLORS["brown"], 6)
+
+
+def bulb(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", GROUND - 340)
+    glow = 1 + 0.08 * math.sin(t * 5)
+    for k in range(8):
+        a = math.pi * (0.9 + k * 0.17)
+        pen.line([(cx + 150 * s * math.cos(a) * glow, cy + 150 * s * math.sin(a) * glow),
+                  (cx + 200 * s * math.cos(a) * glow, cy + 200 * s * math.sin(a) * glow)], 9, 2)
+    pen.circle(cx, cy, 110 * s, (0.99, 0.85, 0.40), 10)
+    pen.line([(cx - 45 * s, cy + 100 * s), (cx + 45 * s, cy + 100 * s), (cx + 32 * s, cy + 180 * s), (cx - 32 * s, cy + 180 * s)], 9, 2, True, STONE)
+
+
+def waves(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", GROUND - 40)
+    for row in range(3):
+        pts = [(cx + (k * 50 - 250) * s, cy - row * 55 * s + math.sin(k * 1.3 + t * 3 + row) * 20 * s) for k in range(11)]
+        pen.line(pts, 14, 2)
+
+
+DRAW.update({"vortex": vortex, "planet": planet, "globe": globe, "clock": clock, "gear": gear, "bulb": bulb, "waves": waves})
+
+
 def pop(u):
     u = max(0.0, min(1.0, u))
     return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2
@@ -487,7 +576,9 @@ def cover(ctx, image, zoom, pan):
 def draw_scene(ctx, scene, index, t, duration):
     q = t / duration
     camera = scene.get("camera", "in")
-    zoom = {"none": 1.0, "in": 1 + 0.07 * q, "out": 1.07 - 0.07 * q, "left": 1.08, "right": 1.08}[camera]
+    # At least one percent a second, so a long held scene still moves.
+    reach = max(0.07, 0.012 * duration)
+    zoom = {"none": 1.0, "in": 1 + reach * q, "out": 1 + reach * (1 - q), "left": 1.08, "right": 1.08}[camera]
     pan = {"left": W * (0.02 - 0.04 * q), "right": W * (-0.02 + 0.04 * q)}.get(camera, 0.0)
     pen = Pen(ctx, zlib.crc32(f"{index}:{int(t * 4)}".encode()))
     talking = any(a <= t <= b for a, b in scene.get("speech", []))
@@ -511,6 +602,7 @@ def draw_scene(ctx, scene, index, t, duration):
         ctx.set_source_rgb(*floor)
         ctx.fill()
         pen.line([(-20, GROUND), (W / 2, GROUND + 2), (W + 20, GROUND)], 8, 2)
+        drift(ctx, t + index * 3)
         if night:
             pen.circle(W * 0.88, H * 0.14, 70, (0.98, 0.93, 0.70))
             for a, b in ((0.09, 0.11), (0.27, 0.07), (0.47, 0.25), (0.61, 0.08), (0.77, 0.2)):
@@ -518,12 +610,14 @@ def draw_scene(ctx, scene, index, t, duration):
                 ctx.set_source_rgb(1, 1, 0.85)
                 ctx.fill()
     for el in elements:
-        start = el.get("at", 0.0) * duration
+        start = el.get("at", 0.0) * min(duration, 3.0)  # a long scene must not open on an empty screen
         grouped = el["type"] == "coins" and el.get("count", 1) > 1
         if t < start:
             continue
         k = 1.0 if grouped or not el.get("at") else pop((t - start) / 0.3)
         ctx.save()
+        if el["type"] not in ("label", "sprite", "man", "woman", "crowd", "bed"):
+            ctx.translate(0, math.sin(t * 2.4 + el["x"]) * 7)
         if k != 1.0:
             ax, ay = el["x"], el.get("y", GROUND - 200)
             ctx.translate(ax, ay)

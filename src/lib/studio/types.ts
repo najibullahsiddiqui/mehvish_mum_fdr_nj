@@ -71,6 +71,8 @@ export type ScriptLine = {
   emotion: string;
   /** What the picture should show, in plain words. */
   visual: string;
+  /** A two or three word heading for the screen. */
+  caption?: string;
   sourceIds: string[];
   /** How the line was made, so a reader can tell a rewrite from a quotation. */
   origin: "written" | "source-sentence";

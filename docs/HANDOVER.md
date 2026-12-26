@@ -4,7 +4,21 @@ Live resume document for any AI coding agent. Update it after every significant 
 
 Last updated: 2026-12-20 19:40 (session 3) by Claude Code. Session 1 took over from Cursor, which stopped when its credits ran out.
 
-## Update 2026-12-26: explainer engine (read first)
+## Update 2026-12-26: Content Studio 2.0 (read first)
+
+The owner's course correction: no per-video scripts or hand-written storyboards; one reusable studio in the dashboard. The explainer sections below are superseded (that path is retired; tag `recovery/pre-studio-reconcile-2026-12-26`).
+
+- Design and deviations: `docs/delivery/STUDIO_2_RECONCILIATION.md`. Code: `src/lib/studio/`, pages `src/app/studio/`, API `src/app/api/studio/`, renderer `scripts/render/stickfigure.py`.
+- One `WorkflowRun` of kind `studio`: research, script, storyboard, assets, render, quality, pack. The worker is `npm run workflow:run` (also started by `npm run local:start`); it must be restarted after code changes.
+- Database dump before the change: `backups/creatorpilot-pre-studio-2026-12-26.dump` under the storage root. Media paths that still pointed at the deleted `C:` staging were repointed (38 assets, 6 renders).
+- Random Rooms uses `REX-candidate-9.png` and `GLITCH-candidate-10.png` as unapproved default references; an owner-chosen primary wins.
+- Known limits: the 3B model often fails the grounding check, so many factual lines are the source sentence as written (attributed CC BY-SA); dialogue is weak; puppets bounce and lean but have no lip sync; AI stills are stills with camera moves; English only.
+
+Verified 2026-12-26 from the dashboard with local Ollama, Kokoro, faster-whisper, OpenVINO and U2-Net: an infographic Short (Black hole), a cinematic-stills Reel (Volcano), a stick-figure long video (Roman aqueduct, 164 s, rendered before the later label and line fixes) and a Random Rooms puppet episode (47 s). Storyboard review gate, pause, resume and single-scene regeneration were exercised. Typecheck and production build pass; `npm test` 395 passed, 11 skipped, 1 failed (the known Windows junction test).
+
+Not exercised: retry after a failure, cancel, Approve (left to the owner), Discover topics button, story and comedy categories, documentary, historical and cartoon styles. No model-management screen was added. The automatic checks do not notice an irrelevant picture. Next: owner watches the videos; then a better local writing model or owner-edited scripts, and lip sync or mouth shapes for puppets.
+
+## Update 2026-12-26: explainer engine (superseded)
 
 Owner direction: CreatorPilot is the base to make production grade for their channel (stick-figure history and money explainers, "How They Got By" is only a proposed name). Models and similar files belong on `D:`. Owner writes in Hinglish.
 

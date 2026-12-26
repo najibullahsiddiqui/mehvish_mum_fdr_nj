@@ -79,7 +79,7 @@ async function script(context: Context) {
     written = await writeFactualScript({ article: brief.rawOutput as unknown as Article, request, projectId, progress: async (text) => { await checkInterrupt(context.runId); await context.note(text); } });
   } else {
     const cast = request.category === "random_rooms" ? (await randomRoomsCast()).cast : undefined;
-    written = await writeFictionScript({ request, projectId, cast });
+    written = await writeFictionScript({ request, projectId, cast, progress: async (text) => { await checkInterrupt(context.runId); await context.note(text); } });
   }
   const last = written.lines.length - 1;
   await prisma.scriptVersion.create({
@@ -314,7 +314,7 @@ export async function executeStudioRun(run: { id: string; channelId: string; pro
       request,
       directory,
       note: async (text) => {
-        await prisma.workflowStep.update({ where, data: { checkpoint: { note: text } } });
+        await prisma.workflowStep.update({ where, data: { checkpoint: { note: text, reviewed: reviewed ?? false } } });
       },
     };
     try {

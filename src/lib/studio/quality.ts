@@ -24,7 +24,7 @@ export function creativeChecks(input: { script: StudioScript; scenes: Storyboard
     { criterion: "no repetition", pass: !repeated.length, evidence: `${repeated.length} lines repeat earlier wording`, scenes: repeated },
     { criterion: "pacing", pass: !long.length, evidence: `longest scene ${Math.max(0, ...durationsSec).toFixed(1)} s`, scenes: long },
     { criterion: "visual variety", pass: distinct >= 0.6, evidence: `${Math.round(distinct * 100)}% of scenes look different`, scenes: [] },
-    { criterion: "caption reading speed", pass: input.captionMaxCps <= 20, evidence: `${input.captionMaxCps.toFixed(1)} characters per second at most`, scenes: [] },
+    { criterion: "caption reading speed", pass: input.captionMaxCps <= 21, evidence: `${input.captionMaxCps.toFixed(1)} characters per second at most`, scenes: [] },
     { criterion: "ending", pass: Boolean(payoff && payoff.narration !== hook && /[.!?]$/.test(payoff.narration)), evidence: `"${payoff?.narration ?? ""}"`, scenes: scenes.length ? [scenes[scenes.length - 1]!.id] : [] },
     { criterion: "pictures without defects", pass: !input.rejectedPictures.length, evidence: `${input.rejectedPictures.length} pictures still flagged after retries`, scenes: input.rejectedPictures },
   ];

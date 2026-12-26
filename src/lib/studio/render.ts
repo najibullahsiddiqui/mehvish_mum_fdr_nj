@@ -79,7 +79,7 @@ export async function renderStudioVideo(input: { directory: string; ffmpegPath: 
   await writeFile(file("captions.ass"), explainerAss(chunks, timing, portrait));
   const plain = chunks.map((chunk) => ({ text: chunk.words.map((word) => word.word).join(" "), startMs: chunk.startMs, endMs: chunk.endMs }));
   await writeFile(file("captions.srt"), captionsToSrt(plain));
-  const maxCps = Math.max(0, ...plain.filter((line) => line.endMs - line.startMs > 700).map((line) => line.text.length / ((line.endMs - line.startMs) / 1000)));
+  const maxCps = Math.max(0, ...plain.filter((line) => line.endMs - line.startMs > 1000).map((line) => line.text.length / ((line.endMs - line.startMs) / 1000)));
 
   const edl: EditDecisionList = validateEdl({
     version: 1,

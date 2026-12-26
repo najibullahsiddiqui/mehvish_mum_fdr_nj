@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BarChart3, Bot, ChevronRight, Clapperboard, Film, Home, Lightbulb, Settings2, Sparkles, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChannelAccounts } from "@/components/ChannelAccounts";
@@ -66,7 +67,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
           </div>
           <nav className="space-y-1 p-3">
             {nav.map((item) => { const Icon = item.icon; return <button key={item.key} onClick={() => setWorkspace(item.key)} className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-black transition", workspace === item.key ? "bg-white text-stone-950" : "text-stone-300 hover:bg-white/10 hover:text-white")}><Icon className="h-4 w-4" />{item.label}</button>; })}
-            <a href="/studio" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-black text-stone-300 hover:bg-white/10"><Clapperboard className="h-4 w-4" />Content Studio</a>
+            <Link href="/studio" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-black text-stone-300 hover:bg-white/10"><Clapperboard className="h-4 w-4" />Content Studio</Link>
           </nav>
           <div className="mt-auto p-4"><div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-xs leading-5 text-stone-400"><div className="mb-1 font-black text-stone-200">System</div><div>Database: {dashboard.dbAvailable ? "Connected" : "Sample mode"}</div><div>AI: {dashboard.providerStatus.llmProvider.provider}</div></div></div>
         </aside>
@@ -82,7 +83,7 @@ export function CreatorCockpit({ initialData }: { initialData: DashboardData }) 
                 </select>
                 <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-black text-emerald-700 sm:inline">{dashboard.dbAvailable ? "DB READY" : "SAMPLE MODE"}</span><button onClick={() => setWorkspace("creator-tools")} className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white"><Settings2 className="h-4 w-4" /></button></div>
             </div>
-            <div className="mt-3 flex gap-2 overflow-x-auto lg:hidden">{nav.map((item) => { const Icon = item.icon; return <button key={item.key} onClick={() => setWorkspace(item.key)} className={cn("inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-black", workspace === item.key ? "bg-stone-950 text-white" : "border border-stone-200 bg-white text-stone-600")}><Icon className="h-4 w-4" />{item.label}</button>; })}<a href="/studio" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-black text-stone-700"><Clapperboard className="h-4 w-4" />Content Studio</a></div>
+            <div className="mt-3 flex gap-2 overflow-x-auto lg:hidden">{nav.map((item) => { const Icon = item.icon; return <button key={item.key} onClick={() => setWorkspace(item.key)} className={cn("inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-black", workspace === item.key ? "bg-stone-950 text-white" : "border border-stone-200 bg-white text-stone-600")}><Icon className="h-4 w-4" />{item.label}</button>; })}<Link href="/studio" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-black text-stone-700"><Clapperboard className="h-4 w-4" />Content Studio</Link></div>
           </header>
 
           <div className="p-4 md:p-6 lg:p-8">
