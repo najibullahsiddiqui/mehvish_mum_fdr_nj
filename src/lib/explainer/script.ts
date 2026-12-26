@@ -4,9 +4,11 @@
  * no line may be repeated.
  */
 import { z } from "zod";
+import { FORMATS, MAX_HOOK_WORDS, MAX_SHORT_SEC, SCENE_TAIL_SEC, WORDS_PER_SEC, type FormatId } from "@/lib/explainer/formats";
 
 const element = z.object({
-  type: z.enum(["man", "column", "temple", "bed", "stall", "coins", "cup", "sack", "label", "tally"]),
+  type: z.enum(["man", "column", "temple", "bed", "stall", "coins", "cup", "sack", "label", "tally",
+    "woman", "house", "table", "bread", "amphora", "scroll", "arrow", "sun", "tree", "crowd", "lamp", "balance", "cross", "check", "fire"]),
   x: z.number().min(0).max(1920),
   y: z.number().min(0).max(1080).optional(),
   scale: z.number().positive().max(4).optional(),
@@ -20,10 +22,19 @@ const element = z.object({
   size: z.number().int().min(30).max(160).optional(),
 });
 
+const background = z.enum(["night", "dawn", "day", "dusk", "parchment"]);
+const formatIds = Object.keys(FORMATS) as [FormatId, ...FormatId[]];
+
 export const explainerScriptSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string().min(1).max(100),
   voice: z.string().default("am_michael"),
+  format: z.enum(formatIds).default("sample"),
+  titleOptions: z.array(z.string().max(100)).default([]),
+  tags: z.array(z.string().max(40)).default([]),
+  thumbnail: z.object({ background, elements: z.array(element).min(1) }).optional(),
+  /** A vertical cut made from scenes of this script. */
+  short: z.object({ title: z.string().min(1).max(100), scenes: z.array(z.string()).min(1) }).optional(),
   sources: z.array(z.object({ id: z.string(), title: z.string(), url: z.url(), note: z.string() })),
   scenes: z
     .array(
@@ -31,7 +42,11 @@ export const explainerScriptSchema = z.object({
         id: z.string().regex(/^[a-z0-9-]+$/),
         narration: z.string().min(1).max(400),
         sources: z.array(z.string()).default([]),
-        background: z.enum(["night", "dawn", "day", "dusk", "parchment"]),
+        background,
+        beat: z.string().optional(),
+        /** Starts a YouTube chapter with this title. */
+        chapter: z.string().max(60).optional(),
+        camera: z.enum(["none", "in", "out", "left", "right"]).default("in"),
         elements: z.array(element).min(1),
       }),
     )
@@ -39,7 +54,12 @@ export const explainerScriptSchema = z.object({
 });
 
 export type ExplainerScript = z.infer<typeof explainerScriptSchema>;
-export type ScriptProblem = { scene: string; code: "unsourced-figure" | "unknown-source" | "repeated-phrase" | "long-scene"; evidence: string };
+export type ScriptProblem = {
+  scene: string;
+  code: "unsourced-figure" | "unknown-source" | "repeated-phrase" | "long-scene" | "missing-beat" | "beat-order" | "long-hook" | "length" | "short-cut";
+  evidence: string;
+};
+export type ScriptWarning = { scene: string; code: "same-background" | "static-scene"; evidence: string };
 
 const FIGURE = /\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred|thousand|million|half|quarter|double)\b/i;
 const REPEAT_WORDS = 5;
@@ -69,7 +89,56 @@ export function checkExplainerScript(script: ExplainerScript): ScriptProblem[] {
       seen.set(phrase, scene.id);
     }
   }
+  problems.push(...checkShape(script));
   return problems;
+}
+
+export function estimateSeconds(scenes: Array<{ narration: string }>) {
+  return scenes.reduce((total, scene) => total + words(scene.narration).length / WORDS_PER_SEC + SCENE_TAIL_SEC, 0);
+}
+
+/** Format rules: beat order, hook length, running time and the vertical cut. */
+function checkShape(script: ExplainerScript): ScriptProblem[] {
+  const problems: ScriptProblem[] = [];
+  const format = FORMATS[script.format];
+  const beats: readonly string[] = format.beats;
+  if (beats.length) {
+    let last = 0;
+    for (const scene of script.scenes) {
+      const at = beats.indexOf(scene.beat ?? "");
+      if (at < 0) problems.push({ scene: scene.id, code: "beat-order", evidence: `beat "${scene.beat ?? "none"}" is not part of ${script.format}` });
+      else if (at < last) problems.push({ scene: scene.id, code: "beat-order", evidence: `"${scene.beat}" comes after "${beats[last]}"` });
+      else last = at;
+    }
+    for (const beat of beats) if (!script.scenes.some((scene) => scene.beat === beat)) problems.push({ scene: "script", code: "missing-beat", evidence: beat });
+    const hook = script.scenes.filter((scene) => scene.beat === "hook").flatMap((scene) => words(scene.narration));
+    if (hook.length > MAX_HOOK_WORDS) problems.push({ scene: "hook", code: "long-hook", evidence: `${hook.length} words` });
+    const seconds = Math.round(estimateSeconds(script.scenes));
+    if (seconds < format.minSec || seconds > format.maxSec) problems.push({ scene: "script", code: "length", evidence: `about ${seconds} s, allowed ${format.minSec} to ${format.maxSec}` });
+  }
+  if (script.short) {
+    const picked = script.short.scenes.map((id) => script.scenes.find((scene) => scene.id === id));
+    const missing = script.short.scenes.filter((_, index) => !picked[index]);
+    if (missing.length) problems.push({ scene: "short", code: "short-cut", evidence: `unknown scene ${missing.join(", ")}` });
+    const seconds = estimateSeconds(picked.filter((scene) => scene !== undefined));
+    if (seconds > MAX_SHORT_SEC) problems.push({ scene: "short", code: "short-cut", evidence: `about ${Math.round(seconds)} s` });
+  }
+  return problems;
+}
+
+/** Things worth a look that do not block a render. */
+export function scriptWarnings(script: ExplainerScript): ScriptWarning[] {
+  const warnings: ScriptWarning[] = [];
+  let run = 0;
+  let previous = "";
+  for (const scene of script.scenes) {
+    run = scene.background === previous ? run + 1 : 1;
+    previous = scene.background;
+    if (run === 4) warnings.push({ scene: scene.id, code: "same-background", evidence: `4 ${scene.background} scenes in a row` });
+    const moves = scene.elements.some((item) => (item.at ?? 0) > 0 || item.pose === "walk" || item.pose === "sleep");
+    if (!moves && words(scene.narration).length > 20) warnings.push({ scene: scene.id, code: "static-scene", evidence: "nothing new appears" });
+  }
+  return warnings;
 }
 
 /** Source list for the video description; only sources a scene actually uses. */

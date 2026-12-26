@@ -135,3 +135,5 @@ Paid provider calls, restore into `creatorpilot`, and any publish command. Model
 npx tsx scripts/produce-explainer.ts content/explainers/<id>.json --stills   # contact sheet only
 npx tsx scripts/produce-explainer.ts content/explainers/<id>.json            # needs Kokoro sidecar
 ```
+
+Explainer Studio: `npm run dev -- -p 3132`, then `http://localhost:3132/studio`. Script rules only: `npx tsx scripts/produce-explainer.ts <script.json> --check`. Outputs: `MEDIA_ROOT/explainers/<id>/` (`final.mp4`, `short.mp4`, `thumbnail.png`, `description.txt`, `quality.json`).

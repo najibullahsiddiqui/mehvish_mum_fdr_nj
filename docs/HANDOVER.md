@@ -15,6 +15,13 @@ Owner direction: CreatorPilot is the base to make production grade for their cha
 - `D:` repaired on 2026-12-26 by the owner (chkdsk): Healthy, not dirty, Ollama blobs match their SHA-256. Staging media, CLIP, U2-Net and experiments were copied to `D:` and compared byte for byte; `.env` points back to `D:` (previous copy in `C:/CreatorPilot-SafetyBackup/env-before-D-2026-12-26.bak`). The pilot was re-rendered from `D:` (66.2 s). `C:/CreatorPilot-Staging` is kept until the owner agrees to delete it. The older render of one project is in its `short.older` folder. `D:/FOUND.000` to `FOUND.002` hold fragments chkdsk recovered; not inspected.
 - Next: owner reviews the pilot; then list explainers in `/library`, then 8 to 12 minute scripts.
 
+## Update 2026-12-26 (later): Explainer Studio
+
+- Plan: `docs/delivery/EXPLAINER_STUDIO_PLAN.md`. E1 to E5 built; E6 rendered, waiting for the owner to watch it; E7 not started.
+- Built: script formats and checks (`src/lib/explainer/formats.ts`, `script.ts`), more drawing elements, voice cache, Short, thumbnail, chapters, `quality.json`, `/studio` page with approval, `content/plan/calendar.json` (proposed dates, not owner-confirmed).
+- `content/explainers/rome-days-wage.json`: 44 scenes. Render 371 s, Short 35 s, technical checks PASS. Not approved, nothing published. Facts were checked against the listed pages by web fetch; the Pompeii graffito is a quoting page, not the corpus.
+- Not verified: nobody has listened to the audio (pronunciation, pacing). The approve button has not been clicked. Studio has no render button; render with `npx tsx scripts/produce-explainer.ts <script.json>` after `scripts/start-sidecars.ps1`.
+
 ## Current objective
 
 Session 3 (owner request, 2026-12-20): the owner watched the session 2 short and found it technically fine but **not creatively acceptable**. Phases in priority order: (1) data safety on the corrupted `D:` volume, (2) usability: an in-app media library with player, gallery, folder/path/download/ZIP actions and clear draft/approved/exported status, (3) a reusable creative workflow (hook variants, script validation, safety and claim checks, shot-level prompts, image defect rejection, consistency, dynamic editing, caption emphasis, beat-matched sound, multiple content styles), (4) a creative quality gate separate from technical QC, with evidence and no virality claims, plus targeted regeneration, (5) better Random Rooms characters and comedy, (6) three showcase videos with script, storyboard, EDL, quality report, MP4 and publishing pack, playable in the dashboard. Owner acceptance is not claimed until the owner watches them.

@@ -225,6 +225,155 @@ DRAW = {"man": man, "column": column, "temple": temple, "bed": bed, "stall": sta
         "sack": sack, "label": label, "tally": tally}
 
 
+def woman(pen, el, t, q):
+    s = el.get("scale", 1.0)
+    cx = el["x"]
+    cy = el.get("y", GROUND - 272 * s)
+    hair = (0.30, 0.20, 0.14)
+    pen.circle(cx, cy - 72 * s, 84 * s, hair, 7)
+    pen.circle(cx + 66 * s, cy - 128 * s, 30 * s, hair, 7)
+    man(pen, {**el, "color": el.get("color", "green")}, t, q)
+
+
+def crowd(pen, el, t, q):
+    cx, s = el["x"], el.get("scale", 0.6)
+    count = el.get("count", 5)
+    for i in range(count):
+        color = ("blue", "brown", "green", "red", "white")[i % 5]
+        mood = ("flat", "sad", "flat")[i % 3]
+        man(pen, {"x": cx + (i - (count - 1) / 2) * 190 * s, "scale": s, "color": color, "mood": mood}, t + i * 0.7, q)
+
+
+def house(pen, el, t, q):
+    cx, s = el["x"], el.get("scale", 1.0)
+
+    def P(a, b):
+        return (cx + a * s, GROUND + b * s)
+
+    pen.line([P(-220, 0), P(-220, -460), P(220, -460), P(220, 0)], 9, 2, True, (0.86, 0.70, 0.52))
+    pen.line([P(-260, -460), P(0, -580), P(260, -460)], 10, 2, True, (0.70, 0.34, 0.24))
+    for wx in (-130, 70):
+        for wy in (-400, -260):
+            pen.line([P(wx, wy), P(wx + 60, wy), P(wx + 60, wy + 70), P(wx, wy + 70)], 7, 1.5, True, (0.25, 0.22, 0.30))
+    pen.line([P(-45, 0), P(-45, -120), P(45, -120), P(45, 0)], 8, 2, True, COLORS["brown"])
+
+
+def table(pen, el, t, q):
+    cx, s = el["x"], el.get("scale", 1.0)
+    top = GROUND - 170 * s
+    pen.line([(cx - 230 * s, top), (cx + 230 * s, top), (cx + 230 * s, top + 34 * s), (cx - 230 * s, top + 34 * s)], 9, 2,
+             True, COLORS["brown"])
+    for dx in (-180, 180):
+        pen.line([(cx + dx * s, top + 34 * s), (cx + dx * s, GROUND)], 14, 2)
+
+
+def bread(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 640)
+    pts = [(cx + 120 * s * math.cos(math.pi * k / 10), cy - 80 * s * math.sin(math.pi * k / 10)) for k in range(11)]
+    pen.line(pts, 9, 2, True, (0.84, 0.62, 0.34))
+    for dx in (-55, 0, 55):
+        pen.line([(cx + (dx - 14) * s, cy - 60 * s), (cx + (dx + 14) * s, cy - 24 * s)], 6, 1.5)
+
+
+def amphora(pen, el, t, q):
+    cx, s = el["x"], el.get("scale", 1.0)
+
+    def P(a, b):
+        return (cx + a * s, el.get("y", GROUND) + b * s)
+
+    clay = (0.80, 0.48, 0.30)
+    pen.line([P(-28, -290), P(-34, -230), P(-90, -170), P(-70, -70), P(-20, 0), P(20, 0), P(70, -70), P(90, -170),
+              P(34, -230), P(28, -290)], 9, 2, True, clay)
+    pen.line([P(-30, -275), P(-80, -250), P(-76, -185)], 9, 2)
+    pen.line([P(30, -275), P(80, -250), P(76, -185)], 9, 2)
+
+
+def scroll(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 480)
+
+    def P(a, b):
+        return (cx + a * s, cy + b * s)
+
+    pen.line([P(-200, -190), P(200, -190), P(200, 190), P(-200, 190)], 9, 2, True, (0.97, 0.92, 0.78))
+    for edge in (-190, 190):
+        pen.line([P(-235, edge), P(235, edge)], 30, 2)
+    for row in range(5):
+        pen.line([P(-150, -110 + row * 50), P(150 - (row % 2) * 70, -110 + row * 50)], 6, 3)
+    if el.get("text"):
+        pen.text(el["text"], cx, cy + 160 * s, 44 * s)
+
+
+def arrow(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 520)
+    pen.line([(cx - 130 * s, cy), (cx + 120 * s, cy)], 18 * s, 2)
+    pen.line([(cx + 60 * s, cy - 60 * s), (cx + 130 * s, cy), (cx + 60 * s, cy + 60 * s)], 18 * s, 2)
+
+
+def sun(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 190)
+    for k in range(10):
+        a = 2 * math.pi * k / 10 + t * 0.15
+        pen.line([(cx + 105 * s * math.cos(a), cy + 105 * s * math.sin(a)),
+                  (cx + 150 * s * math.cos(a), cy + 150 * s * math.sin(a))], 9, 2)
+    pen.circle(cx, cy, 82 * s, (0.99, 0.83, 0.36))
+
+
+def tree(pen, el, t, q):
+    cx, s = el["x"], el.get("scale", 1.0)
+    pen.line([(cx - 24 * s, GROUND), (cx - 18 * s, GROUND - 240 * s), (cx + 18 * s, GROUND - 240 * s),
+              (cx + 24 * s, GROUND)], 9, 2, True, COLORS["brown"])
+    for dx, dy, r in ((-90, -270, 100), (90, -270, 100), (0, -360, 120)):
+        pen.circle(cx + dx * s, GROUND + dy * s, r * s, COLORS["green"], 8)
+
+
+def lamp(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 660)
+    flick = math.sin(t * 13) * 6
+    pen.line([(cx - 80 * s, cy), (cx + 90 * s, cy - 10 * s), (cx + 55 * s, cy + 50 * s), (cx - 50 * s, cy + 50 * s)], 9, 2,
+             True, (0.80, 0.50, 0.34))
+    pen.line([(cx + 88 * s, cy - 14 * s), (cx + (66 + flick) * s, cy - 70 * s), (cx + 92 * s, cy - (120 + flick) * s),
+              (cx + (116 + flick) * s, cy - 64 * s)], 7, 2, True, (0.99, 0.76, 0.22))
+
+
+def balance(pen, el, t, q):
+    cx, s = el["x"], el.get("scale", 1.0)
+    tilt = 45 * s * min(1.0, q * 2)
+    top = GROUND - 420 * s
+    pen.line([(cx, GROUND), (cx, top)], 16, 2)
+    pen.line([(cx - 120 * s, GROUND), (cx + 120 * s, GROUND)], 16, 2)
+    for side, dy in ((-1, tilt), (1, -tilt)):
+        x = cx + side * 260 * s
+        pen.line([(cx, top), (x, top + dy)], 12, 2)
+        pen.line([(x - 90 * s, top + dy + 150 * s), (x, top + dy), (x + 90 * s, top + dy + 150 * s)], 6, 1.5)
+        pen.line([(x - 100 * s, top + dy + 150 * s), (x + 100 * s, top + dy + 150 * s), (x + 60 * s, top + dy + 185 * s),
+                  (x - 60 * s, top + dy + 185 * s)], 8, 2, True, STONE)
+
+
+def cross(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 450)
+    for sign in (1, -1):
+        pen.x.new_path()
+        pen.line([(cx - 90 * s, cy - 90 * s * sign), (cx + 90 * s, cy + 90 * s * sign)], 30 * s, 3)
+
+
+def check(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 450)
+    pen.line([(cx - 90 * s, cy), (cx - 25 * s, cy + 70 * s), (cx + 100 * s, cy - 80 * s)], 32 * s, 3)
+
+
+def fire(pen, el, t, q):
+    cx, s, cy = el["x"], el.get("scale", 1.0), el.get("y", 320)
+    for dx, height, colour in ((-55, 120, (0.95, 0.45, 0.18)), (55, 140, (0.95, 0.45, 0.18)), (0, 200, (0.99, 0.76, 0.22))):
+        lick = math.sin(t * 11 + dx) * 14
+        pen.line([(cx + (dx - 55) * s, cy), (cx + (dx - 30) * s, cy - height * 0.5 * s), (cx + (dx + lick) * s, cy - height * s),
+                  (cx + (dx + 35) * s, cy - height * 0.45 * s), (cx + (dx + 55) * s, cy)], 8, 2, True, colour)
+
+
+DRAW.update({"woman": woman, "crowd": crowd, "house": house, "table": table, "bread": bread, "amphora": amphora,
+             "scroll": scroll, "arrow": arrow, "sun": sun, "tree": tree, "lamp": lamp, "balance": balance,
+             "cross": cross, "check": check, "fire": fire})
+
+
 def pop(u):
     u = max(0.0, min(1.0, u))
     return 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2
@@ -234,9 +383,11 @@ def draw_scene(ctx, scene, index, t, duration):
     q = t / duration
     sky, floor = SKIES[scene["background"]]
     night = scene["background"] == "night"
-    zoom = 1 + 0.035 * q
+    camera = scene.get("camera", "in")
+    zoom = {"none": 1.0, "in": 1 + 0.05 * q, "out": 1.05 - 0.05 * q, "left": 1.06, "right": 1.06}[camera]
+    pan = {"left": 40 - 80 * q, "right": -40 + 80 * q}.get(camera, 0.0)
     ctx.save()
-    ctx.translate(W / 2, H / 2)
+    ctx.translate(W / 2 + pan, H / 2)
     ctx.scale(zoom, zoom)
     ctx.translate(-W / 2, -H / 2)
     ctx.set_source_rgb(*sky)
@@ -295,10 +446,57 @@ def stills(timeline, out):
     sheet.write_to_png(out)
 
 
-def video(timeline, out, ffmpeg):
+PW, PH = 1080, 1920
+
+
+HALF_WIDTHS = {"bed": 340, "temple": 400, "house": 270, "table": 240, "scroll": 240, "stall": 260, "balance": 370,
+               "tree": 200, "man": 110, "woman": 110, "sun": 160, "cup": 100, "coins": 80, "label": 0}
+
+
+def half_width(el):
+    """How far an element reaches sideways from its x, for framing the vertical cut."""
+    scale = el.get("scale", 1.0)
+    if el["type"] == "label":
+        return len(el.get("text", "")) * el.get("size", 70) * 0.34
+    if el["type"] in ("coins", "crowd") and el.get("count", 1) > 1:
+        return (min(el.get("count", 1), 8) - 1) / 2 * (170 if el["type"] == "coins" else 190) * scale + 90 * scale
+    return HALF_WIDTHS.get(el["type"], 150) * scale
+
+
+def portrait_surface(scene, index, t, duration):
+    """The wide scene cropped to its drawn elements and placed in the middle of a tall frame."""
+    spans = [half_width(el) for el in scene["elements"]]
+    left = min(el["x"] - half for el, half in zip(scene["elements"], spans))
+    right = max(el["x"] + half for el, half in zip(scene["elements"], spans))
+    # The push below trims a little from each side, so the crop leaves room for it.
+    width = min(W, max(1080, (right - left) * 1.1 + 60))
+    centre = min(max((left + right) / 2, width / 2), W - width / 2)
+    top = 1250 - GROUND * PW / width
+    # A slow push on the tall frame; the wide scene's own move is too small to see once shrunk.
+    scale = PW / width * (1 + 0.07 * t / duration)
+    wide = surface_for(scene, index, t, duration)
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, PW, PH)
+    ctx = cairo.Context(surface)
+    sky, floor = SKIES[scene["background"]]
+    ctx.set_source_rgb(*sky)
+    ctx.paint()
+    ctx.set_source_rgb(*floor)
+    ctx.rectangle(0, 1250, PW, PH - 1250)
+    ctx.fill()
+    ctx.translate(PW / 2, top)
+    ctx.scale(scale, scale)
+    ctx.translate(-centre, 0)
+    ctx.set_source_surface(wide, 0, 0)
+    ctx.paint()
+    return surface
+
+
+def video(timeline, out, ffmpeg, portrait=False):
     fps = timeline["fps"]
+    size = f"{PW}x{PH}" if portrait else f"{W}x{H}"
+    render = portrait_surface if portrait else surface_for
     proc = subprocess.Popen(
-        [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}", "-r", str(fps),
+        [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", size, "-r", str(fps),
          "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", out],
         stdin=subprocess.PIPE)
     # Frame numbers come from the running total, so rounding never drifts the picture from the voice.
@@ -308,8 +506,7 @@ def video(timeline, out, ffmpeg):
         d = scene["durationSec"]
         end = round((start + d) * fps)
         for f in range(done, end):
-            surface = surface_for(scene, i, max(0.0, f / fps - start), d)
-            proc.stdin.write(bytes(surface.get_data()))
+            proc.stdin.write(bytes(render(scene, i, max(0.0, f / fps - start), d).get_data()))
         done = end
         start += d
     proc.stdin.close()
@@ -317,11 +514,24 @@ def video(timeline, out, ffmpeg):
         raise SystemExit("ffmpeg failed while encoding the drawing")
 
 
+def thumbnail(timeline, out):
+    """The first scene, fully drawn, at YouTube thumbnail size."""
+    frame = surface_for({**timeline["scenes"][0], "camera": "none"}, 0, 1.0, 1.0)
+    small = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1280, 720)
+    ctx = cairo.Context(small)
+    ctx.scale(1280 / W, 720 / H)
+    ctx.set_source_surface(frame, 0, 0)
+    ctx.paint()
+    small.write_to_png(out)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("timeline")
     parser.add_argument("--video")
     parser.add_argument("--stills")
+    parser.add_argument("--thumbnail")
+    parser.add_argument("--portrait", action="store_true")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args()
     with open(args.timeline, encoding="utf-8") as handle:
@@ -329,7 +539,9 @@ def main():
     if args.stills:
         stills(timeline, args.stills)
     if args.video:
-        video(timeline, args.video, args.ffmpeg)
+        video(timeline, args.video, args.ffmpeg, args.portrait)
+    if args.thumbnail:
+        thumbnail(timeline, args.thumbnail)
 
 
 if __name__ == "__main__":

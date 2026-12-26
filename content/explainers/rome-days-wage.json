@@ -1,0 +1,1939 @@
+{
+ "id": "rome-days-wage",
+ "title": "What did a day's wage buy in ancient Rome?",
+ "format": "wage",
+ "voice": "am_michael",
+ "titleOptions": [
+  "What did a day's wage buy in ancient Rome?",
+  "You earned one coin in ancient Rome. Was it enough?",
+  "A Roman worker's day, counted in coins"
+ ],
+ "tags": [
+  "ancient rome",
+  "roman history",
+  "daily life",
+  "money history",
+  "stick figure"
+ ],
+ "thumbnail": {
+  "background": "parchment",
+  "elements": [
+   {
+    "type": "label",
+    "text": "1 COIN.",
+    "x": 560,
+    "y": 330,
+    "size": 160
+   },
+   {
+    "type": "label",
+    "text": "1 DAY.",
+    "x": 560,
+    "y": 520,
+    "size": 160
+   },
+   {
+    "type": "coins",
+    "x": 560,
+    "y": 690,
+    "count": 1,
+    "text": "D",
+    "scale": 1.2
+   },
+   {
+    "type": "man",
+    "x": 1450,
+    "color": "red",
+    "mood": "sad",
+    "scale": 1.7
+   }
+  ]
+ },
+ "short": {
+  "title": "What did one day of pay buy in Rome?",
+  "scenes": [
+   "dark",
+   "deal",
+   "bar",
+   "wines",
+   "again"
+  ]
+ },
+ "sources": [
+  {
+   "id": "mt",
+   "title": "Gospel of Matthew 20:1-16 (ESV), workers in the vineyard",
+   "url": "https://www.biblegateway.com/passage/?search=Matthew+20%3A1-16&version=ESV",
+   "note": "A parable set in Judea, not a wage record. The denarius is agreed with the early hires."
+  },
+  {
+   "id": "cur",
+   "title": "Roman currency",
+   "url": "https://en.wikipedia.org/wiki/Roman_currency",
+   "note": "Augustan system: 1 denarius = 16 asses, 1 as = 4 quadrantes."
+  },
+  {
+   "id": "wine",
+   "title": "Pompeii wine price graffito, CIL IV 1679",
+   "url": "https://pompeii.pictures/R7/7%2002%2044.htm",
+   "note": "A page quoting the inscription, not the corpus itself."
+  },
+  {
+   "id": "tac",
+   "title": "Tacitus, Annals 1.17",
+   "url": "https://www.thelatinlibrary.com/tacitus/tac.ann1.shtml",
+   "note": "A mutineer's speech as written by Tacitus: ten asses a day, kit paid from it, a denarius demanded."
+  },
+  {
+   "id": "thermo",
+   "title": "Thermopolium",
+   "url": "https://en.wikipedia.org/wiki/Thermopolium",
+   "note": "Used by people without their own kitchens; examples are from Pompeii, Herculaneum and Ostia."
+  },
+  {
+   "id": "puls",
+   "title": "Puls",
+   "url": "https://en.wikipedia.org/wiki/Puls_(food)",
+   "note": "A staple dish. The page does not say it was food of the poor."
+  },
+  {
+   "id": "bath",
+   "title": "Thermae (Roman baths)",
+   "url": "https://en.wikipedia.org/wiki/Thermae",
+   "note": "The quadrans is described for one bath site at Pompeii, not as a general price."
+  },
+  {
+   "id": "dole",
+   "title": "Cura annonae (the Roman grain supply)",
+   "url": "https://en.wikipedia.org/wiki/Cura_annonae",
+   "note": "Adult male citizens under a property limit; about 200,000 under Augustus; 5 modii a month."
+  },
+  {
+   "id": "insula",
+   "title": "Insula (Roman apartment building)",
+   "url": "https://en.wikipedia.org/wiki/Insula_(building)",
+   "note": "Prone to fire and collapse; upper floors cheapest."
+  },
+  {
+   "id": "juv",
+   "title": "Juvenal, Satire 3",
+   "url": "https://www.thelatinlibrary.com/juvenal/3.shtml",
+   "note": "Satire, so exaggerated. Lines 201-202: the tenant under the tiles burns last."
+  },
+  {
+   "id": "cic",
+   "title": "Cicero, On Duties 1.150",
+   "url": "https://www.thelatinlibrary.com/cicero/off1.shtml",
+   "note": "Moral opinion of one aristocrat."
+  },
+  {
+   "id": "sat",
+   "title": "Saturnalia",
+   "url": "https://en.wikipedia.org/wiki/Saturnalia",
+   "note": "A holiday from work; how far it reached every labourer is not stated."
+  }
+ ],
+ "scenes": [
+  {
+   "id": "dark",
+   "beat": "hook",
+   "background": "night",
+   "narration": "It is still dark in Rome. You have no job, only your hands. What will today buy?",
+   "sources": [],
+   "elements": [
+    {
+     "type": "bed",
+     "x": 380
+    },
+    {
+     "type": "temple",
+     "x": 1350
+    },
+    {
+     "type": "label",
+     "text": "WHAT WILL TODAY BUY?",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ],
+   "chapter": "Before sunrise"
+  },
+  {
+   "id": "ask",
+   "beat": "question",
+   "background": "night",
+   "narration": "Today we follow one day of pay: where it comes from, where it goes, and why it may not be enough.",
+   "sources": [],
+   "elements": [
+    {
+     "type": "man",
+     "x": 500,
+     "pose": "walk",
+     "color": "red"
+    },
+    {
+     "type": "temple",
+     "x": 1400
+    },
+    {
+     "type": "label",
+     "text": "ONE DAY OF PAY",
+     "x": 960,
+     "y": 200,
+     "at": 0.3
+    },
+    {
+     "type": "coins",
+     "x": 960,
+     "y": 360,
+     "count": 1,
+     "text": "?",
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "clue",
+   "beat": "question",
+   "background": "parchment",
+   "narration": "Nobody left us a worker's diary. So we gather clues: a parable, a wall in Pompeii, a soldier's complaint, a satirist and a senator.",
+   "sources": [
+    "mt",
+    "wine",
+    "tac",
+    "juv",
+    "cic"
+   ],
+   "elements": [
+    {
+     "type": "scroll",
+     "x": 330,
+     "text": "PARABLE",
+     "at": 0.15
+    },
+    {
+     "type": "house",
+     "x": 760,
+     "scale": 0.8,
+     "at": 0.35
+    },
+    {
+     "type": "scroll",
+     "x": 1180,
+     "text": "SOLDIER",
+     "at": 0.55
+    },
+    {
+     "type": "man",
+     "x": 1550,
+     "color": "white",
+     "at": 0.75
+    },
+    {
+     "type": "label",
+     "text": "OUR CLUES",
+     "x": 960,
+     "y": 200
+    }
+   ]
+  },
+  {
+   "id": "square",
+   "beat": "work",
+   "background": "dawn",
+   "narration": "Your first job is finding a job. So you go where people who need hands can find you, and you wait with everyone else.",
+   "sources": [],
+   "elements": [
+    {
+     "type": "column",
+     "x": 120
+    },
+    {
+     "type": "crowd",
+     "x": 780,
+     "count": 5,
+     "scale": 0.75
+    },
+    {
+     "type": "man",
+     "x": 1550,
+     "color": "white",
+     "mood": "happy",
+     "at": 0.5
+    },
+    {
+     "type": "column",
+     "x": 1760
+    },
+    {
+     "type": "label",
+     "text": "HIRE ME",
+     "x": 780,
+     "y": 200,
+     "at": 0.65
+    }
+   ],
+   "chapter": "Waiting to be hired",
+   "camera": "right"
+  },
+  {
+   "id": "parable",
+   "beat": "work",
+   "background": "dawn",
+   "narration": "One ancient story shows the scene. In it, a landowner goes out early to hire men for a vineyard, then returns again and again during the day.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "tree",
+     "x": 250
+    },
+    {
+     "type": "tree",
+     "x": 520,
+     "scale": 0.8
+    },
+    {
+     "type": "man",
+     "x": 1000,
+     "color": "white",
+     "pose": "walk"
+    },
+    {
+     "type": "man",
+     "x": 1550,
+     "color": "red",
+     "pose": "raise",
+     "at": 0.4
+    },
+    {
+     "type": "label",
+     "text": "A VINEYARD IN JUDEA",
+     "x": 960,
+     "y": 200
+    }
+   ]
+  },
+  {
+   "id": "late",
+   "beat": "work",
+   "background": "day",
+   "narration": "Late in the day some are still standing there. Asked why, they give a simple answer: nobody has hired us.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "sun",
+     "x": 1650
+    },
+    {
+     "type": "man",
+     "x": 520,
+     "color": "blue",
+     "mood": "sad"
+    },
+    {
+     "type": "man",
+     "x": 760,
+     "color": "brown",
+     "mood": "sad"
+    },
+    {
+     "type": "man",
+     "x": 1000,
+     "color": "red",
+     "mood": "sad"
+    },
+    {
+     "type": "label",
+     "text": "NOBODY HIRED US",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "deal",
+   "beat": "pay",
+   "background": "parchment",
+   "narration": "The men hired early agree on a price before they start. One denarius, a silver coin, for the whole day.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "man",
+     "x": 420,
+     "color": "white",
+     "mood": "happy"
+    },
+    {
+     "type": "coins",
+     "x": 960,
+     "y": 520,
+     "count": 1,
+     "text": "D",
+     "at": 0.45
+    },
+    {
+     "type": "man",
+     "x": 1500,
+     "color": "red",
+     "mood": "happy",
+     "pose": "raise"
+    },
+    {
+     "type": "label",
+     "text": "1 DENARIUS A DAY",
+     "x": 960,
+     "y": 200,
+     "at": 0.55
+    }
+   ],
+   "chapter": "The pay"
+  },
+  {
+   "id": "evening",
+   "beat": "pay",
+   "background": "dusk",
+   "narration": "Then the story turns. At evening the owner tells the foreman to pay everyone, starting with the men who were hired last.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "sun",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "type": "man",
+     "x": 700,
+     "color": "white",
+     "pose": "raise"
+    },
+    {
+     "type": "man",
+     "x": 1100,
+     "color": "green"
+    },
+    {
+     "type": "man",
+     "x": 1350,
+     "color": "blue",
+     "at": 0.3
+    },
+    {
+     "type": "man",
+     "x": 1600,
+     "color": "red",
+     "at": 0.45
+    },
+    {
+     "type": "label",
+     "text": "PAY THE LAST FIRST",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "lasthour",
+   "beat": "pay",
+   "background": "dusk",
+   "narration": "Those who started at the eleventh hour, close to the end of the day, each receive a whole denarius. The early workers watch and expect more.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "man",
+     "x": 500,
+     "color": "green",
+     "mood": "happy"
+    },
+    {
+     "type": "coins",
+     "x": 850,
+     "y": 520,
+     "count": 1,
+     "text": "D",
+     "at": 0.3
+    },
+    {
+     "type": "man",
+     "x": 1300,
+     "color": "red",
+     "mood": "happy",
+     "at": 0.55
+    },
+    {
+     "type": "man",
+     "x": 1600,
+     "color": "brown",
+     "mood": "happy",
+     "at": 0.6
+    },
+    {
+     "type": "label",
+     "text": "A FULL DENARIUS",
+     "x": 960,
+     "y": 200,
+     "at": 0.35
+    }
+   ]
+  },
+  {
+   "id": "grumble",
+   "beat": "pay",
+   "background": "dusk",
+   "narration": "They get the same coin. So they grumble. We carried the burden of the day and the scorching heat, they say, and you made these others equal to us.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "sun",
+     "x": 1700
+    },
+    {
+     "type": "man",
+     "x": 450,
+     "color": "red",
+     "mood": "sad",
+     "pose": "raise"
+    },
+    {
+     "type": "man",
+     "x": 700,
+     "color": "brown",
+     "mood": "sad"
+    },
+    {
+     "type": "coins",
+     "x": 1100,
+     "y": 520,
+     "count": 1,
+     "text": "D",
+     "at": 0.15
+    },
+    {
+     "type": "man",
+     "x": 1450,
+     "color": "white",
+     "at": 0.35
+    },
+    {
+     "type": "label",
+     "text": "THE SAME COIN?",
+     "x": 960,
+     "y": 200,
+     "at": 0.5
+    }
+   ]
+  },
+  {
+   "id": "reply",
+   "beat": "pay",
+   "background": "parchment",
+   "narration": "The owner answers one of them calmly. Friend, I am doing you no wrong. Did you not agree with me for a denarius? Take what is yours and go.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "man",
+     "x": 550,
+     "color": "white",
+     "mood": "happy",
+     "pose": "raise"
+    },
+    {
+     "type": "man",
+     "x": 1350,
+     "color": "red",
+     "mood": "flat"
+    },
+    {
+     "type": "coins",
+     "x": 950,
+     "y": 600,
+     "count": 1,
+     "text": "D",
+     "at": 0.55
+    },
+    {
+     "type": "label",
+     "text": "YOU AGREED TO IT",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "point",
+   "beat": "pay",
+   "background": "parchment",
+   "narration": "The story was told to make a religious point, not to teach economics. Still, it shows what listeners could picture: a day's work, a price agreed, payment at nightfall.",
+   "sources": [
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "scroll",
+     "x": 420,
+     "text": "MATTHEW"
+    },
+    {
+     "type": "sun",
+     "x": 900,
+     "y": 480,
+     "at": 0.35
+    },
+    {
+     "type": "coins",
+     "x": 1280,
+     "y": 520,
+     "count": 1,
+     "text": "D",
+     "at": 0.55
+    },
+    {
+     "type": "man",
+     "x": 1650,
+     "color": "red",
+     "at": 0.7
+    },
+    {
+     "type": "label",
+     "text": "AGREE. WORK. GET PAID.",
+     "x": 960,
+     "y": 200,
+     "at": 0.75
+    }
+   ]
+  },
+  {
+   "id": "split",
+   "beat": "pay",
+   "background": "parchment",
+   "narration": "A silver denarius is too big for small shopping. It breaks into sixteen bronze coins, and each one is called an as.",
+   "sources": [
+    "cur"
+   ],
+   "elements": [
+    {
+     "type": "label",
+     "text": "1 DENARIUS = 16 ASSES",
+     "x": 960,
+     "y": 200
+    },
+    {
+     "type": "coins",
+     "x": 960,
+     "y": 480,
+     "count": 16,
+     "text": "as",
+     "at": 0.45,
+     "scale": 0.85
+    }
+   ]
+  },
+  {
+   "id": "count",
+   "beat": "pay",
+   "background": "day",
+   "narration": "Picture those sixteen coins in your palm. Everything you eat, drink and owe today has to come out of that small pile.",
+   "sources": [
+    "cur",
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "man",
+     "x": 420,
+     "color": "red",
+     "mood": "happy",
+     "pose": "raise"
+    },
+    {
+     "type": "coins",
+     "x": 1250,
+     "y": 480,
+     "count": 16,
+     "text": "as",
+     "at": 0.2,
+     "scale": 0.7
+    },
+    {
+     "type": "label",
+     "text": "YOUR WHOLE DAY",
+     "x": 1250,
+     "y": 230,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "soldiers",
+   "beat": "pay",
+   "background": "dusk",
+   "narration": "Were soldiers richer? In the year fourteen, mutinous troops on the Danube frontier complained that their lives were valued at ten asses a day.",
+   "sources": [
+    "tac"
+   ],
+   "elements": [
+    {
+     "type": "man",
+     "x": 450,
+     "color": "brown",
+     "mood": "sad"
+    },
+    {
+     "type": "man",
+     "x": 700,
+     "color": "brown",
+     "mood": "sad",
+     "pose": "raise"
+    },
+    {
+     "type": "man",
+     "x": 950,
+     "color": "brown",
+     "mood": "sad"
+    },
+    {
+     "type": "coins",
+     "x": 1500,
+     "y": 520,
+     "count": 10,
+     "scale": 0.5,
+     "at": 0.6
+    },
+    {
+     "type": "label",
+     "text": "AD 14: 10 ASSES A DAY",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "kit",
+   "beat": "pay",
+   "background": "dusk",
+   "narration": "And out of that, says the speaker, they had to pay for clothing, weapons and tents. Their demand was one denarius a day.",
+   "sources": [
+    "tac"
+   ],
+   "elements": [
+    {
+     "type": "house",
+     "x": 350,
+     "scale": 0.7,
+     "at": 0.2
+    },
+    {
+     "type": "man",
+     "x": 850,
+     "color": "brown",
+     "mood": "flat",
+     "pose": "raise"
+    },
+    {
+     "type": "arrow",
+     "x": 1180,
+     "at": 0.55
+    },
+    {
+     "type": "coins",
+     "x": 1500,
+     "y": 520,
+     "count": 1,
+     "text": "D",
+     "at": 0.65
+    },
+    {
+     "type": "label",
+     "text": "WE WANT A DENARIUS",
+     "x": 960,
+     "y": 200,
+     "at": 0.7
+    }
+   ]
+  },
+  {
+   "id": "gap",
+   "beat": "pay",
+   "background": "dusk",
+   "narration": "Ten asses is six short of a denarius. So the soldiers' complaint was not about luxury. It was about closing that gap before the deductions.",
+   "sources": [
+    "tac",
+    "cur"
+   ],
+   "elements": [
+    {
+     "type": "coins",
+     "x": 800,
+     "y": 470,
+     "count": 10,
+     "text": "as",
+     "scale": 0.65
+    },
+    {
+     "type": "coins",
+     "x": 1600,
+     "y": 470,
+     "count": 6,
+     "text": "as",
+     "scale": 0.5,
+     "at": 0.4
+    },
+    {
+     "type": "cross",
+     "x": 1600,
+     "y": 470,
+     "at": 0.55
+    },
+    {
+     "type": "label",
+     "text": "6 SHORT",
+     "x": 1600,
+     "y": 250,
+     "at": 0.6
+    },
+    {
+     "type": "man",
+     "x": 150,
+     "color": "brown",
+     "mood": "sad"
+    }
+   ]
+  },
+  {
+   "id": "caveat",
+   "beat": "pay",
+   "background": "parchment",
+   "narration": "Be careful with this. The historian Tacitus wrote that speech himself, and the worker's denarius comes from a parable. These are clues, not a payroll.",
+   "sources": [
+    "tac",
+    "mt"
+   ],
+   "elements": [
+    {
+     "type": "scroll",
+     "x": 600,
+     "text": "TACITUS"
+    },
+    {
+     "type": "scroll",
+     "x": 1320,
+     "text": "MATTHEW",
+     "at": 0.4
+    },
+    {
+     "type": "label",
+     "text": "CLUES, NOT A PAYROLL",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "bar",
+   "beat": "prices",
+   "background": "day",
+   "narration": "Now spend it. A wall in Pompeii advertises a bar's wine. For one as, you can have a drink.",
+   "sources": [
+    "wine"
+   ],
+   "elements": [
+    {
+     "type": "house",
+     "x": 340
+    },
+    {
+     "type": "table",
+     "x": 1100
+    },
+    {
+     "type": "cup",
+     "x": 1100,
+     "y": 680,
+     "at": 0.55
+    },
+    {
+     "type": "label",
+     "text": "1 AS",
+     "x": 1100,
+     "y": 420,
+     "at": 0.65
+    },
+    {
+     "type": "man",
+     "x": 1600,
+     "color": "red",
+     "mood": "happy"
+    }
+   ],
+   "chapter": "What money bought",
+   "camera": "left"
+  },
+  {
+   "id": "wines",
+   "beat": "prices",
+   "background": "day",
+   "narration": "Pay two and the wine is better. Pay four and you are drinking Falernian, a name Romans bragged about. That is a quarter of your denarius.",
+   "sources": [
+    "wine",
+    "cur"
+   ],
+   "elements": [
+    {
+     "type": "cup",
+     "x": 420,
+     "y": 720,
+     "scale": 0.8
+    },
+    {
+     "type": "label",
+     "text": "1 AS",
+     "x": 420,
+     "y": 800
+    },
+    {
+     "type": "cup",
+     "x": 960,
+     "y": 720,
+     "at": 0.15
+    },
+    {
+     "type": "label",
+     "text": "2 ASSES",
+     "x": 960,
+     "y": 800,
+     "at": 0.15
+    },
+    {
+     "type": "cup",
+     "x": 1500,
+     "y": 720,
+     "scale": 1.2,
+     "at": 0.4
+    },
+    {
+     "type": "label",
+     "text": "4 ASSES",
+     "x": 1500,
+     "y": 800,
+     "at": 0.4
+    },
+    {
+     "type": "label",
+     "text": "FALERNIAN",
+     "x": 1500,
+     "y": 330,
+     "at": 0.5
+    }
+   ]
+  },
+  {
+   "id": "stretch",
+   "beat": "prices",
+   "background": "day",
+   "narration": "At those prices, one denarius could pay for sixteen cheap drinks. But nobody can live on wine, and the rest of the list is waiting.",
+   "sources": [
+    "wine",
+    "cur"
+   ],
+   "elements": [
+    {
+     "type": "cup",
+     "x": 260,
+     "y": 640,
+     "scale": 0.6
+    },
+    {
+     "type": "cup",
+     "x": 520,
+     "y": 640,
+     "scale": 0.6,
+     "at": 0.1
+    },
+    {
+     "type": "cup",
+     "x": 780,
+     "y": 640,
+     "scale": 0.6,
+     "at": 0.2
+    },
+    {
+     "type": "cup",
+     "x": 1040,
+     "y": 640,
+     "scale": 0.6,
+     "at": 0.3
+    },
+    {
+     "type": "label",
+     "text": "16 CHEAP DRINKS",
+     "x": 650,
+     "y": 330,
+     "at": 0.35
+    },
+    {
+     "type": "scroll",
+     "x": 1500,
+     "text": "DINNER",
+     "at": 0.65
+    }
+   ]
+  },
+  {
+   "id": "kitchen",
+   "beat": "prices",
+   "background": "dusk",
+   "narration": "Dinner is harder. Many tenants in crowded blocks had no kitchen of their own, so they bought hot food from counters that opened on the street.",
+   "sources": [
+    "thermo"
+   ],
+   "elements": [
+    {
+     "type": "house",
+     "x": 380,
+     "scale": 1.1
+    },
+    {
+     "type": "table",
+     "x": 1150
+    },
+    {
+     "type": "amphora",
+     "x": 1070,
+     "y": 680,
+     "scale": 0.6,
+     "at": 0.4
+    },
+    {
+     "type": "bread",
+     "x": 1260,
+     "y": 680,
+     "at": 0.55
+    },
+    {
+     "type": "man",
+     "x": 1620,
+     "color": "red"
+    },
+    {
+     "type": "label",
+     "text": "NO KITCHEN AT HOME",
+     "x": 960,
+     "y": 200,
+     "at": 0.3
+    }
+   ]
+  },
+  {
+   "id": "counters",
+   "beat": "prices",
+   "background": "dusk",
+   "narration": "You can still see counters like these in the ruins of Pompeii, Herculaneum and Ostia, with large jars set into them.",
+   "sources": [
+    "thermo"
+   ],
+   "elements": [
+    {
+     "type": "table",
+     "x": 500
+    },
+    {
+     "type": "amphora",
+     "x": 420,
+     "y": 690,
+     "scale": 0.6
+    },
+    {
+     "type": "amphora",
+     "x": 580,
+     "y": 690,
+     "scale": 0.6,
+     "at": 0.3
+    },
+    {
+     "type": "column",
+     "x": 1100
+    },
+    {
+     "type": "column",
+     "x": 1400,
+     "scale": 0.8
+    },
+    {
+     "type": "man",
+     "x": 1700,
+     "color": "red",
+     "pose": "walk"
+    },
+    {
+     "type": "label",
+     "text": "POMPEII, HERCULANEUM, OSTIA",
+     "x": 960,
+     "y": 200,
+     "at": 0.45
+    }
+   ],
+   "camera": "right"
+  },
+  {
+   "id": "porridge",
+   "beat": "prices",
+   "background": "dusk",
+   "narration": "A staple dish was puls, a porridge of grain. Not glamorous, but it is warm, and it fills you up.",
+   "sources": [
+    "puls"
+   ],
+   "elements": [
+    {
+     "type": "table",
+     "x": 700
+    },
+    {
+     "type": "cup",
+     "x": 700,
+     "y": 680,
+     "scale": 0.9
+    },
+    {
+     "type": "label",
+     "text": "PULS",
+     "x": 700,
+     "y": 420,
+     "at": 0.4
+    },
+    {
+     "type": "man",
+     "x": 1300,
+     "color": "red",
+     "mood": "flat"
+    },
+    {
+     "type": "sack",
+     "x": 1650,
+     "scale": 0.7,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "baths",
+   "beat": "prices",
+   "background": "day",
+   "narration": "Even a wash has a price. At one set of baths in Pompeii, the keeper collected a quadrans from each visitor: a quarter of one as.",
+   "sources": [
+    "bath",
+    "cur"
+   ],
+   "elements": [
+    {
+     "type": "temple",
+     "x": 500
+    },
+    {
+     "type": "man",
+     "x": 1150,
+     "color": "white"
+    },
+    {
+     "type": "man",
+     "x": 1500,
+     "color": "red",
+     "mood": "happy"
+    },
+    {
+     "type": "coins",
+     "x": 1320,
+     "y": 420,
+     "count": 1,
+     "text": "1/4",
+     "at": 0.55
+    },
+    {
+     "type": "label",
+     "text": "BATHS: A QUARTER AS",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "bread",
+   "beat": "squeeze",
+   "background": "dusk",
+   "narration": "But the real worry is grain. Without it there is no porridge and no bread, and work does not come every day.",
+   "sources": [
+    "puls"
+   ],
+   "elements": [
+    {
+     "type": "sack",
+     "x": 450
+    },
+    {
+     "type": "man",
+     "x": 1000,
+     "color": "red",
+     "mood": "sad"
+    },
+    {
+     "type": "balance",
+     "x": 1500,
+     "scale": 0.8,
+     "at": 0.4
+    },
+    {
+     "type": "label",
+     "text": "NO WORK, NO GRAIN",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ],
+   "chapter": "The squeeze"
+  },
+  {
+   "id": "dole",
+   "beat": "squeeze",
+   "background": "parchment",
+   "narration": "Rome had help for some. Under Augustus, about two hundred thousand people were on the list for a monthly ration of public grain.",
+   "sources": [
+    "dole"
+   ],
+   "elements": [
+    {
+     "type": "temple",
+     "x": 560
+    },
+    {
+     "type": "crowd",
+     "x": 1400,
+     "count": 5,
+     "scale": 0.6,
+     "at": 0.35
+    },
+    {
+     "type": "label",
+     "text": "ABOUT 200,000 ON THE LIST",
+     "x": 960,
+     "y": 200,
+     "at": 0.5
+    }
+   ]
+  },
+  {
+   "id": "numbers",
+   "beat": "squeeze",
+   "background": "parchment",
+   "narration": "The number had moved before. It had swelled to about three hundred and twenty thousand, Julius Caesar cut it to one hundred and fifty thousand, and Augustus raised it again.",
+   "sources": [
+    "dole"
+   ],
+   "elements": [
+    {
+     "type": "label",
+     "text": "320,000",
+     "x": 420,
+     "y": 460,
+     "size": 110
+    },
+    {
+     "type": "label",
+     "text": "150,000",
+     "x": 960,
+     "y": 460,
+     "size": 110,
+     "at": 0.45
+    },
+    {
+     "type": "label",
+     "text": "200,000",
+     "x": 1500,
+     "y": 460,
+     "size": 110,
+     "at": 0.8
+    },
+    {
+     "type": "arrow",
+     "x": 690,
+     "y": 436,
+     "scale": 0.35,
+     "at": 0.4
+    },
+    {
+     "type": "arrow",
+     "x": 1230,
+     "y": 436,
+     "scale": 0.35,
+     "at": 0.75
+    },
+    {
+     "type": "crowd",
+     "x": 960,
+     "count": 7,
+     "scale": 0.5
+    }
+   ]
+  },
+  {
+   "id": "five",
+   "beat": "squeeze",
+   "background": "dusk",
+   "narration": "The ration was five measures, called modii, or about thirty three kilos of grain a month.",
+   "sources": [
+    "dole"
+   ],
+   "elements": [
+    {
+     "type": "sack",
+     "x": 300,
+     "scale": 0.8
+    },
+    {
+     "type": "sack",
+     "x": 660,
+     "scale": 0.8,
+     "at": 0.12
+    },
+    {
+     "type": "sack",
+     "x": 1020,
+     "scale": 0.8,
+     "at": 0.24
+    },
+    {
+     "type": "sack",
+     "x": 1380,
+     "scale": 0.8,
+     "at": 0.36
+    },
+    {
+     "type": "sack",
+     "x": 1740,
+     "scale": 0.8,
+     "at": 0.48
+    },
+    {
+     "type": "label",
+     "text": "5 MODII, ABOUT 33 KG",
+     "x": 960,
+     "y": 200,
+     "at": 0.55
+    }
+   ]
+  },
+  {
+   "id": "family",
+   "beat": "squeeze",
+   "background": "dusk",
+   "narration": "That was plenty for two adults. For three it fell well short of what they needed to live on. Add one child and you must find the rest.",
+   "sources": [
+    "dole"
+   ],
+   "elements": [
+    {
+     "type": "sack",
+     "x": 420
+    },
+    {
+     "type": "man",
+     "x": 1000,
+     "color": "red"
+    },
+    {
+     "type": "woman",
+     "x": 1300,
+     "color": "blue"
+    },
+    {
+     "type": "man",
+     "x": 1580,
+     "color": "green",
+     "scale": 0.6,
+     "mood": "sad",
+     "at": 0.45
+    },
+    {
+     "type": "label",
+     "text": "THREE MOUTHS",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "who",
+   "beat": "squeeze",
+   "background": "night",
+   "narration": "And the list was closed to many. It was for adult male citizens under a property limit. Women, children, slaves and outsiders were not on it in their own right.",
+   "sources": [
+    "dole"
+   ],
+   "elements": [
+    {
+     "type": "scroll",
+     "x": 420,
+     "text": "THE LIST"
+    },
+    {
+     "type": "woman",
+     "x": 1050,
+     "color": "blue"
+    },
+    {
+     "type": "cross",
+     "x": 1050,
+     "y": 380,
+     "at": 0.4
+    },
+    {
+     "type": "man",
+     "x": 1380,
+     "color": "brown"
+    },
+    {
+     "type": "cross",
+     "x": 1380,
+     "y": 380,
+     "at": 0.55
+    },
+    {
+     "type": "man",
+     "x": 1700,
+     "color": "green",
+     "scale": 0.6
+    },
+    {
+     "type": "cross",
+     "x": 1700,
+     "y": 520,
+     "at": 0.7
+    }
+   ]
+  },
+  {
+   "id": "rent",
+   "beat": "squeeze",
+   "background": "night",
+   "narration": "Then there is a roof. In the tall apartment blocks, the top floors were the cheapest to rent, and the least wanted.",
+   "sources": [
+    "insula"
+   ],
+   "elements": [
+    {
+     "type": "house",
+     "x": 500,
+     "scale": 1.3
+    },
+    {
+     "type": "arrow",
+     "x": 1050,
+     "y": 520,
+     "at": 0.4
+    },
+    {
+     "type": "label",
+     "text": "CHEAPEST: TOP FLOOR",
+     "x": 1280,
+     "y": 380,
+     "at": 0.55
+    },
+    {
+     "type": "man",
+     "x": 1650,
+     "color": "red",
+     "mood": "flat"
+    }
+   ],
+   "chapter": "A roof over your head"
+  },
+  {
+   "id": "fire",
+   "beat": "squeeze",
+   "background": "night",
+   "narration": "Cheap for a reason. These buildings could burn or collapse. The poet Juvenal jokes that the man under the roof tiles is the last to know about the fire.",
+   "sources": [
+    "juv",
+    "insula"
+   ],
+   "elements": [
+    {
+     "type": "house",
+     "x": 520,
+     "scale": 1.3
+    },
+    {
+     "type": "fire",
+     "x": 470,
+     "y": 300,
+     "scale": 1.3,
+     "at": 0.35
+    },
+    {
+     "type": "fire",
+     "x": 640,
+     "y": 330,
+     "at": 0.5
+    },
+    {
+     "type": "man",
+     "x": 1350,
+     "color": "white",
+     "mood": "sad",
+     "pose": "raise"
+    },
+    {
+     "type": "label",
+     "text": "LAST TO KNOW",
+     "x": 1350,
+     "y": 300,
+     "at": 0.65
+    }
+   ]
+  },
+  {
+   "id": "props",
+   "beat": "squeeze",
+   "background": "dusk",
+   "narration": "In the same poem, a speaker complains that the city is held up by flimsy props. It is satire, so expect exaggeration, but the worry is clear.",
+   "sources": [
+    "juv"
+   ],
+   "elements": [
+    {
+     "type": "house",
+     "x": 700,
+     "scale": 1.3
+    },
+    {
+     "type": "column",
+     "x": 330,
+     "scale": 0.9,
+     "at": 0.35
+    },
+    {
+     "type": "column",
+     "x": 1060,
+     "scale": 0.9,
+     "at": 0.45
+    },
+    {
+     "type": "man",
+     "x": 1500,
+     "color": "white",
+     "mood": "sad"
+    },
+    {
+     "type": "scroll",
+     "x": 1760,
+     "text": "SATIRE",
+     "scale": 0.6,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "senator",
+   "beat": "twist",
+   "background": "parchment",
+   "narration": "So surely the powerful admired people who worked this hard? One famous senator did not.",
+   "sources": [
+    "cic"
+   ],
+   "elements": [
+    {
+     "type": "column",
+     "x": 250
+    },
+    {
+     "type": "man",
+     "x": 960,
+     "color": "white",
+     "scale": 1.3,
+     "mood": "flat"
+    },
+    {
+     "type": "column",
+     "x": 1600
+    },
+    {
+     "type": "label",
+     "text": "CICERO",
+     "x": 960,
+     "y": 190,
+     "at": 0.45
+    }
+   ],
+   "chapter": "What the rich thought"
+  },
+  {
+   "id": "cicero",
+   "beat": "twist",
+   "background": "parchment",
+   "narration": "Cicero wrote that the work of hired labourers, paid for effort and not skill, was low and unfit for a free gentleman.",
+   "sources": [
+    "cic"
+   ],
+   "elements": [
+    {
+     "type": "scroll",
+     "x": 500,
+     "text": "DUTIES"
+    },
+    {
+     "type": "man",
+     "x": 1100,
+     "color": "white",
+     "pose": "raise"
+    },
+    {
+     "type": "man",
+     "x": 1550,
+     "color": "red",
+     "mood": "sad",
+     "at": 0.4
+    },
+    {
+     "type": "label",
+     "text": "LOW AND UNFIT",
+     "x": 960,
+     "y": 200,
+     "at": 0.6
+    }
+   ]
+  },
+  {
+   "id": "others",
+   "beat": "twist",
+   "background": "parchment",
+   "narration": "He also looked down on toll collectors and moneylenders, because people hated them. Honest muscle did not earn much more of his respect.",
+   "sources": [
+    "cic"
+   ],
+   "elements": [
+    {
+     "type": "man",
+     "x": 350,
+     "color": "blue",
+     "mood": "flat"
+    },
+    {
+     "type": "coins",
+     "x": 650,
+     "y": 560,
+     "count": 1,
+     "text": "D",
+     "scale": 0.8
+    },
+    {
+     "type": "man",
+     "x": 1000,
+     "color": "brown",
+     "at": 0.3
+    },
+    {
+     "type": "balance",
+     "x": 1350,
+     "scale": 0.6,
+     "at": 0.35
+    },
+    {
+     "type": "man",
+     "x": 1750,
+     "color": "red",
+     "mood": "sad",
+     "at": 0.65
+    }
+   ]
+  },
+  {
+   "id": "pledge",
+   "beat": "twist",
+   "background": "night",
+   "narration": "Then he went further. The wage itself, he said, is a pledge of slavery. The coin that feeds you marks you as beneath him.",
+   "sources": [
+    "cic"
+   ],
+   "elements": [
+    {
+     "type": "coins",
+     "x": 960,
+     "y": 480,
+     "count": 1,
+     "text": "D"
+    },
+    {
+     "type": "man",
+     "x": 400,
+     "color": "white",
+     "mood": "happy"
+    },
+    {
+     "type": "man",
+     "x": 1520,
+     "color": "red",
+     "mood": "sad"
+    },
+    {
+     "type": "label",
+     "text": "\"A PLEDGE OF SLAVERY\"",
+     "x": 960,
+     "y": 200,
+     "at": 0.35
+    }
+   ]
+  },
+  {
+   "id": "rest",
+   "beat": "payoff",
+   "background": "dawn",
+   "narration": "The year did have its breaks. At Saturnalia in December, custom called for a holiday from all work, with feasting.",
+   "sources": [
+    "sat"
+   ],
+   "elements": [
+    {
+     "type": "sun",
+     "x": 1650
+    },
+    {
+     "type": "man",
+     "x": 420,
+     "color": "red",
+     "mood": "happy",
+     "pose": "raise"
+    },
+    {
+     "type": "woman",
+     "x": 700,
+     "color": "blue",
+     "mood": "happy"
+    },
+    {
+     "type": "table",
+     "x": 1250
+    },
+    {
+     "type": "bread",
+     "x": 1150,
+     "y": 680,
+     "at": 0.35
+    },
+    {
+     "type": "amphora",
+     "x": 1340,
+     "y": 680,
+     "scale": 0.6,
+     "at": 0.5
+    },
+    {
+     "type": "label",
+     "text": "SATURNALIA",
+     "x": 960,
+     "y": 200,
+     "at": 0.25
+    }
+   ],
+   "chapter": "The answer"
+  },
+  {
+   "id": "holiday",
+   "beat": "payoff",
+   "background": "day",
+   "narration": "A holiday sounds wonderful. But if you are paid by the day, a day without work may also be a day without coins.",
+   "sources": [],
+   "elements": [
+    {
+     "type": "sun",
+     "x": 1650
+    },
+    {
+     "type": "man",
+     "x": 700,
+     "color": "red",
+     "mood": "flat"
+    },
+    {
+     "type": "cross",
+     "x": 1200,
+     "y": 520,
+     "at": 0.5
+    },
+    {
+     "type": "coins",
+     "x": 1200,
+     "y": 520,
+     "count": 1,
+     "text": "D"
+    },
+    {
+     "type": "label",
+     "text": "NO WORK, NO PAY",
+     "x": 960,
+     "y": 200,
+     "at": 0.55
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "beat": "payoff",
+   "background": "parchment",
+   "narration": "Add it up. A silver coin, sixteen pieces of bronze, a counter for dinner, a ration only some could claim, and a room high above the street.",
+   "sources": [
+    "cur",
+    "thermo",
+    "dole",
+    "insula"
+   ],
+   "elements": [
+    {
+     "type": "coins",
+     "x": 260,
+     "y": 520,
+     "count": 1,
+     "text": "D"
+    },
+    {
+     "type": "cup",
+     "x": 640,
+     "y": 640,
+     "at": 0.2
+    },
+    {
+     "type": "bread",
+     "x": 980,
+     "y": 600,
+     "scale": 1.2,
+     "at": 0.4
+    },
+    {
+     "type": "sack",
+     "x": 1340,
+     "scale": 0.8,
+     "at": 0.55
+    },
+    {
+     "type": "house",
+     "x": 1700,
+     "scale": 0.7,
+     "at": 0.75
+    }
+   ]
+  },
+  {
+   "id": "answer",
+   "beat": "payoff",
+   "background": "dusk",
+   "narration": "So what did a day buy? On a good day, food, a cup of wine and a wash, with something left toward the rent.",
+   "sources": [
+    "wine",
+    "bath"
+   ],
+   "elements": [
+    {
+     "type": "bread",
+     "x": 330,
+     "y": 640,
+     "scale": 1.3
+    },
+    {
+     "type": "cup",
+     "x": 760,
+     "y": 700,
+     "at": 0.2
+    },
+    {
+     "type": "label",
+     "text": "WASH",
+     "x": 1190,
+     "y": 620,
+     "at": 0.4
+    },
+    {
+     "type": "house",
+     "x": 1600,
+     "scale": 0.7,
+     "at": 0.6
+    },
+    {
+     "type": "label",
+     "text": "A GOOD DAY",
+     "x": 960,
+     "y": 200
+    }
+   ]
+  },
+  {
+   "id": "catch",
+   "beat": "payoff",
+   "background": "night",
+   "narration": "The catch is the word good. The pay was only as steady as the next person who chose you, and tomorrow nobody might.",
+   "sources": [],
+   "elements": [
+    {
+     "type": "temple",
+     "x": 1400
+    },
+    {
+     "type": "man",
+     "x": 600,
+     "color": "red",
+     "mood": "flat"
+    },
+    {
+     "type": "label",
+     "text": "IF SOMEONE CHOOSES YOU",
+     "x": 960,
+     "y": 200,
+     "at": 0.45
+    }
+   ]
+  },
+  {
+   "id": "again",
+   "beat": "payoff",
+   "background": "night",
+   "narration": "So before sunrise, you get up, walk to the square, and wait to be picked again.",
+   "sources": [],
+   "elements": [
+    {
+     "type": "temple",
+     "x": 1400
+    },
+    {
+     "type": "man",
+     "x": 300,
+     "color": "red",
+     "pose": "walk"
+    },
+    {
+     "type": "label",
+     "text": "AGAIN TOMORROW",
+     "x": 960,
+     "y": 200,
+     "at": 0.55
+    }
+   ]
+  }
+ ]
+}
