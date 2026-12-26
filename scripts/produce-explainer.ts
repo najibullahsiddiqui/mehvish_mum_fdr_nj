@@ -32,7 +32,7 @@ async function main() {
   const problems = checkExplainerScript(script);
   if (problems.length) throw new Error(`Script blocked:\n${problems.map((p) => `  ${p.scene}: ${p.code} ${p.evidence}`).join("\n")}`);
 
-  const writeRoot = process.env.CREATORPILOT_WRITE_ROOT || "C:/CreatorPilot-Staging";
+  const writeRoot = process.env.CREATORPILOT_WRITE_ROOT || process.env.CREATORPILOT_STORAGE_ROOT || "D:/CreatorPilot-Storage";
   const python = process.env.STICKFIGURE_PYTHON || path.join(writeRoot, "runtimes", "draw-venv", "Scripts", "python.exe");
   const renderer = path.resolve("scripts/render/stickfigure.py");
   const ffmpegPath = await resolveFfmpegBinary("ffmpeg");

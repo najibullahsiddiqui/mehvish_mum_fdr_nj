@@ -27,7 +27,7 @@ Restart one sidecar after changing its code (stops whatever listens on its port,
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-sidecars.ps1 -Restart image
 ```
 
-While `D:` awaits repair, `.env` sets `CREATORPILOT_WRITE_ROOT=C:/CreatorPilot-Staging`, so the launcher writes logs, caches and new models there. Logs: `C:/CreatorPilot-Staging/logs`.
+Storage is on `D:` again (repaired 2026-12-26); `CREATORPILOT_WRITE_ROOT` is commented out in `.env`. Set it only while `D:` is unhealthy, so logs, caches and new media go elsewhere. Logs: `D:/CreatorPilot-Storage/logs`.
 
 Watch generated videos: `http://localhost:3132/library` (player, folder, path, download, ZIP, creative report, storyboard, script, publishing pack, character looks).
 
