@@ -35,7 +35,13 @@ export async function GET() {
       ffprobe: Boolean(ffprobe),
       mediaRoot,
       queuedWorkflows: queued,
-      speech: speech.windowsSpeech || speech.localHttpTtsEnabled ? "windows-speech" : "unavailable",
+      speech: readiness.services.kokoro
+        ? "local-tts"
+        : speech.windowsSpeech
+          ? "windows-speech"
+          : speech.localHttpTtsEnabled
+            ? "local-tts"
+            : "unavailable",
       voices: speech.windowsVoices.map((voice) => voice.name),
       hindiSupported: speech.hindiSupported,
       llmProvider: resolveLLMProviderId(process.env),

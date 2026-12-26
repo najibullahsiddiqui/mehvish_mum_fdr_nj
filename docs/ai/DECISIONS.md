@@ -35,4 +35,4 @@ CP2-D09, feature branches and pull requests, is superseded by CP2-D11. CP2-D14 s
 ## Needs confirmation
 
 - Whether phases CP2-03 through CP2-09 may be marked DONE. The tracker still says `IN_PROGRESS`, and no owner acceptance of the current SHA is recorded here.
-- Model installation. No owner approval is recorded for downloading Ollama models, Kokoro, or image/video weights.
+- Model installation. The 2026-12-20 workstation setup was owner-authorized for free local runtimes and compatible model downloads. Paid providers remain unauthorized.

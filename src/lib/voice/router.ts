@@ -59,11 +59,17 @@ async function tryKokoro(text: string, profile: VoiceProfile, outputPath: string
 
 async function tryPiper(text: string, profile: VoiceProfile, outputPath: string) {
   const bin = process.env.PIPER_BIN?.trim();
-  const model = process.env.PIPER_VOICE?.trim();
+  const hindi = languageCode(profile).startsWith("hi");
+  const model = (hindi ? process.env.PIPER_VOICE_HI?.trim() : process.env.PIPER_VOICE?.trim()) || process.env.PIPER_VOICE?.trim();
   if (!bin || !model) throw new ProviderUnavailableError("Piper is not configured.");
+  const speed = Math.min(1.6, Math.max(0.7, profile.speed ?? 1));
+  const lengthScale = (1 / speed).toFixed(3);
   const { spawn } = await import("node:child_process");
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(bin, ["--model", model, "--output_file", outputPath], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+    const child = spawn(bin, ["--model", model, "--output_file", outputPath, "--length_scale", lengthScale], {
+      windowsHide: true,
+      stdio: ["pipe", "ignore", "pipe"],
+    });
     child.stdin.write(text);
     child.stdin.end();
     child.on("error", reject);

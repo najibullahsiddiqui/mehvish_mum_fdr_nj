@@ -1,6 +1,6 @@
 # Current state
 
-Verified 2026-12-20 on this workstation after the portable storage and hardware pass. Previous creative-intelligence work remains in the tree. No phase is owner-accepted by this verification.
+Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f268e43a0981fdabf8a3f9f52c3675094c20087b`. The working tree contains uncommitted local-ops, sidecar, resource-manager, and knowledge updates from this setup. No phase is owner-accepted by this verification.
 
 ## Verified 2026-12-20
 

@@ -4,12 +4,13 @@ CreatorPilot is a private local studio. It does not log in, publish, or upload t
 
 ## Start
 
-1. Start PostgreSQL and confirm `.env` points at the local `creatorpilot` database.
-2. Apply migrations: `npx prisma migrate deploy`
-3. Start the app and worker together: `npm run local:start`
-4. Open `http://localhost:3132`
+1. Connect the external CreatorPilot storage volume and confirm `.env` still points at that storage root and the local `creatorpilot` database.
+2. Start PostgreSQL, Ollama, and confirm `.env` has `LLM_PROVIDER=ollama` when genuine local text is required.
+3. Apply migrations: `npx prisma migrate deploy`
+4. Start the app, worker, and local sidecars together: `npm run local:start`
+5. Open `http://localhost:3132`
 
-Windows speech is the baseline local voice through the voice router (Kokoro HTTP, Piper CLI, Indic Parler sidecar, then Windows SAPI). Mock LLM output is labeled **MOCK OUTPUT** in Creator Tools when `LLM_PROVIDER=mock`. Set `OLLAMA_MODEL` (and optional `OLLAMA_DRAFT_MODEL` / `OLLAMA_CRITIC_MODEL` / `OLLAMA_FINAL_MODEL`) for genuine local text when Ollama is running. Hindi speech is only offered when a Hindi Windows voice is installed; the app does not pretend Hindi is available.
+Windows speech remains the fallback voice. The voice router tries Kokoro HTTP, Piper CLI, Indic Parler sidecar, then Windows SAPI. Mock LLM output is labeled **MOCK OUTPUT** in Creator Tools when `LLM_PROVIDER=mock`. Set `OLLAMA_MODEL` (and optional `OLLAMA_DRAFT_MODEL` / `OLLAMA_CRITIC_MODEL` / `OLLAMA_FINAL_MODEL`) for genuine local text when Ollama is running. Hindi speech is available through Kokoro Hindi voices, Piper Hindi voices, and installed Windows Hindi voices.
 
 Captions use ASS karaoke styling. Word timing is **approximate** unless `LOCAL_ALIGN_ENABLED=true` and a local alignment sidecar is running at `LOCAL_ALIGN_URL`.
 

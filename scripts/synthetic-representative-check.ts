@@ -43,6 +43,10 @@ function databaseUrlFor(name: string) {
 
 function clientBin(name: string) {
   if (process.platform === "win32") {
+    for (const version of ["18", "17", "16", "15", "14"]) {
+      const candidate = `C:\\Program Files\\PostgreSQL\\${version}\\bin\\${name}.exe`;
+      if (existsSync(candidate)) return candidate;
+    }
     const candidate = `C:\\Program Files\\PostgreSQL\\18\\bin\\${name}.exe`;
     if (existsSync(candidate)) return candidate;
   }
