@@ -14,9 +14,13 @@ Windows speech remains the fallback voice. The voice router tries Kokoro HTTP, P
 
 Captions use ASS karaoke styling. Word timing is **approximate** unless `LOCAL_ALIGN_ENABLED=true` and a local alignment sidecar is running at `LOCAL_ALIGN_URL`.
 
-The dashboard **Creative Director** panel builds a production plan (hooks, beats, asset plan, review gates) and stops at export. Publishing stays disabled.
+The dashboard **Creative Director** panel builds an evidence-grounded production plan (hooks, titles, beats, coverage, review gates). It extracts the subject from prompts such as “about why humans procrastinate” before writing variants. **Produce locally** queues a produce workflow and still stops at export. Opportunity scores are decision aids, not virality forecasts. Wikipedia pageviews are used only as a public-interest proxy. If that lookup fails, search demand stays unavailable. Publishing stays disabled. Mock plans stay labeled **MOCK OUTPUT**.
 
-`CONTENT_QUALITY_PROFILE` defaults to `lightweight_local`. `high_quality_story` and `cinematic_random_rooms` refuse mock text and colored plates. They stay blocked until a real model is installed and selected.
+Standard renders now compile a versioned Edit Decision List: original motion cards, Ken Burns motion, ASS captions, ducked original music bed, and loudness normalization. Caption timing stays labeled approximate unless a local aligner is enabled. Measured QC records loudness, true peak, black, silence, and freeze. A produce workflow fails if measured checks fail.
+
+`CONTENT_QUALITY_PROFILE` defaults to `lightweight_local`. `high_quality_story` and `cinematic_random_rooms` refuse mock text and colored plates. They stay blocked until a real model is installed and selected. Profile aliases `A`/`B`/`C` map to those three modes.
+
+The dashboard **Portable storage and hardware** panel shows the detected machine, free space, and model registry. To use an external drive, enter any current path, save, and initialize. The drive letter may change later. If the marked drive is missing, generation and rendering stop and large files are not written to `C:`. Existing `outputs` media stays in place until you choose to remap. See [docs/WORKSTATION_MIGRATION_GUIDE.md](WORKSTATION_MIGRATION_GUIDE.md).
 
 ## Content Studio
 
@@ -38,7 +42,7 @@ Explainer and history videos take facts from one Wikipedia article; check them b
 5. Run quality verification. The server probes the rendered file. The browser cannot mark a failed file as passed.
 6. Review the revision and export an Instagram Reels, YouTube Shorts, or YouTube long-form package.
 7. Download the ZIP and publish it yourself.
-8. Enter performance numbers manually or import a YouTube Studio / Instagram CSV through the analytics import API (`POST /api/channels/{id}/analytics/import`). Re-importing the same file is idempotent. Missing metrics stay unavailable, not zero.
+8. Enter performance numbers manually or paste a YouTube Studio / Instagram CSV into the dashboard import box. Re-importing the same file is idempotent. Missing metrics stay unavailable, not zero. Content experiments can be saved on the dashboard; they do not change policy automatically.
 9. Approve a learning proposal before it can change channel policy.
 
 ## What the app will not do

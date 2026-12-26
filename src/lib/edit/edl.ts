@@ -45,6 +45,15 @@ export const sfxSchema = z.object({
   gainDb: z.number().max(0).default(-18),
 });
 
+export const overlaySchema = z.object({
+  id: z.string(),
+  assetPath: z.string(),
+  startSec: z.number().min(0),
+  durationSec: z.number().positive(),
+  x: z.number().default(0),
+  y: z.number().default(0),
+});
+
 export const edlSchema = z.object({
   version: z.literal(1),
   templateId: z.string(),

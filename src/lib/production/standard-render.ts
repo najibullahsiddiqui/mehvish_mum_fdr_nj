@@ -1,3 +1,4 @@
+import { assertStorageWritable } from "@/lib/storage/guard";
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -135,6 +136,7 @@ export async function renderStandardProject(input: {
   voice?: string | null;
   speed?: number;
 }) {
+  await assertStorageWritable();
   const project = await prisma.videoProject.findUnique({
     where: { id: input.projectId },
     include: { scripts: { orderBy: { createdAt: "desc" }, take: 1 } },
@@ -410,5 +412,5 @@ export async function renderStandardProject(input: {
     },
   });
 
-  return { render: saved, probe, manifest, voiceSource, edl: { id: edlRecord.id, version: edlVersion, applied: encoded.plan.applied } };
+  return { render: saved, probe, manifest, voiceSource, captionTiming: measured ? "measured" : "approximate", edl: { id: edlRecord.id, version: edlVersion, applied: encoded.plan.applied } };
 }

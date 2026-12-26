@@ -154,6 +154,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   };
 }
 
+export function splitWordsForCps(words: WordTiming[], maxCps = 17): Array<{ words: WordTiming[] }> {
+  if (!words.length) return [];
+  const lines: Array<{ words: WordTiming[] }> = [];
+  let current: WordTiming[] = [];
+  for (const word of words) {
+    const next = [...current, word];
+    const start = next[0]!.startMs;
+    const end = next[next.length - 1]!.endMs;
+    if (current.length && (charsPerSecond(next, start, end) > maxCps || current.length >= 6)) {
+      lines.push({ words: current });
+      current = [word];
+    } else {
+      current = next;
+    }
+  }
+  if (current.length) lines.push({ words: current });
+  return lines;
+}
+
 export function assertNoOverlaps(lines: Array<{ words: WordTiming[] }>) {
   let lastEnd = 0;
   for (const line of lines) {

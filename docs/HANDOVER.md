@@ -4,6 +4,10 @@ Live resume document for any AI coding agent. Update it after every significant 
 
 Last updated: 2026-12-20 19:40 (session 3) by Claude Code. Session 1 took over from Cursor, which stopped when its credits ran out.
 
+## Update 2026-12-26: merged origin/main
+
+Merged the seven GitHub commits (portable storage, hardware assessment, model registry, resource manager, experiments) with the local engine and studio work; migration `20261220010000_portable_storage_models` applied (database dump first: `backups/creatorpilot-pre-merge-2026-12-26.dump`). Where the two render engines collided, the local tested one was kept; `standard-render.ts` and the backup script are the local versions (the incoming backup script called undefined functions), with the storage guard added to the renderer. The incoming `encode-edl.ts` path is no longer used by the standard render, and its resource-manager calls there were not carried over. The studio does not yet use the model registry or resource manager. After the merge: typecheck, build pass; `npm test` 413 passed, 11 skipped, 1 failed (Windows junction test); one studio Short rendered.
+
 ## Update 2026-12-26: Content Studio 2.0 (read first)
 
 The owner's course correction: no per-video scripts or hand-written storyboards; one reusable studio in the dashboard. The explainer sections below are superseded (that path is retired; tag `recovery/pre-studio-reconcile-2026-12-26`).

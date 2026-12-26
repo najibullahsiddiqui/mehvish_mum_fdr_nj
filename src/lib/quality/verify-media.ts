@@ -6,11 +6,12 @@ import { runFfmpegMeasurement } from "@/lib/quality/measure";
 import { sha256File } from "@/lib/render/encode";
 import { resolveFfmpegBinary } from "@/lib/render/ffmpeg-bin";
 import { probePlayableVideo } from "@/lib/render/probe";
+import { remapStoredMediaPath } from "@/lib/storage/remap";
 
 async function fileExists(filePath: string | null | undefined) {
   if (!filePath) return false;
   try {
-    await access(filePath);
+    await access(remapStoredMediaPath(filePath));
     return true;
   } catch {
     return false;
@@ -42,8 +43,9 @@ export async function verifyProjectMedia(projectId: string, channelId: string) {
   let checksum = "";
 
   if (render && outputExists && ffmpegPath) {
-    probe = await probePlayableVideo(render.outputPath, ffmpegPath);
-    checksum = await sha256File(render.outputPath);
+    const outputPath = remapStoredMediaPath(render.outputPath);
+    probe = await probePlayableVideo(outputPath, ffmpegPath);
+    checksum = await sha256File(outputPath);
   }
 
   const captionsPresent = await fileExists(render?.captionsPath);
@@ -73,7 +75,7 @@ export async function verifyProjectMedia(projectId: string, channelId: string) {
     measured = await runFfmpegMeasurement({
       ffmpegPath,
       ffprobePath,
-      mediaPath: render.outputPath,
+      mediaPath: remapStoredMediaPath(render.outputPath),
       plannedDurationSec: probe.durationSec || undefined,
     });
   }
@@ -96,7 +98,7 @@ export async function verifyProjectMedia(projectId: string, channelId: string) {
     },
   });
 
-  return { report: saved, evaluation: result, render };
+  return { report: saved, evaluation: result, render, measured };
 }
 
 export async function latestServerQuality(projectId: string) {

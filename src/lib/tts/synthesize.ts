@@ -13,10 +13,23 @@ export type SpeechResult = {
   provider: "windows-speech" | "local-tts" | "piper" | "indic-parler";
 };
 
-function mapVoice(requested: string | null | undefined, voices: Array<{ name: string; language: string }>) {
-  if (requested && voices.some((voice) => voice.name === requested || voice.name.includes(requested))) return requested;
-  const hindi = voices.find((voice) => voice.language.toLowerCase().startsWith("hi"));
-  const indian = voices.find((voice) => voice.language.toLowerCase().startsWith("en-in"));
+function mapVoice(
+  requested: string | null | undefined,
+  voices: Array<{ name: string; language: string }>,
+) {
+  if (
+    requested &&
+    voices.some(
+      (voice) => voice.name === requested || voice.name.includes(requested),
+    )
+  )
+    return requested;
+  const hindi = voices.find((voice) =>
+    voice.language.toLowerCase().startsWith("hi"),
+  );
+  const indian = voices.find((voice) =>
+    voice.language.toLowerCase().startsWith("en-in"),
+  );
   return hindi?.name || indian?.name || voices[0]?.name || requested || null;
 }
 
@@ -27,8 +40,12 @@ export async function getSpeechCapability() {
     windowsSpeech: windowsVoices.length > 0,
     windowsVoices,
     hindiSupported:
-      windowsVoices.some((voice) => voice.language.toLowerCase().startsWith("hi")) || Boolean(process.env.PIPER_VOICE_HI?.trim()),
-    englishSupported: windowsVoices.some((voice) => voice.language.toLowerCase().startsWith("en")),
+      windowsVoices.some((voice) =>
+        voice.language.toLowerCase().startsWith("hi"),
+      ) || Boolean(process.env.PIPER_VOICE_HI?.trim()),
+    englishSupported: windowsVoices.some((voice) =>
+      voice.language.toLowerCase().startsWith("en"),
+    ),
     localHttpTtsEnabled: local.enabled,
     localHttpTtsModel: local.model,
   };
@@ -48,7 +65,11 @@ export async function synthesizeLocalSpeech(input: {
   const routed = await routeSpeech({
     text,
     outputPath: input.outputPath,
-    profile: { voiceId: input.voice, speed: input.speed ?? 1, language: input.language },
+    profile: {
+      voiceId: input.voice,
+      speed: input.speed ?? 1,
+      language: input.language,
+    },
   });
   const provider =
     routed.provider === "kokoro"
@@ -63,6 +84,13 @@ export async function synthesizeLocalSpeech(input: {
     mimeType: routed.mimeType,
     model: routed.model,
     voice: routed.voice,
-    provider,
+    provider:
+      routed.provider === "kokoro"
+        ? "local-tts"
+        : routed.provider === "piper"
+          ? "piper"
+          : routed.provider === "indic-parler"
+            ? "indic-parler"
+            : "windows-speech",
   };
 }

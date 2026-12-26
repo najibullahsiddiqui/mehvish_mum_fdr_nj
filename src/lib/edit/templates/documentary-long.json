@@ -1,0 +1,8 @@
+{
+  "id": "documentary-long",
+  "label": "Documentary long-form",
+  "durationSec": 300,
+  "captionStyle": "karaoke",
+  "musicDuckDb": 8,
+  "loudness": { "targetLUFS": -14, "truePeakDb": -1 }
+}

@@ -449,6 +449,7 @@ export const channelSchema = z.object({
   doNotSay: z.array(z.string().trim().min(1)).default([]),
   competitorChannels: z.array(z.string().trim().min(1)).default([]),
   monetizationGoal: z.string().trim().min(1),
+  defaultQualityProfile: z.string().trim().min(1).optional(),
 });
 
 export const ideaCreateSchema = z.object({

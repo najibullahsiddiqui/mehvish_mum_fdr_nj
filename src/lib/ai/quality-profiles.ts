@@ -47,13 +47,30 @@ export const QUALITY_PROFILES: Record<QualityProfileId, QualityProfile> = {
   },
 };
 
+const PROFILE_ALIASES: Record<string, QualityProfileId> = {
+  a: "lightweight_local",
+  profile_a: "lightweight_local",
+  lightweight: "lightweight_local",
+  b: "high_quality_story",
+  profile_b: "high_quality_story",
+  advanced_local: "high_quality_story",
+  c: "cinematic_random_rooms",
+  profile_c: "cinematic_random_rooms",
+  cinematic: "cinematic_random_rooms",
+};
+
 export function resolveQualityProfile(value: string | undefined): QualityProfile {
-  const id = (value?.trim() || "lightweight_local") as QualityProfileId;
+  const raw = value?.trim() || "lightweight_local";
+  const id = (PROFILE_ALIASES[raw.toLowerCase()] || raw) as QualityProfileId;
   const profile = QUALITY_PROFILES[id];
   if (!profile) {
     throw new ProviderConfigurationError(`Unknown content quality profile "${value}".`);
   }
   return profile;
+}
+
+export function resolveChannelQualityProfile(channelDefault: string | null | undefined, envValue = process.env.CONTENT_QUALITY_PROFILE) {
+  return resolveQualityProfile(channelDefault?.trim() || envValue);
 }
 
 export function assertGenuineTextGeneration(input: { providerId: string; profile?: QualityProfile }) {

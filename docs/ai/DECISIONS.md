@@ -29,6 +29,8 @@ CP2-D09, feature branches and pull requests, is superseded by CP2-D11. CP2-D14 s
 - `CONTENT_QUALITY_PROFILE` defaults to `lightweight_local`. `high_quality_story` and `cinematic_random_rooms` refuse mock text.
 - Export is manual. Handoff metadata records `published: false`. `ExportHandoff.publishedUrl` is not a publish action.
 - Missing analytics metrics stay unavailable. They are not stored as zero.
+- Portable storage is optional. `MEDIA_ROOT` still defaults to `outputs`. A configured storage root must contain `.creatorpilot-storage`. Drive letters are not hardcoded.
+- PostgreSQL live data stays on local disk. Workstation moves use dump/restore, not a shared running data directory.
 
 ## Needs confirmation
 

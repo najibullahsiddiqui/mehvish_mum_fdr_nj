@@ -1,0 +1,8 @@
+{
+  "id": "character-episode",
+  "label": "Character episode",
+  "durationSec": 40,
+  "captionStyle": "karaoke",
+  "musicDuckDb": 8,
+  "loudness": { "targetLUFS": -14, "truePeakDb": -1 }
+}

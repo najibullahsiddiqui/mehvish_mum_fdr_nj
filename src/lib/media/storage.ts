@@ -1,12 +1,14 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { ProviderConfigurationError } from "@/lib/providers/errors";
+import { resolveStorageConfig } from "@/lib/storage/config";
 
 const SEGMENT_PATTERN = /[^a-zA-Z0-9._-]+/g;
 export type MediaEnv = Record<string, string | undefined>;
 
 export function getMediaRoot(env: MediaEnv = process.env) {
-  return path.resolve(env.MEDIA_ROOT?.trim() || "outputs");
+  if (env.MEDIA_ROOT?.trim()) return path.resolve(env.MEDIA_ROOT.trim());
+  return resolveStorageConfig(env).mediaRoot;
 }
 
 /**

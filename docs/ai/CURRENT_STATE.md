@@ -9,23 +9,22 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 ## Verified 2026-12-20
 
 - Typecheck PASS. Lint PASS with 7 warnings. Prisma schema valid.
-- `npm test`: 278 passed, 11 skipped. Isolated `cp2_sql` tests: 9 passed.
-- Production build PASS, with 4 Turbopack filesystem-tracing warnings.
-- Local app at `http://localhost:3132`. Health: database, FFmpeg, Ollama `qwen2.5:3b`, Kokoro local TTS, Hindi voices.
-- Genuine Ollama produce workflows completed for an educational short, a storytelling short, and a long-form explainer. Narration is Kokoro `local-tts`. Caption timing is measured.
-- Random Rooms `RR_EP_0002` rendered locally with Kokoro dialogue and FFmpeg motion cards. Image-to-video was not used.
-- Embeddings: `nomic-embed-text`, 768 dimensions. Related cosine 0.736, unrelated 0.306.
-- External storage is `CreatorPilot-Storage` on the connected One Touch volume. Models, media, caches, and runtimes live there.
+- `npm test`: 296 passed, 11 skipped. Isolated `cp2_sql` tests: 9 passed.
+- Dashboard storage panel showed media root `outputs`, 9.8 GB free, profile `integrated_gpu`. Windows speech capability benchmark returned verified. Mock LLM stayed labeled.
+- Production build PASS. Turbopack tracing warnings increased after local env and machine-config reads.
+- Migration `20261220010000_portable_storage_models` applied to `creatorpilot` and `cp2_sql`.
+- Hardware assessment: i5-1135G7, 4 cores / 8 threads, 15.7 GB RAM, about 1.6 GB free RAM, Intel Iris Xe, 0 dedicated VRAM, profile `integrated_gpu`, `C:` about 9.8 GB free.
+- Node v24.13.1, Python 3.14.3, FFmpeg/FFprobe present. Ollama, Kokoro, Piper, and ComfyUI unavailable. Windows speech available.
+- Storage validate: no `CREATORPILOT_STORAGE_ROOT` configured. Media remains `outputs`. Usage about 1.35 GB.
+- Model registry synced. `sd-1.5`, image-to-video, text-to-video, and lip sync marked incompatible on this machine. Windows speech capability benchmark is verified. No downloaded LLM, image, or video model is marked operational.
+- Local commits: `4c598e5` creative intelligence, `5a59775` portable architecture, then documentation commits on `main`. Confirm the current HEAD with `git rev-parse HEAD`.
+- Git bundle path: `local-backups/transfer/creatorpilot-main.bundle`. Recreate and verify the bundle after the latest local commit. Not pushed.
 
 ## Working locally
 
-- Channel dashboard, discovery, analytics persistence, workflow queue, and manual export.
-- Ollama text generation, Kokoro and Piper speech, Windows speech fallback, faster-whisper measured captions, and FFmpeg renders.
-- Random Rooms planning and a local episode render path. Characters include Glitch and Rex.
-- Creative-layer code is present: script roles, retention pipeline, ASS captions, EDL compiler, voice router, measured probes, rights records, CSV import, originality checks, and Creative Director UI.
-- Quality profiles refuse to call mock text genuine AI.
-- Resource manager checks RAM, disk, and external storage, and unloads Ollama before later heavy jobs when free RAM is low.
-- `tsx` workers and database scripts load `.env` when a key is unset. `local:start` copies `.env`, checks storage, and starts sidecars when the runtime is present.
+- Existing creative studio path: dashboard, Creative Director, EDL renders, measured QC, CSV import, experiments, manual export.
+- Portable storage manager, marker detection, path remap, disconnect warnings, hardware assessment, model registry, and sequential resource manager.
+- Daily start remains `npm run local:start`.
 
 ## Verified 2026-12-20 afternoon (Claude Code)
 
@@ -70,6 +69,19 @@ Verified 2026-12-20 on this Dell Latitude 7420 workstation. Git HEAD remains `f2
 - Random Rooms character consistency depends on the owner choosing primary references; LCM Dreamshaper has no identity conditioning, so drift remains.
 - The `D:` volume needs repair. Repair is blocked until a healthy drive of at least 800 GB exists for a full verified backup (owner condition). All CreatorPilot writes now go to `C:/CreatorPilot-Staging`; `D:` is read only (models, older media).
 
+## Notes from the portable-storage workstation pass (19 to 20 December 2026)
+
+- Genuine LLM generation is still unverified. Default provider is mock.
+- Caption timing remains approximate without a local aligner.
+- Random Rooms still concatenates clips.
+- No external drive was connected during this pass.
+- GitHub remote is public. Private commits must not be pushed.
+
+### Blockers then
+
+- Model install remains unauthorized. Disk and free RAM are tight.
+- Image-to-video and lip sync are not feasible on this Iris Xe machine.
+
 ## Priority
 
-Keep the local studio usable with Ollama, Kokoro, measured captions, and external storage. Do not enable paid providers. Do not treat mock scripts, test tones, or motion-card renders as genuine AI images or cinematic video.
+Keep the local studio usable. Copy the verified Git bundle and a fresh backup onto the external drive. Do not push to the public repository.

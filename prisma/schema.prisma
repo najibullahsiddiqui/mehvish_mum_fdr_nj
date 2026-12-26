@@ -71,6 +71,7 @@ model ChannelProfile {
   knowledgeItems     KnowledgeItem[]
   hookPatterns       HookPattern[]
   experiments        ContentExperiment[]
+  defaultQualityProfile String       @default("lightweight_local")
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 }
@@ -1062,4 +1063,31 @@ model ContentExperiment {
   updatedAt   DateTime       @updatedAt
 
   @@index([channelId, status])
+}
+
+model AiModelRecord {
+  id                 String    @id @default(cuid())
+  modelId            String    @unique
+  provider           String
+  family             String
+  revision           String
+  purpose            String
+  downloadGb         Float
+  installedGb        Float?
+  fileLocation       String?
+  quantization       String
+  estimatedRamGb     Float
+  estimatedVramGb    Float
+  supportedHardware  String[]
+  languages          String[]
+  license            String
+  commercialUse      String
+  installationStatus String    @default("catalogued")
+  availability       String    @default("unavailable")
+  healthStatus       String    @default("unknown")
+  benchmarkStatus    String    @default("unverified")
+  checksum           String?
+  lastUsedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 }

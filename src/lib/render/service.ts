@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { HttpError } from "@/lib/api";
@@ -22,6 +22,8 @@ import { executeEdl } from "@/lib/edit/live";
 import { dimensionsForAspect } from "@/lib/render/format";
 import { buildRenderManifest } from "@/lib/render/manifest";
 import { captionsToSrt } from "@/lib/render/plan";
+import { assertStorageWritable } from "@/lib/storage/guard";
+import { remapStoredMediaPath } from "@/lib/storage/remap";
 
 const execFileAsync = promisify(execFile);
 const RENDERABLE_ASSET_STATUSES = ["READY", "APPROVED"];
@@ -55,7 +57,7 @@ export async function getRenderStatus() {
 
 async function ensureFile(filePath: string, label: string) {
   try {
-    const info = await stat(filePath);
+    const info = await stat(remapStoredMediaPath(filePath));
     if (!info.isFile()) throw new Error("not a file");
   } catch {
     throw new HttpError(`${label} is not available locally: ${filePath}`, 422);
@@ -63,6 +65,7 @@ async function ensureFile(filePath: string, label: string) {
 }
 
 export async function renderEpisode(episodeId: string, options: { regenerate?: boolean } = {}) {
+  await assertStorageWritable();
   const config = getRenderConfig();
   assertRenderConfigured(config);
   const ffmpegPath = (await resolveFfmpegBinary("ffmpeg")) || config.ffmpegPath;
@@ -96,7 +99,7 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
     id: scene.id,
     durationSec: scene.durationSec,
     shots: scene.shots.map((shot) => {
-      const localVideoPath = shot.mediaAssets.find((asset) => !!asset.localPath)?.localPath || "";
+      const localVideoPath = remapStoredMediaPath(shot.mediaAssets.find((asset) => !!asset.localPath)?.localPath || "");
       if (!localVideoPath) missingShots.push(`Scene ${scene.sceneNumber} / Shot ${shot.shotNumber}`);
       return { id: shot.id, sceneId: scene.id, durationSec: shot.durationSec, localVideoPath };
     }),
@@ -107,7 +110,9 @@ export async function renderEpisode(episodeId: string, options: { regenerate?: b
       captionText: line.captionText || line.text,
       startOffsetMs: line.startOffsetMs,
       durationEstimateMs: line.durationEstimateMs,
-      localVoicePath: line.mediaAssets.find((asset) => !!asset.localPath)?.localPath || null,
+      localVoicePath: line.mediaAssets.find((asset) => !!asset.localPath)?.localPath
+        ? remapStoredMediaPath(line.mediaAssets.find((asset) => !!asset.localPath)!.localPath!)
+        : null,
     })),
   }));
 

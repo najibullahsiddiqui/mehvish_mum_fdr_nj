@@ -6,6 +6,7 @@ import { stat } from "node:fs/promises";
 import { getSpeechCapability } from "@/lib/tts/synthesize";
 import { readStudioReadiness } from "@/lib/ai/studio-readiness";
 import { resolveLLMProviderId } from "@/lib/providers/config";
+import { resolveStorageConfig } from "@/lib/storage/config";
 
 export async function GET() {
   try {
@@ -27,6 +28,7 @@ export async function GET() {
     const queued = database ? await prisma.workflowRun.count({ where: { status: { in: ["QUEUED", "RUNNING"] } } }) : 0;
     const speech = await getSpeechCapability();
     const readiness = await readStudioReadiness();
+    const storage = resolveStorageConfig();
     return jsonOk({
       database,
       ffmpeg: Boolean(ffmpeg),
@@ -48,6 +50,7 @@ export async function GET() {
       blockers: readiness.blockers,
       ownerDecision: readiness.ownerDecision,
       hardware: readiness.hardware,
+      storage,
       services: readiness.services,
       models: readiness.models,
       publish: "disabled",

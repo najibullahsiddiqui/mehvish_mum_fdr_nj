@@ -28,8 +28,10 @@ export async function auditEpisodeConsistency(episodeId: string) {
     if (assets.filter((a) => a.assetType === "reference_sheet").length < 1) {
       warnings.push("Missing reference sheet asset (front/¾/profile/expressions).");
     }
-    const seed = (character.voiceProfile as { seed?: number } | null)?.seed;
+    const profile = character.voiceProfile as { seed?: number; provider?: string; voiceId?: string } | null;
+    const seed = profile?.seed;
     if (!seed) warnings.push("No locked generation seed recorded on character.");
+    if (character.code && !character.visualDescription) warnings.push("Visual description is empty.");
     if (!voice?.provider || !voice.voiceId) warnings.push("Voice profile is not fully typed.");
     checks.push({
       characterCode: character.code,

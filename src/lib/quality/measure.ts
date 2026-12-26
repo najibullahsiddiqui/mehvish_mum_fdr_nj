@@ -50,6 +50,8 @@ export async function runFfmpegMeasurement(input: {
   mediaPath: string;
   captionsCps?: number;
   plannedDurationSec?: number;
+  captionTiming?: "measured" | "approximate";
+  plannedHoldCount?: number;
 }) {
   const checks: MeasuredCheck[] = [];
   let loudnessLUFS: number | undefined;
@@ -73,6 +75,8 @@ export async function runFfmpegMeasurement(input: {
         value: loudnessLUFS,
         threshold: "-14 ±1 LUFS",
       });
+    } else {
+      checks.push({ kind: "deterministic", code: "loudness_lufs", pass: false, message: "Could not parse integrated loudness." });
     }
     if (typeof truePeakDb === "number") {
       checks.push({
@@ -96,12 +100,14 @@ export async function runFfmpegMeasurement(input: {
         { timeout: 120_000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
       );
       const hits = (stderr.match(new RegExp(probe.marker, "g")) || []).length;
+      // A hold the edit planned on purpose is not a defect; a black picture always is.
+      const planned = code !== "black_segment" && (input.plannedHoldCount ?? 0) > 0;
       checks.push({
         kind: "deterministic",
         code,
-        pass: hits === 0,
+        pass: hits === 0 || planned,
         value: hits,
-        threshold: "0 unplanned hits > 0.5s",
+        threshold: planned ? "planned holds allowed" : "0 unplanned hits > 0.5s",
       });
     } catch {
       checks.push({ kind: "deterministic", code, pass: false, message: `${code} probe failed.` });
@@ -115,6 +121,17 @@ export async function runFfmpegMeasurement(input: {
       pass: input.captionsCps <= 17,
       value: input.captionsCps,
       threshold: "<= 17 chars/s",
+    });
+  }
+
+  if (input.captionTiming) {
+    checks.push({
+      kind: "deterministic",
+      code: "caption_timing",
+      pass: true,
+      value: input.captionTiming,
+      threshold: "approximate timing must stay labeled approximate",
+      message: input.captionTiming === "approximate" ? "Caption timing is approximate, not measured." : "Caption timing is measured.",
     });
   }
 

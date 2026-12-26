@@ -48,6 +48,12 @@ Use this to find code. Do not treat it as a full file list.
 | `src/lib/channels/` | Channel policy and memory |
 | `src/lib/premium/` | Premium adapter registry, off by default |
 | `src/lib/runtime/` | Hardware-adaptive RAM, disk, storage checks, Ollama unload, and benchmark logging |
+| `src/lib/research/`                 | Optional Wikipedia pageview signals                                                                    |
+| `src/lib/storage/`                  | Portable storage root, marker, remap, health, runtime cache paths                                      |
+| `src/lib/hardware/`                 | Hardware assessment and profile classification                                                         |
+| `src/lib/models/`                   | Model catalog and persistent registry                                                                  |
+| `src/lib/resources/`                | Sequential resource manager and Ollama unload                                                          |
+| `src/lib/studio/` | Content Studio: research, script, storyboard, assets, render, quality |
 
 ## Shared utilities
 
